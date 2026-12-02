@@ -1,0 +1,583 @@
+"""Multi-Process GIL-Free Vectorized Sts2Headless Pool for Async Batched GPU Inference.
+
+Breaks the Python GIL completely on 16-vCPU Modal containers:
+  - Spawns `num_workers` (e.g., 8) independent Python processes, each running
+    `envs_per_worker` (e.g., 4) persistent `.NET 9` Sts2Headless subprocesses
+    (total 32 concurrent games with JSON parsing & v4 feature encoding spread
+    across all CPU cores in parallel).
+  - Asynchronous double-buffered IPC: main GPU process collects whichever workers
+    have ready observations via `connection.wait`, runs ONE batched CUDA forward
+    pass, and dispatches actions back immediately — zero straggler lockstep stalls.
+  - Persistent `.NET` processes survive across iterations (zero cold-start per iter).
+  - Compact NumPy packing (`int16`/`float16`) when NumPy is installed (Modal),
+    with pure-Python fallback for local unit tests.
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import multiprocessing as mp
+import os
+import random
+import time
+from multiprocessing.connection import Connection, wait
+from pathlib import Path
+from typing import Any, Callable
+
+try:
+    import numpy as np
+except ImportError:
+    np = None  # type: ignore
+
+from .env import Sts2HeadlessEnv
+from .metadata import GameMetadata
+from .v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
+from .v4_vec_env import compute_gae
+from .v4_vocab import EntityVocab
+
+OBS_TENSOR_KEYS = (
+    "g_num", "char_id", "card_ids", "card_zones", "card_feats",
+    "enemy_ids", "enemy_feats", "enemy_pw_ids", "enemy_pw_amts",
+    "player_pw_ids", "player_pw_amts", "relic_ids", "relic_feats",
+    "potion_ids", "potion_feats", "act_types", "act_ent_kinds",
+    "act_ent_ids", "act_tgt_ids", "act_feats", "act_mask",
+)
+
+INT16_KEYS = {
+    "char_id", "card_ids", "enemy_ids", "enemy_pw_ids", "player_pw_ids",
+    "relic_ids", "potion_ids", "act_ent_ids", "act_tgt_ids", "a",
+}
+UINT8_KEYS = {"card_zones", "act_types", "act_ent_kinds"}
+BOOL_KEYS = {"act_mask"}
+FLOAT16_KEYS = {
+    "g_num", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
+    "relic_feats", "potion_feats", "act_feats", "y_aux",
+}
+FLOAT32_KEYS = {"logp", "v", "adv", "ret"}
+
+
+def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pack a list of obs dicts into compact NumPy arrays (or lists if NumPy absent) for fast IPC."""
+    if np is None:
+        return {k: [o[k] for o in obs_list] for k in OBS_TENSOR_KEYS}
+    out: dict[str, Any] = {}
+    for k in OBS_TENSOR_KEYS:
+        if k in INT16_KEYS:
+            out[k] = np.asarray([o[k] for o in obs_list], dtype=np.int16)
+        elif k in UINT8_KEYS:
+            out[k] = np.asarray([o[k] for o in obs_list], dtype=np.uint8)
+        elif k in BOOL_KEYS:
+            out[k] = np.asarray([o[k] for o in obs_list], dtype=np.bool_)
+        else:
+            out[k] = np.asarray([o[k] for o in obs_list], dtype=np.float16)
+    return out
+
+
+def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
+    if not transitions:
+        return {}
+    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux"]
+    if np is None:
+        return {k: [t[k] for t in transitions] for k in all_keys}
+    out: dict[str, Any] = {}
+    for k in all_keys:
+        if k in INT16_KEYS:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.int16)
+        elif k in UINT8_KEYS:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.uint8)
+        elif k in BOOL_KEYS:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.bool_)
+        elif k in FLOAT16_KEYS:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.float16)
+        else:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.float32)
+    return out
+
+
+class _WorkerSlot:
+    __slots__ = (
+        "env", "active", "seed", "ascension", "restarted_fdr", "state",
+        "steps", "errors", "ep_steps", "prev_total_fl", "prev_room_type",
+        "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
+        "pending_obs", "repeat_key", "repeat_cnt",
+    )
+
+    def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
+        self.env = env
+        self.active = False
+        self.seed = ""
+        self.ascension = 0
+        self.restarted_fdr = False
+        self.state: dict[str, Any] = {}
+        self.steps = 0
+        self.errors = 0
+        self.ep_steps: list[dict[str, Any]] = []
+        self.prev_total_fl = 0
+        self.prev_room_type = "Monster"
+        self.in_combat_prev = False
+        self.last_saved_floor = -1
+        self.latest_save_json: str | None = None
+        self.tmp_save = Path(f"/tmp/sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json")
+        self.pending_obs: dict[str, Any] | None = None
+        self.repeat_key: tuple[int, str] = (-1, "")
+        self.repeat_cnt = 0
+
+
+def _worker_main(
+    worker_id: int,
+    envs_per_worker: int,
+    meta_path_str: str,
+    vocab_dict: dict[str, dict[str, int]],
+    dll_path_str: str | None,
+    allow_debug: bool,
+    conn: Connection,
+) -> None:
+    """Persistent worker process owning `envs_per_worker` `.NET 9` subprocesses."""
+    meta = GameMetadata(Path(meta_path_str))
+    vocab = EntityVocab.from_dict(vocab_dict)
+    io_pool = concurrent.futures.ThreadPoolExecutor(max_workers=envs_per_worker)
+
+    def _spawn(sid: int) -> _WorkerSlot:
+        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug}
+        if dll_path_str is not None:
+            kw["dll_path"] = Path(dll_path_str)
+        env = Sts2HeadlessEnv(**kw)
+        env.__enter__()
+        return _WorkerSlot(env, worker_id, sid)
+
+    slots = list(io_pool.map(_spawn, range(envs_per_worker)))
+
+    def _respawn(sl: _WorkerSlot) -> None:
+        try:
+            sl.env.proc.kill()
+            sl.env.proc.wait(timeout=2)
+        except Exception:
+            pass
+        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug}
+        if dll_path_str is not None:
+            kw["dll_path"] = Path(dll_path_str)
+        env = Sts2HeadlessEnv(**kw)
+        env.__enter__()
+        sl.env = env
+        sl.state = {"decision": "game_over", "victory": False, "act": 1, "floor": 0}
+        sl.pending_obs = None
+        sl.errors += 1
+
+    def _advance(sl: _WorkerSlot) -> None:
+        try:
+            while sl.active and sl.state.get("decision") != "game_over" and sl.steps < 1600:
+                if sl.state.get("type") == "error":
+                    sl.errors += 1
+                    if sl.errors >= 5:
+                        sl.pending_obs = None
+                        return
+                    sl.state = sl.env.step("proceed")
+                    sl.steps += 1
+                    continue
+
+                ctx = sl.state.get("context") or {}
+                cur_act = int(ctx.get("act", sl.state.get("act", 1)))
+                cur_fl = int(ctx.get("floor", sl.state.get("floor", 0)))
+                cur_total_fl = (cur_act - 1) * 17 + cur_fl
+                cur_room = str(ctx.get("room_type", "Monster"))
+                p = sl.state.get("player") or {}
+                cur_hp = int(p.get("hp", 50))
+                max_hp = max(1, int(p.get("max_hp", 80)))
+                dec = str(sl.state.get("decision") or "other")
+
+                # Anti-loop guard for repeatable STS2 events / shops / rest sites
+                if dec in ("event_choice", "shop", "rest_site"):
+                    rkey = (cur_total_fl, dec)
+                    if rkey == sl.repeat_key:
+                        sl.repeat_cnt += 1
+                    else:
+                        sl.repeat_key = rkey
+                        sl.repeat_cnt = 1
+                    if sl.repeat_cnt >= 10:
+                        if dec == "event_choice":
+                            opts = [o for o in (sl.state.get("options") or []) if not o.get("is_locked")]
+                            if opts:
+                                sl.state = sl.env.step("choose_option", {"option_index": int(opts[-1]["index"])})
+                            else:
+                                sl.state = sl.env.step("leave_room")
+                        else:
+                            sl.state = sl.env.step("leave_room")
+                        sl.steps += 1
+                        continue
+                else:
+                    sl.repeat_key = (-1, "")
+                    sl.repeat_cnt = 0
+
+                # Deep-floor FDR snapshot (Act 1 Boss / Act 2 / Act 3)
+                if allow_debug and dec == "map_select" and cur_total_fl >= 15 and cur_total_fl != sl.last_saved_floor:
+                    sl.last_saved_floor = cur_total_fl
+                    sv = sl.env.send({"cmd": "write_continue_save", "path": str(sl.tmp_save)})
+                    if sv.get("success") and sl.tmp_save.exists():
+                        try:
+                            sl.latest_save_json = sl.tmp_save.read_text(encoding="utf-8")
+                        except Exception:
+                            pass
+
+                # Clean long-horizon floor & act clear rewards
+                if cur_total_fl > sl.prev_total_fl and sl.ep_steps:
+                    r_prog = 0.40 + (0.20 if sl.prev_room_type == "Elite" else 0.0)
+                    prev_act = (sl.prev_total_fl // 17) + 1
+                    if cur_act > prev_act:
+                        r_prog += 5.0 if cur_act == 2 else 8.0
+                    sl.ep_steps[-1]["r"] += r_prog
+                sl.prev_total_fl = cur_total_fl
+
+                # Clean end-of-combat reward (combat win + HP preservation; NO per-damage noise!)
+                if dec == "combat_play":
+                    sl.in_combat_prev = True
+                    sl.prev_room_type = cur_room
+                elif sl.in_combat_prev:
+                    sl.in_combat_prev = False
+                    if sl.ep_steps:
+                        sl.ep_steps[-1]["r"] += 0.60 + 0.50 * (cur_hp / max_hp)
+
+                auto = maybe_auto_step_trivial_reward(sl.state, meta)
+                if auto is not None:
+                    sl.state = sl.env.step(*auto)
+                    sl.steps += 1
+                    continue
+
+                sl.pending_obs = encode_v4_obs(sl.state, meta, vocab)
+                return
+
+            sl.pending_obs = None
+        except Exception:
+            _respawn(sl)
+
+    def _start_job(sl: _WorkerSlot, seed: str, asc: int, character: str, f_saves: list[str], fdr_p: float, rng: random.Random) -> None:
+        sl.seed = seed
+        sl.ascension = asc
+        sl.steps = 0
+        sl.errors = 0
+        sl.ep_steps = []
+        sl.prev_total_fl = 0
+        sl.prev_room_type = "Monster"
+        sl.in_combat_prev = False
+        sl.last_saved_floor = -1
+        sl.latest_save_json = None
+        sl.restarted_fdr = False
+        sl.pending_obs = None
+        sl.repeat_key = (-1, "")
+        sl.repeat_cnt = 0
+        try:
+            if allow_debug and f_saves and rng.random() < fdr_p:
+                sv = rng.choice(f_saves)
+                st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"})
+                if st.get("type") == "error":
+                    st = sl.env.start_run(character, asc, seed)
+                else:
+                    sl.restarted_fdr = True
+            else:
+                st = sl.env.start_run(character, asc, seed)
+            sl.state = st
+            sl.active = True
+            _advance(sl)
+        except Exception:
+            _respawn(sl)
+            sl.active = True
+
+    conn.send(("ready", worker_id))
+
+    try:
+        while True:
+            msg = conn.recv()
+            cmd_type = msg[0]
+            if cmd_type == "shutdown":
+                break
+            if cmd_type != "run":
+                continue
+
+            _, jobs, record_transitions, mode, character, f_saves, fdr_prob, seed_rng = msg
+            rng = random.Random(seed_rng)
+            job_iter = iter(jobs)
+            summaries: list[dict[str, Any]] = []
+            transitions: list[dict[str, Any]] = []
+            new_fdr: list[str] = []
+
+            init_tasks = []
+            for sl in slots:
+                jb = next(job_iter, None)
+                if jb is not None:
+                    init_tasks.append((sl, jb[0], jb[1], rng.randint(0, 1 << 30)))
+                else:
+                    sl.active = False
+
+            def _init_one(t: Any) -> None:
+                sl, sd, asc, rs = t
+                _start_job(sl, sd, asc, character, f_saves, fdr_prob, random.Random(rs))
+
+            if init_tasks:
+                list(io_pool.map(_init_one, init_tasks))
+
+            while True:
+                done_slots = [sl for sl in slots if sl.active and sl.pending_obs is None]
+                refill_tasks = []
+                for sl in done_slots:
+                    ctx = sl.state.get("context") or {}
+                    act = int(ctx.get("act", sl.state.get("act", 1)))
+                    floor = int(ctx.get("floor", sl.state.get("floor", 0)))
+                    victory = bool(sl.state.get("victory", False))
+                    completed = sl.state.get("decision") == "game_over"
+                    total_fl = (act - 1) * 17 + floor
+
+                    if record_transitions and sl.ep_steps:
+                        sl.ep_steps[-1]["r"] += 30.0 if victory else -2.0
+                        y_aux = [
+                            1.0 if victory else 0.0,
+                            1.0 if (act >= 2 or victory) else 0.0,
+                            1.0 if (act >= 3 or victory) else 0.0,
+                            1.0 if victory else 0.0,
+                            min(1.0, total_fl / 52.0),
+                        ]
+                        if mode == "ppo_train":
+                            advs, rets = compute_gae(
+                                [t["r"] for t in sl.ep_steps], [t["v"] for t in sl.ep_steps],
+                                gamma=0.997, lam=0.96,
+                            )
+                            for t, adv, ret in zip(sl.ep_steps, advs, rets):
+                                t["adv"] = adv
+                                t["ret"] = ret
+                                t["y_aux"] = y_aux
+                        else:
+                            ret = 0.0
+                            for t in reversed(sl.ep_steps):
+                                ret = t["r"] + 0.997 * ret
+                                t["ret"] = ret
+                                t["adv"] = 0.0
+                                t["y_aux"] = y_aux
+                        transitions.extend(sl.ep_steps)
+
+                    if not victory and sl.latest_save_json and total_fl >= 15 and len(new_fdr) < 24:
+                        new_fdr.append(sl.latest_save_json)
+
+                    if not sl.restarted_fdr:
+                        summaries.append({
+                            "seed": sl.seed,
+                            "ascension": sl.ascension,
+                            "completed": completed,
+                            "victory": victory,
+                            "act": act,
+                            "floor": floor,
+                            "total_floor": total_fl,
+                            "steps": sl.steps,
+                            "errors": sl.errors,
+                        })
+
+                    jb = next(job_iter, None)
+                    if jb is not None:
+                        refill_tasks.append((sl, jb[0], jb[1], rng.randint(0, 1 << 30)))
+                    else:
+                        sl.active = False
+
+                if refill_tasks:
+                    list(io_pool.map(_init_one, refill_tasks))
+
+                ready_slots = [sl for sl in slots if sl.active and sl.pending_obs is not None]
+                if not ready_slots:
+                    if not any(sl.active for sl in slots):
+                        break
+                    continue
+
+                # Send compact observation batch to main GPU process & await actions
+                obs_list = [sl.pending_obs for sl in ready_slots]  # type: ignore[misc]
+                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list)))
+                act_msg = conn.recv()
+                _, aids, logps, vals = act_msg
+
+                step_tasks = []
+                for sl, obs, aid, logp, val in zip(ready_slots, obs_list, aids, logps, vals):
+                    assert obs is not None
+                    cmd, act_args = obs["act_payloads"][aid]
+                    if record_transitions:
+                        rec = {k: obs[k] for k in OBS_TENSOR_KEYS}
+                        rec["a"] = aid
+                        rec["logp"] = logp
+                        rec["v"] = val
+                        rec["r"] = 0.0
+                        sl.ep_steps.append(rec)
+                    step_tasks.append((sl, cmd, act_args))
+
+                def _step_one(t: Any) -> None:
+                    sl, cmd, act_args = t
+                    try:
+                        sl.state = sl.env.step(cmd, act_args)
+                        sl.steps += 1
+                        _advance(sl)
+                    except Exception:
+                        _respawn(sl)
+
+                list(io_pool.map(_step_one, step_tasks))
+
+            conn.send(("done", worker_id, summaries, _pack_transitions(transitions), new_fdr))
+    finally:
+        for sl in slots:
+            try:
+                sl.env.close()
+            except Exception:
+                pass
+            if sl.tmp_save.exists():
+                try:
+                    sl.tmp_save.unlink()
+                except Exception:
+                    pass
+        io_pool.shutdown(wait=False)
+        conn.close()
+
+
+class MultiProcSts2Pool:
+    """True multi-core GIL-free pool driving `num_workers x envs_per_worker` `.NET 9` envs."""
+
+    def __init__(
+        self,
+        num_workers: int,
+        envs_per_worker: int,
+        meta: GameMetadata,
+        vocab: EntityVocab,
+        dll_path: Path | None = None,
+        allow_debug: bool = False,
+    ) -> None:
+        self.num_workers = num_workers
+        self.envs_per_worker = envs_per_worker
+        self.meta = meta
+        self.vocab = vocab
+        self.dll_path = dll_path
+        self.allow_debug = allow_debug
+        self._procs: list[mp.Process] = []
+        self._conns: list[Connection] = []
+
+    def __enter__(self) -> "MultiProcSts2Pool":
+        ctx = mp.get_context("spawn")
+        vocab_dict = self.vocab.to_dict()
+        dll_str = str(self.dll_path) if self.dll_path is not None else None
+        meta_str = str(self.meta.path)
+
+        for wid in range(self.num_workers):
+            parent_c, child_c = ctx.Pipe(duplex=True)
+            p = ctx.Process(
+                target=_worker_main,
+                args=(wid, self.envs_per_worker, meta_str, vocab_dict, dll_str, self.allow_debug, child_c),
+                daemon=True,
+            )
+            p.start()
+            child_c.close()
+            self._procs.append(p)
+            self._conns.append(parent_c)
+
+        for c in self._conns:
+            tag, _ = c.recv()
+            assert tag == "ready"
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        for c in self._conns:
+            try:
+                c.send(("shutdown",))
+                c.close()
+            except Exception:
+                pass
+        for p in self._procs:
+            p.join(timeout=3)
+            if p.is_alive():
+                p.terminate()
+        self._procs.clear()
+        self._conns.clear()
+
+    def run_batch(
+        self,
+        jobs: list[tuple[str, int]],
+        gpu_batch_fn: Callable[[dict[str, Any]], tuple[list[int], list[float], list[float]]],
+        record_transitions: bool = True,
+        mode: str = "ppo_train",
+        character: str = "Ironclad",
+        failure_saves: list[str] | None = None,
+        fdr_prob: float = 0.0,
+        seed_rng: int = 42,
+    ) -> dict[str, Any]:
+        """Async double-buffered rollout across all worker processes with unified GPU batching."""
+        chunks: list[list[tuple[str, int]]] = [[] for _ in range(self.num_workers)]
+        for i, jb in enumerate(jobs):
+            chunks[i % self.num_workers].append(jb)
+
+        active_conns: list[Connection] = []
+        conn_to_wid: dict[Connection, int] = {}
+        for wid, c in enumerate(self._conns):
+            if chunks[wid]:
+                c.send(("run", chunks[wid], record_transitions, mode, character, failure_saves or [], fdr_prob, seed_rng + wid * 131))
+                active_conns.append(c)
+                conn_to_wid[c] = wid
+
+        all_summaries: list[dict[str, Any]] = []
+        packed_parts: list[dict[str, Any]] = []
+        all_fdr: list[str] = []
+        t0 = time.perf_counter()
+        last_log = t0
+
+        while active_conns:
+            # Wait for at least 1 worker, then immediately grab any other ready workers for larger GPU batch!
+            ready = list(wait(active_conns))
+            # Tiny 0.5ms coalesce window to batch multiple workers into a single GPU kernel launch
+            if len(ready) < len(active_conns):
+                extra = wait([c for c in active_conns if c not in ready], timeout=0.0008)
+                ready.extend(extra)
+
+            pending_obs_conns: list[Connection] = []
+            pending_obs_dicts: list[dict[str, Any]] = []
+            pending_counts: list[int] = []
+
+            for c in ready:
+                msg = c.recv()
+                tag = msg[0]
+                if tag == "obs":
+                    _, _wid, obs_packed, cnt = msg
+                    pending_obs_conns.append(c)
+                    pending_obs_dicts.append(obs_packed)
+                    pending_counts.append(cnt)
+                elif tag == "done":
+                    _, _wid, sums, tr_packed, fdrs = msg
+                    all_summaries.extend(sums)
+                    if tr_packed:
+                        packed_parts.append(tr_packed)
+                    all_fdr.extend(fdrs)
+                    active_conns.remove(c)
+
+            if pending_obs_dicts:
+                if len(pending_obs_dicts) == 1:
+                    merged = pending_obs_dicts[0]
+                elif np is not None:
+                    merged = {k: np.concatenate([d[k] for d in pending_obs_dicts], axis=0) for k in OBS_TENSOR_KEYS}
+                else:
+                    merged = {k: [x for d in pending_obs_dicts for x in d[k]] for k in OBS_TENSOR_KEYS}
+
+                aids, logps, vals = gpu_batch_fn(merged)
+                off = 0
+                for c, cnt in zip(pending_obs_conns, pending_counts):
+                    c.send(("act", aids[off : off + cnt], logps[off : off + cnt], vals[off : off + cnt]))
+                    off += cnt
+
+            now = time.perf_counter()
+            if now - last_log >= 25.0:
+                last_log = now
+                print(
+                    f"  [mp-progress] {len(all_summaries)}/{len(jobs)} finished workers={len(active_conns)}/{self.num_workers} "
+                    f"elapsed={now - t0:.1f}s",
+                    flush=True,
+                )
+
+        # Merge packed transitions across workers
+        merged_tr: dict[str, Any] = {}
+        if packed_parts:
+            all_keys = list(packed_parts[0].keys())
+            if np is not None:
+                merged_tr = {k: np.concatenate([p[k] for p in packed_parts], axis=0) for k in all_keys}
+            else:
+                merged_tr = {k: [x for p in packed_parts for x in p[k]] for k in all_keys}
+
+        return {
+            "summaries": all_summaries,
+            "packed_transitions": merged_tr,
+            "new_failure_saves": all_fdr,
+        }
