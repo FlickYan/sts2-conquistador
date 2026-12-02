@@ -147,6 +147,7 @@ class GameMetadata:
         self.potions: dict[str, dict[str, Any]] = {p["id"]: p for p in raw.get("potions", [])}
         self.monsters: dict[str, dict[str, Any]] = {m["id"]: m for m in raw.get("monsters", [])}
         self.powers: dict[str, dict[str, Any]] = {p["id"]: p for p in raw.get("powers", [])}
+        self.events: dict[str, dict[str, Any]] = {e["id"]: e for e in raw.get("events", [])}
 
     def get_card(self, card_id: str) -> CardFeatures | None:
         return self.cards.get(card_id)

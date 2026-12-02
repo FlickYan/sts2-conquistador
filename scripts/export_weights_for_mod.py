@@ -111,7 +111,7 @@ def main() -> int:
             ("/cost_ledger.json", CKPT_DIR / "cost_ledger.json"),
         ):
             print(f"Downloading {remote} -> {local} ...")
-            subprocess.run([modal, "volume", "get", "-f", "sts2-runs", remote, str(local)], check=False)
+            subprocess.run([modal, "volume", "get", "--force", "sts2-runs", remote, str(local)], check=False)
 
     if args.convert:
         info = convert_pt_to_sts2w(args.convert, args.out)

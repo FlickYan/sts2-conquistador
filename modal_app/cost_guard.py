@@ -11,6 +11,10 @@ RATE_CPU_CORE_PER_SEC = 0.0000131      # ~$0.0472 / vCPU-hr
 RATE_MEM_GIB_PER_SEC = 0.00000222      # ~$0.0080 / GiB-hr
 RATE_A10G_PER_SEC = 0.000306           # ~$1.10 / GPU-hr
 
+# Empirical overhead factor calibrated against Modal billing dashboard
+# (covers container cold-start, scaledown idle window, orchestrator & volume I/O)
+BILLING_OVERHEAD_MULTIPLIER = 2.0
+
 WARN_BUDGET_USD = 25.0
 HARD_STOP_BUDGET_USD = 30.0
 
@@ -29,7 +33,24 @@ def estimate_job_cost_usd(
     per_sec = cpu_cores * RATE_CPU_CORE_PER_SEC + mem_gib * RATE_MEM_GIB_PER_SEC
     if gpu and gpu.upper() == "A10G":
         per_sec += RATE_A10G_PER_SEC
-    return wall_seconds * num_containers * per_sec
+    return wall_seconds * num_containers * per_sec * BILLING_OVERHEAD_MULTIPLIER
+
+
+def reconcile_actual_spend(ledger_path: Path, actual_usd: float, note: str = "reconciled with Modal billing") -> dict[str, Any]:
+    """Snap ledger total up to actual Modal billing dashboard value so $25/$30 guards stay accurate."""
+    ledger = load_ledger(ledger_path)
+    prev = float(ledger.get("total_estimated_usd", 0.0))
+    delta = round(actual_usd - prev, 5)
+    ledger["total_estimated_usd"] = round(float(actual_usd), 5)
+    ledger.setdefault("entries", []).append({
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "job": "billing_reconciliation",
+        "est_usd": delta,
+        "notes": f"{note} (prev_est={prev:.4f} -> actual={actual_usd:.4f})",
+    })
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text(json.dumps(ledger, indent=2, ensure_ascii=False), encoding="utf-8")
+    return ledger
 
 
 def load_ledger(ledger_path: Path) -> dict[str, Any]:

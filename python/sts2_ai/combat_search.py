@@ -489,7 +489,7 @@ class NeuralGuidedCombatSearch:
                                 attacks_played=node.attacks_played,
                                 pen_nib_ready=node.pen_nib_ready,
                                 draw_bonus=node.draw_bonus + d_val,
-                                power_bonus=node.power_bonus + (prof.heal_pct_or_flat * 0.5),
+                                power_bonus=node.power_bonus + (prof.heal_pct_or_flat * 1.2) + prof.utility_combat_value,
                                 prior_bonus=p_prior,
                                 enemies=new_en,
                                 first_action=first_act,

@@ -31,6 +31,7 @@ class PotionProfile:
     heal_pct_or_flat: float
     is_max_hp: bool
     is_revive: bool
+    utility_combat_value: float = 0.0  # Specialty STS2 effects: Dex, Plating, Intangible, Dup, Card-Gen, Poison/Doom, Orbs/Stars
 
 
 def profile_potion(potion_id: str, meta: GameMetadata, runtime_dict: dict[str, Any] | None = None) -> PotionProfile:
@@ -80,6 +81,26 @@ def profile_potion(potion_id: str, meta: GameMetadata, runtime_dict: dict[str, A
     if dmg >= 20 or blk >= 12:
         base += 1.0
 
+    # Estimate combat value for specialty / non-direct-damage STS2 potions so combat search uses them in Elites/Bosses!
+    util_val = 0.0
+    if "intangible" in desc or "ghost" in desc:
+        util_val += 85.0
+    if "duplicat" in desc or "twice" in desc:
+        util_val += 42.0
+    if "ritual" in desc or "cultist" in desc:
+        util_val += 55.0
+    if "dexterity" in desc or "plating" in desc or "metallicize" in desc:
+        util_val += 36.0
+    if "thorns" in desc or "artifact" in desc or "regen" in desc:
+        util_val += 28.0
+    if "poison" in desc or "doom" in desc:
+        util_val += 34.0
+    if "upgrade" in desc or "choose" in desc or "add" in desc or "orb" in desc or "star" in desc or "forge" in desc:
+        util_val += 26.0
+    if util_val == 0.0 and dmg == 0 and blk == 0 and strength == 0 and energy == 0 and draw == 0 and not vuln and not weak and not is_revive:
+        # Generic fallback for any unrecognized combat-only potion in future patches
+        util_val = 22.0
+
     return PotionProfile(
         potion_id=potion_id,
         rarity=rarity,
@@ -97,6 +118,7 @@ def profile_potion(potion_id: str, meta: GameMetadata, runtime_dict: dict[str, A
         heal_pct_or_flat=heal,
         is_max_hp=is_max_hp,
         is_revive=is_revive,
+        utility_combat_value=util_val,
     )
 
 
