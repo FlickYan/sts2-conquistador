@@ -1,0 +1,3234 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "character": {
+    "id": "CHARACTER.DEFECT",
+    "entry": "DEFECT",
+    "starting_hp": 75,
+    "starting_gold": 99,
+    "max_energy": 3,
+    "base_orb_slots": 3,
+    "starting_deck": [
+      "CARD.STRIKE_DEFECT",
+      "CARD.STRIKE_DEFECT",
+      "CARD.STRIKE_DEFECT",
+      "CARD.STRIKE_DEFECT",
+      "CARD.DEFEND_DEFECT",
+      "CARD.DEFEND_DEFECT",
+      "CARD.DEFEND_DEFECT",
+      "CARD.DEFEND_DEFECT",
+      "CARD.ZAP",
+      "CARD.DUALCAST"
+    ],
+    "starting_relics": [
+      "RELIC.CRACKED_CORE"
+    ],
+    "card_pool": "DEFECT_CARD_POOL",
+    "relic_pool": "DEFECT_RELIC_POOL",
+    "potion_pool": "DEFECT_POTION_POOL",
+    "title_en": "The Defect",
+    "title_zh": "故障机器人"
+  },
+  "training_status": "prepared_not_started",
+  "counts": {
+    "character_cards": 91,
+    "shared_cards": 172,
+    "character_relics": 8,
+    "shared_relics": 266,
+    "character_potions": 3,
+    "shared_potions": 48,
+    "total_powers": 321
+  },
+  "mechanic_tag_counts": {
+    "aoe": 6,
+    "focus": 6,
+    "orb_channel": 29,
+    "orb_evoke": 6,
+    "power": 21,
+    "zero_cost": 15
+  },
+  "eval_seed_manifest": {
+    "a10_heldout_200": [
+      "heldout_defect_a10_0001",
+      "heldout_defect_a10_0002",
+      "heldout_defect_a10_0003",
+      "heldout_defect_a10_0004",
+      "heldout_defect_a10_0005",
+      "heldout_defect_a10_0006",
+      "heldout_defect_a10_0007",
+      "heldout_defect_a10_0008",
+      "heldout_defect_a10_0009",
+      "heldout_defect_a10_0010",
+      "heldout_defect_a10_0011",
+      "heldout_defect_a10_0012",
+      "heldout_defect_a10_0013",
+      "heldout_defect_a10_0014",
+      "heldout_defect_a10_0015",
+      "heldout_defect_a10_0016",
+      "heldout_defect_a10_0017",
+      "heldout_defect_a10_0018",
+      "heldout_defect_a10_0019",
+      "heldout_defect_a10_0020",
+      "heldout_defect_a10_0021",
+      "heldout_defect_a10_0022",
+      "heldout_defect_a10_0023",
+      "heldout_defect_a10_0024",
+      "heldout_defect_a10_0025",
+      "heldout_defect_a10_0026",
+      "heldout_defect_a10_0027",
+      "heldout_defect_a10_0028",
+      "heldout_defect_a10_0029",
+      "heldout_defect_a10_0030",
+      "heldout_defect_a10_0031",
+      "heldout_defect_a10_0032",
+      "heldout_defect_a10_0033",
+      "heldout_defect_a10_0034",
+      "heldout_defect_a10_0035",
+      "heldout_defect_a10_0036",
+      "heldout_defect_a10_0037",
+      "heldout_defect_a10_0038",
+      "heldout_defect_a10_0039",
+      "heldout_defect_a10_0040",
+      "heldout_defect_a10_0041",
+      "heldout_defect_a10_0042",
+      "heldout_defect_a10_0043",
+      "heldout_defect_a10_0044",
+      "heldout_defect_a10_0045",
+      "heldout_defect_a10_0046",
+      "heldout_defect_a10_0047",
+      "heldout_defect_a10_0048",
+      "heldout_defect_a10_0049",
+      "heldout_defect_a10_0050",
+      "heldout_defect_a10_0051",
+      "heldout_defect_a10_0052",
+      "heldout_defect_a10_0053",
+      "heldout_defect_a10_0054",
+      "heldout_defect_a10_0055",
+      "heldout_defect_a10_0056",
+      "heldout_defect_a10_0057",
+      "heldout_defect_a10_0058",
+      "heldout_defect_a10_0059",
+      "heldout_defect_a10_0060",
+      "heldout_defect_a10_0061",
+      "heldout_defect_a10_0062",
+      "heldout_defect_a10_0063",
+      "heldout_defect_a10_0064",
+      "heldout_defect_a10_0065",
+      "heldout_defect_a10_0066",
+      "heldout_defect_a10_0067",
+      "heldout_defect_a10_0068",
+      "heldout_defect_a10_0069",
+      "heldout_defect_a10_0070",
+      "heldout_defect_a10_0071",
+      "heldout_defect_a10_0072",
+      "heldout_defect_a10_0073",
+      "heldout_defect_a10_0074",
+      "heldout_defect_a10_0075",
+      "heldout_defect_a10_0076",
+      "heldout_defect_a10_0077",
+      "heldout_defect_a10_0078",
+      "heldout_defect_a10_0079",
+      "heldout_defect_a10_0080",
+      "heldout_defect_a10_0081",
+      "heldout_defect_a10_0082",
+      "heldout_defect_a10_0083",
+      "heldout_defect_a10_0084",
+      "heldout_defect_a10_0085",
+      "heldout_defect_a10_0086",
+      "heldout_defect_a10_0087",
+      "heldout_defect_a10_0088",
+      "heldout_defect_a10_0089",
+      "heldout_defect_a10_0090",
+      "heldout_defect_a10_0091",
+      "heldout_defect_a10_0092",
+      "heldout_defect_a10_0093",
+      "heldout_defect_a10_0094",
+      "heldout_defect_a10_0095",
+      "heldout_defect_a10_0096",
+      "heldout_defect_a10_0097",
+      "heldout_defect_a10_0098",
+      "heldout_defect_a10_0099",
+      "heldout_defect_a10_0100",
+      "heldout_defect_a10_0101",
+      "heldout_defect_a10_0102",
+      "heldout_defect_a10_0103",
+      "heldout_defect_a10_0104",
+      "heldout_defect_a10_0105",
+      "heldout_defect_a10_0106",
+      "heldout_defect_a10_0107",
+      "heldout_defect_a10_0108",
+      "heldout_defect_a10_0109",
+      "heldout_defect_a10_0110",
+      "heldout_defect_a10_0111",
+      "heldout_defect_a10_0112",
+      "heldout_defect_a10_0113",
+      "heldout_defect_a10_0114",
+      "heldout_defect_a10_0115",
+      "heldout_defect_a10_0116",
+      "heldout_defect_a10_0117",
+      "heldout_defect_a10_0118",
+      "heldout_defect_a10_0119",
+      "heldout_defect_a10_0120",
+      "heldout_defect_a10_0121",
+      "heldout_defect_a10_0122",
+      "heldout_defect_a10_0123",
+      "heldout_defect_a10_0124",
+      "heldout_defect_a10_0125",
+      "heldout_defect_a10_0126",
+      "heldout_defect_a10_0127",
+      "heldout_defect_a10_0128",
+      "heldout_defect_a10_0129",
+      "heldout_defect_a10_0130",
+      "heldout_defect_a10_0131",
+      "heldout_defect_a10_0132",
+      "heldout_defect_a10_0133",
+      "heldout_defect_a10_0134",
+      "heldout_defect_a10_0135",
+      "heldout_defect_a10_0136",
+      "heldout_defect_a10_0137",
+      "heldout_defect_a10_0138",
+      "heldout_defect_a10_0139",
+      "heldout_defect_a10_0140",
+      "heldout_defect_a10_0141",
+      "heldout_defect_a10_0142",
+      "heldout_defect_a10_0143",
+      "heldout_defect_a10_0144",
+      "heldout_defect_a10_0145",
+      "heldout_defect_a10_0146",
+      "heldout_defect_a10_0147",
+      "heldout_defect_a10_0148",
+      "heldout_defect_a10_0149",
+      "heldout_defect_a10_0150",
+      "heldout_defect_a10_0151",
+      "heldout_defect_a10_0152",
+      "heldout_defect_a10_0153",
+      "heldout_defect_a10_0154",
+      "heldout_defect_a10_0155",
+      "heldout_defect_a10_0156",
+      "heldout_defect_a10_0157",
+      "heldout_defect_a10_0158",
+      "heldout_defect_a10_0159",
+      "heldout_defect_a10_0160",
+      "heldout_defect_a10_0161",
+      "heldout_defect_a10_0162",
+      "heldout_defect_a10_0163",
+      "heldout_defect_a10_0164",
+      "heldout_defect_a10_0165",
+      "heldout_defect_a10_0166",
+      "heldout_defect_a10_0167",
+      "heldout_defect_a10_0168",
+      "heldout_defect_a10_0169",
+      "heldout_defect_a10_0170",
+      "heldout_defect_a10_0171",
+      "heldout_defect_a10_0172",
+      "heldout_defect_a10_0173",
+      "heldout_defect_a10_0174",
+      "heldout_defect_a10_0175",
+      "heldout_defect_a10_0176",
+      "heldout_defect_a10_0177",
+      "heldout_defect_a10_0178",
+      "heldout_defect_a10_0179",
+      "heldout_defect_a10_0180",
+      "heldout_defect_a10_0181",
+      "heldout_defect_a10_0182",
+      "heldout_defect_a10_0183",
+      "heldout_defect_a10_0184",
+      "heldout_defect_a10_0185",
+      "heldout_defect_a10_0186",
+      "heldout_defect_a10_0187",
+      "heldout_defect_a10_0188",
+      "heldout_defect_a10_0189",
+      "heldout_defect_a10_0190",
+      "heldout_defect_a10_0191",
+      "heldout_defect_a10_0192",
+      "heldout_defect_a10_0193",
+      "heldout_defect_a10_0194",
+      "heldout_defect_a10_0195",
+      "heldout_defect_a10_0196",
+      "heldout_defect_a10_0197",
+      "heldout_defect_a10_0198",
+      "heldout_defect_a10_0199",
+      "heldout_defect_a10_0200"
+    ],
+    "a0_heldout_100": [
+      "heldout_defect_a0_0001",
+      "heldout_defect_a0_0002",
+      "heldout_defect_a0_0003",
+      "heldout_defect_a0_0004",
+      "heldout_defect_a0_0005",
+      "heldout_defect_a0_0006",
+      "heldout_defect_a0_0007",
+      "heldout_defect_a0_0008",
+      "heldout_defect_a0_0009",
+      "heldout_defect_a0_0010",
+      "heldout_defect_a0_0011",
+      "heldout_defect_a0_0012",
+      "heldout_defect_a0_0013",
+      "heldout_defect_a0_0014",
+      "heldout_defect_a0_0015",
+      "heldout_defect_a0_0016",
+      "heldout_defect_a0_0017",
+      "heldout_defect_a0_0018",
+      "heldout_defect_a0_0019",
+      "heldout_defect_a0_0020",
+      "heldout_defect_a0_0021",
+      "heldout_defect_a0_0022",
+      "heldout_defect_a0_0023",
+      "heldout_defect_a0_0024",
+      "heldout_defect_a0_0025",
+      "heldout_defect_a0_0026",
+      "heldout_defect_a0_0027",
+      "heldout_defect_a0_0028",
+      "heldout_defect_a0_0029",
+      "heldout_defect_a0_0030",
+      "heldout_defect_a0_0031",
+      "heldout_defect_a0_0032",
+      "heldout_defect_a0_0033",
+      "heldout_defect_a0_0034",
+      "heldout_defect_a0_0035",
+      "heldout_defect_a0_0036",
+      "heldout_defect_a0_0037",
+      "heldout_defect_a0_0038",
+      "heldout_defect_a0_0039",
+      "heldout_defect_a0_0040",
+      "heldout_defect_a0_0041",
+      "heldout_defect_a0_0042",
+      "heldout_defect_a0_0043",
+      "heldout_defect_a0_0044",
+      "heldout_defect_a0_0045",
+      "heldout_defect_a0_0046",
+      "heldout_defect_a0_0047",
+      "heldout_defect_a0_0048",
+      "heldout_defect_a0_0049",
+      "heldout_defect_a0_0050",
+      "heldout_defect_a0_0051",
+      "heldout_defect_a0_0052",
+      "heldout_defect_a0_0053",
+      "heldout_defect_a0_0054",
+      "heldout_defect_a0_0055",
+      "heldout_defect_a0_0056",
+      "heldout_defect_a0_0057",
+      "heldout_defect_a0_0058",
+      "heldout_defect_a0_0059",
+      "heldout_defect_a0_0060",
+      "heldout_defect_a0_0061",
+      "heldout_defect_a0_0062",
+      "heldout_defect_a0_0063",
+      "heldout_defect_a0_0064",
+      "heldout_defect_a0_0065",
+      "heldout_defect_a0_0066",
+      "heldout_defect_a0_0067",
+      "heldout_defect_a0_0068",
+      "heldout_defect_a0_0069",
+      "heldout_defect_a0_0070",
+      "heldout_defect_a0_0071",
+      "heldout_defect_a0_0072",
+      "heldout_defect_a0_0073",
+      "heldout_defect_a0_0074",
+      "heldout_defect_a0_0075",
+      "heldout_defect_a0_0076",
+      "heldout_defect_a0_0077",
+      "heldout_defect_a0_0078",
+      "heldout_defect_a0_0079",
+      "heldout_defect_a0_0080",
+      "heldout_defect_a0_0081",
+      "heldout_defect_a0_0082",
+      "heldout_defect_a0_0083",
+      "heldout_defect_a0_0084",
+      "heldout_defect_a0_0085",
+      "heldout_defect_a0_0086",
+      "heldout_defect_a0_0087",
+      "heldout_defect_a0_0088",
+      "heldout_defect_a0_0089",
+      "heldout_defect_a0_0090",
+      "heldout_defect_a0_0091",
+      "heldout_defect_a0_0092",
+      "heldout_defect_a0_0093",
+      "heldout_defect_a0_0094",
+      "heldout_defect_a0_0095",
+      "heldout_defect_a0_0096",
+      "heldout_defect_a0_0097",
+      "heldout_defect_a0_0098",
+      "heldout_defect_a0_0099",
+      "heldout_defect_a0_0100"
+    ]
+  },
+  "character_cards": [
+    {
+      "id": "CARD.ADAPTIVE_STRIKE",
+      "entry": "ADAPTIVE_STRIKE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 18
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 23
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Adaptive Strike",
+      "title_zh": "适应打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd a 0{energyPrefix:energyIcons(1)} copy of this card into your Discard Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将这张牌的一张0{energyPrefix:energyIcons(1)}复制品添加到你的弃牌堆。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ALL_FOR_ONE",
+      "entry": "ALL_FOR_ONE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "All for One",
+      "title_zh": "万物一心",
+      "desc_en": "Deal {Damage:diff()} damage.\nPut ALL 0{energyPrefix:energyIcons(1)} cards from your Discard Pile into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将你弃牌堆中的所有0{energyPrefix:energyIcons(1)}牌放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BALL_LIGHTNING",
+      "entry": "BALL_LIGHTNING",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ball Lightning",
+      "title_zh": "球状闪电",
+      "desc_en": "Deal {Damage:diff()} damage.\nChannel 1 Lightning.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n生成1个闪电充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.BARRAGE",
+      "entry": "BARRAGE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Barrage",
+      "title_zh": "弹幕齐射",
+      "desc_en": "Deal {Damage:diff()} damage for each Channeled Orb.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "当前每有一个充能球，造成{Damage:diff()}点伤害。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.BEAM_CELL",
+      "entry": "BEAM_CELL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "vulnerablepower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "vulnerablepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Beam Cell",
+      "title_zh": "光束射线",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.BIASED_COGNITION",
+      "entry": "BIASED_COGNITION",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "focuspower": 5,
+        "biasedcognitionpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "focuspower": 6,
+        "biasedcognitionpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Biased Cognition",
+      "title_zh": "偏差认知",
+      "desc_en": "Gain {FocusPower:diff()} Focus.\nAt the start of your turn, lose {BiasedCognitionPower:diff()} Focus.",
+      "desc_zh": "获得{FocusPower:diff()}点集中。\n在你的回合开始时，失去{BiasedCognitionPower:diff()}点集中。",
+      "mechanic_tags": [
+        "focus",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.BOOST_AWAY",
+      "entry": "BOOST_AWAY",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Boost Away",
+      "title_zh": "高速脱离",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd a Dazed into your Discard Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将一张晕眩添加到你的弃牌堆中。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.BOOT_SEQUENCE",
+      "entry": "BOOT_SEQUENCE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "vars": {
+        "block": 10
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "block": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Boot Sequence",
+      "title_zh": "启动流程",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.BUFFER",
+      "entry": "BUFFER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "bufferpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "bufferpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Buffer",
+      "title_zh": "缓冲",
+      "desc_en": "Prevent the next {BufferPower:plural:time|{BufferPower:diff()} times} you would lose HP.",
+      "desc_zh": "阻止下{BufferPower:diff()}次你受到的生命值损伤。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.BULK_UP",
+      "entry": "BULK_UP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "orbslots": 1,
+        "strengthpower": 2,
+        "dexteritypower": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "orbslots": 1,
+        "strengthpower": 3,
+        "dexteritypower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bulk Up",
+      "title_zh": "暴涨",
+      "desc_en": "Lose {OrbSlots:diff()} Orb {OrbSlots:plural:Slot|Slots}.\nGain {StrengthPower:diff()} Strength.\nGain {DexterityPower:diff()} Dexterity.",
+      "desc_zh": "失去{OrbSlots:diff()}个充能球栏位。\n获得{StrengthPower:diff()}点力量。\n获得{DexterityPower:diff()}点敏捷。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.CAPACITOR",
+      "entry": "CAPACITOR",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Capacitor",
+      "title_zh": "扩容",
+      "desc_en": "Gain {Repeat:diff()} Orb Slots.",
+      "desc_zh": "获得{Repeat:diff()}个充能球栏位。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.CHAOS",
+      "entry": "CHAOS",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Chaos",
+      "title_zh": "混沌",
+      "desc_en": "Channel {Repeat:diff()} random {Repeat:plural:Orb|Orbs}.",
+      "desc_zh": "生成{Repeat:diff()}个随机充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.CHARGE_BATTERY",
+      "entry": "CHARGE_BATTERY",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 7,
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 10,
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Charge Battery",
+      "title_zh": "充电",
+      "desc_en": "Gain {Block:diff()} Block.\nNext turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在下个回合获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHILL",
+      "entry": "CHILL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Chill",
+      "title_zh": "冰寒",
+      "desc_en": "Channel 1 Frost for each enemy.",
+      "desc_zh": "当前每有一名敌人，就生成1个冰霜充能球。",
+      "mechanic_tags": [
+        "orb_channel",
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.CLAW",
+      "entry": "CLAW",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "increase": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "increase": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Claw",
+      "title_zh": "爪击",
+      "desc_en": "Deal {Damage:diff()} damage.\nIncrease the damage of ALL Claw cards by {Increase:diff()} this combat.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n本场战斗中所有爪击卡牌的伤害增加{Increase:diff()}点。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.COLD_SNAP",
+      "entry": "COLD_SNAP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cold Snap",
+      "title_zh": "寒流",
+      "desc_en": "Deal {Damage:diff()} damage.\nChannel 1 Frost.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n生成1个冰霜充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.COMPACT",
+      "entry": "COMPACT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Compact",
+      "title_zh": "压缩",
+      "desc_en": "Gain {Block:diff()} Block.\nTransform all Status cards in your Hand into {IfUpgraded:show:Fuel+|Fuel}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将你手牌中的全部状态牌变化为{IfUpgraded:show:燃料+|燃料}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.COMPILE_DRIVER",
+      "entry": "COMPILE_DRIVER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedcards": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedcards": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Compile Driver",
+      "title_zh": "编译冲击",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw 1 card for each unique Orb you have.{InCombat:\n(Draw {CalculatedCards:diff()} {CalculatedCards:plural:card|cards})|}",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你每有一种不同的充能球，就抽一张牌。{InCombat:\n（抽{CalculatedCards:diff()}张牌）}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CONSUMING_SHADOW",
+      "entry": "CONSUMING_SHADOW",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 2,
+        "consumingshadowpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 3,
+        "consumingshadowpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Consuming Shadow",
+      "title_zh": "吞噬暗影",
+      "desc_en": "Channel {Repeat:diff()} Dark.\nAt the end of your turn, Evoke your leftmost Orb.",
+      "desc_zh": "生成{Repeat:diff()}个黑暗充能球。\n在你的回合结束时，激发你最左侧的充能球。",
+      "mechanic_tags": [
+        "orb_channel",
+        "orb_evoke",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.COOLANT",
+      "entry": "COOLANT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "coolantpower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "coolantpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Coolant",
+      "title_zh": "冷却剂",
+      "desc_en": "At the start of your turn, gain {CoolantPower:diff()} Block for each unique Orb you have.",
+      "desc_zh": "在你的回合开始时，你每有一种不同的充能球，就获得{CoolantPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.COOLHEADED",
+      "entry": "COOLHEADED",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Coolheaded",
+      "title_zh": "冷静头脑",
+      "desc_en": "Channel 1 Frost.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "生成1个冰霜充能球。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.CREATIVE_AI",
+      "entry": "CREATIVE_AI",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "creativeai": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "creativeai": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Creative AI",
+      "title_zh": "创造性AI",
+      "desc_en": "At the start of your turn, add a random Power into your Hand.",
+      "desc_zh": "在你的回合开始时，将一张随机能力牌加入你的手牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DARKNESS",
+      "entry": "DARKNESS",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Darkness",
+      "title_zh": "漆黑",
+      "desc_en": "Channel 1 Dark.\nTrigger the passive ability of all Dark Orbs{IfUpgraded:show: twice|}.",
+      "desc_zh": "生成1个黑暗充能球。\n触发所有黑暗充能球的被动{IfUpgraded:show:两次|}。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.DEFEND_DEFECT",
+      "entry": "DEFEND_DEFECT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defend",
+      "title_zh": "防御",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFRAGMENT",
+      "entry": "DEFRAGMENT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "focuspower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "focuspower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defragment",
+      "title_zh": "碎片整理",
+      "desc_en": "Gain {FocusPower:diff()} Focus.",
+      "desc_zh": "获得{FocusPower:diff()}点集中。",
+      "mechanic_tags": [
+        "focus",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DOUBLE_ENERGY",
+      "entry": "DOUBLE_ENERGY",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Double Energy",
+      "title_zh": "双倍能量",
+      "desc_en": "Double your Energy.",
+      "desc_zh": "将你的能量翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DUALCAST",
+      "entry": "DUALCAST",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dualcast",
+      "title_zh": "双重释放",
+      "desc_en": "Evoke your rightmost Orb twice.",
+      "desc_zh": "激发你最右侧的充能球两次。",
+      "mechanic_tags": [
+        "orb_evoke"
+      ]
+    },
+    {
+      "id": "CARD.ECHO_FORM",
+      "entry": "ECHO_FORM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "echoform": 1
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "echoform": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Echo Form",
+      "title_zh": "回响形态",
+      "desc_en": "The first card you play each turn is played an extra time.",
+      "desc_zh": "你每回合打出的第一张牌会被打出两次。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ENERGY_SURGE",
+      "entry": "ENERGY_SURGE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "energy": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Energy Surge",
+      "title_zh": "能量涌动",
+      "desc_en": "ALL players gain {Energy:energyIcons()}.",
+      "desc_zh": "所有玩家获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FERAL",
+      "entry": "FERAL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "feralpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "feralpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Feral",
+      "title_zh": "野性",
+      "desc_en": "The first {FeralPower:plural:time|{FeralPower:diff()} times} you play a\n0{energyPrefix:energyIcons(1)} Attack each turn,\nreturn it to your Hand.",
+      "desc_zh": "你每回合打出的{FeralPower:choose(1):第一张|前{FeralPower:diff()}张}\n耗能为0{energyPrefix:energyIcons(1)}的攻击牌，\n会放回你的手牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.FIGHT_THROUGH",
+      "entry": "FIGHT_THROUGH",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 13
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 17
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Fight Through",
+      "title_zh": "强撑",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd 2 Wounds into your Discard Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将2张伤口加入你的弃牌堆。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FLAK_CANNON",
+      "entry": "FLAK_CANNON",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "RandomEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Flak Cannon",
+      "title_zh": "散射炮",
+      "desc_en": "Exhaust ALL your Status cards.\nDeal {Damage:diff()} damage to a random enemy for each card Exhausted.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "消耗你所有的状态牌。\n每有一张被消耗的牌，就随机对敌人造成{Damage:diff()}点伤害。{InCombat:\n（攻击{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.FOCUSED_STRIKE",
+      "entry": "FOCUSED_STRIKE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 9,
+        "focuspower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11,
+        "focuspower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Focused Strike",
+      "title_zh": "集中打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nGain {FocusPower:diff()} Focus this turn.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n在本回合获得{FocusPower:diff()}点集中。",
+      "mechanic_tags": [
+        "focus"
+      ]
+    },
+    {
+      "id": "CARD.FTL",
+      "entry": "FTL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "playmax": 3,
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 6,
+        "playmax": 4,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "FTL",
+      "title_zh": "超越光速",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf you have played fewer than {PlayMax:diff()} cards this turn, draw 1 card.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果你在这回合打出的牌数小于{PlayMax:diff()}张，抽1张牌。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.FUSION",
+      "entry": "FUSION",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Fusion",
+      "title_zh": "聚变",
+      "desc_en": "Channel 1 Plasma.",
+      "desc_zh": "生成1个等离子充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.GENETIC_ALGORITHM",
+      "entry": "GENETIC_ALGORITHM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "block": 1,
+        "increase": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "block": 1,
+        "increase": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Genetic Algorithm",
+      "title_zh": "遗传算法",
+      "desc_en": "Gain {Block:diff()} Block.\nPermanently increase this card's Block by {Increase:diff()}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n每打出一次，这张牌在本局游戏中的格挡值永久增加{Increase:diff()}点。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.GLACIER",
+      "entry": "GLACIER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Glacier",
+      "title_zh": "冰川",
+      "desc_en": "Gain {Block:diff()} Block.\nChannel 2 Frost.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n生成2个冰霜充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.GLASSWORK",
+      "entry": "GLASSWORK",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Glasswork",
+      "title_zh": "玻璃工艺",
+      "desc_en": "Gain {Block:diff()} Block.\nChannel 1 Glass.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n生成1个玻璃充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.GO_FOR_THE_EYES",
+      "entry": "GO_FOR_THE_EYES",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "weakpower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Go for the Eyes",
+      "title_zh": "眼部攻击",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf the enemy intends to attack, apply {WeakPower:diff()} Weak.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果敌人的意图是攻击，则给予{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.GUNK_UP",
+      "entry": "GUNK_UP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 4,
+        "hitcount": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 5,
+        "hitcount": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Gunk Up",
+      "title_zh": "污秽攻击",
+      "desc_en": "Deal {Damage:diff()} damage {HitCount:diff()} {HitCount:plural:time|times}.\nAdd a Slimed into your Discard Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害{HitCount:diff()}次。\n在你的弃牌堆中加入一张黏液。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HAILSTORM",
+      "entry": "HAILSTORM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "hailstormpower": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "hailstormpower": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hailstorm",
+      "title_zh": "冰雹风暴",
+      "desc_en": "At the end of your turn, if you have Frost, deal {HailstormPower:diff()} damage to ALL enemies.",
+      "desc_zh": "在你的回合结束时，如果你有冰霜充能球，则对所有敌人造成{HailstormPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "orb_channel",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.HELIX_DRILL",
+      "entry": "HELIX_DRILL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 5,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Helix Drill",
+      "title_zh": "螺旋钻击",
+      "desc_en": "Deal {Damage:diff()} damage for each {energyPrefix:energyIcons(1)} spent on other cards this turn.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "在本回合中，这张牌以外使用的每个{energyPrefix:energyIcons(1)}，都会使此牌造成{Damage:diff()}点伤害一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.HIBERNATE",
+      "entry": "HIBERNATE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Hibernate",
+      "title_zh": "休眠",
+      "desc_en": "This turn, your Frost grants ALL allies Block.\nChannel {Repeat:diff()} Frost.",
+      "desc_zh": "在本回合，你的冰霜充能球会给予所有玩家格挡。\n生成{Repeat:diff()}个冰霜充能球",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.HOLOGRAM",
+      "entry": "HOLOGRAM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "block": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hologram",
+      "title_zh": "全息影像",
+      "desc_en": "Gain {Block:diff()} Block.\nPut a card from your Discard Pile into your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将弃牌堆中的一张牌放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HOTFIX",
+      "entry": "HOTFIX",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "focuspower": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "focuspower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hotfix",
+      "title_zh": "热修复",
+      "desc_en": "Gain {FocusPower:diff()} Focus this turn.",
+      "desc_zh": "在本回合获得{FocusPower:diff()}点集中。",
+      "mechanic_tags": [
+        "focus",
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.HYPERBEAM",
+      "entry": "HYPERBEAM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 24,
+        "focuspower": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 30,
+        "focuspower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hyperbeam",
+      "title_zh": "超能光束",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nLose {FocusPower:diff()} Focus this turn.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n在本回合失去{FocusPower:diff()}点集中。",
+      "mechanic_tags": [
+        "aoe",
+        "focus"
+      ]
+    },
+    {
+      "id": "CARD.ICE_LANCE",
+      "entry": "ICE_LANCE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 19,
+        "repeat": 3
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 24,
+        "repeat": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ice Lance",
+      "title_zh": "冰之长枪",
+      "desc_en": "Deal {Damage:diff()} damage.\nChannel {Repeat:diff()} Frost.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n生成{Repeat:diff()}个冰霜充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.IGNITION",
+      "entry": "IGNITION",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Ignition",
+      "title_zh": "引火",
+      "desc_en": "Another player Channels Plasma.",
+      "desc_zh": "使另一名玩家生成等离子充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.IMITATION_LEARNING",
+      "entry": "IMITATION_LEARNING",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyAlly",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "imitationlearningpower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "imitationlearningpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Imitation Learning",
+      "title_zh": "模仿学习",
+      "desc_en": "Choose another player.\nThe next {ImitationLearningPower:diff()} times they play a Power, you play a copy of it.",
+      "desc_zh": "选择另一名玩家。\n该玩家下{ImitationLearningPower:diff()}次打出能力牌时，你打出一张该牌的复制品。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ITERATION",
+      "entry": "ITERATION",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "iterationpower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "iterationpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Iteration",
+      "title_zh": "迭代",
+      "desc_en": "The first time you draw a Status each turn, draw {IterationPower:diff()} {IterationPower:plural:card|cards}.",
+      "desc_zh": "每回合你第一次抽到状态牌时，抽{IterationPower:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.LEAP",
+      "entry": "LEAP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Leap",
+      "title_zh": "飞跃",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.LIGHTNING_ROD",
+      "entry": "LIGHTNING_ROD",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 4,
+        "lightningrodpower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7,
+        "lightningrodpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Lightning Rod",
+      "title_zh": "引雷针",
+      "desc_en": "Gain {Block:diff()} Block.\nAt the start of the next {LightningRodPower:plural:turn|{:diff()} turns}, Channel 1 Lightning.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在下{LightningRodPower:diff()}个回合开始时,生成1个闪电充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.LOOP",
+      "entry": "LOOP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "loop": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "loop": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Loop",
+      "title_zh": "循环",
+      "desc_en": "At the start of your turn, trigger the passive ability of your rightmost Orb{IfUpgraded:show: 2 times}.",
+      "desc_zh": "在你的回合开始时，触发你最右侧的一个充能球的被动能力{IfUpgraded:show:2次}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.MACHINE_LEARNING",
+      "entry": "MACHINE_LEARNING",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Machine Learning",
+      "title_zh": "机器学习",
+      "desc_en": "At the start of your turn, draw {Cards:diff()} additional {Cards:plural:card|cards}.",
+      "desc_zh": "在你的回合开始时，额外抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.METEOR_STRIKE",
+      "entry": "METEOR_STRIKE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 5,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 24
+      },
+      "upgraded_cost": 5,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 30
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Meteor Strike",
+      "title_zh": "陨石打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nChannel 3 Plasma.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n生成3个等离子充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.MODDED",
+      "entry": "MODDED",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 1,
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 1,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Modded",
+      "title_zh": "模组改造",
+      "desc_en": "Gain {Repeat:diff()} Orb {Repeat:plural:Slot|Slots}.\nDraw {Cards:diff()} {Cards:plural:card|cards}. Increase this card's cost by 1.",
+      "desc_zh": "获得{Repeat:diff()}个充能球栏位。\n抽{Cards:diff()}张牌。这张牌的耗能加1。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.MOMENTUM_STRIKE",
+      "entry": "MOMENTUM_STRIKE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 11
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Momentum Strike",
+      "title_zh": "趁势打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nReduce this card's cost to 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n这张牌的耗能降为0{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.MULTI_CAST",
+      "entry": "MULTI_CAST",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Multi-Cast",
+      "title_zh": "多重释放",
+      "desc_en": "Evoke your rightmost Orb {IfUpgraded:show:X+1|X} times.",
+      "desc_zh": "激发你最右侧的充能球{IfUpgraded:show:X+1|X}次。",
+      "mechanic_tags": [
+        "orb_evoke"
+      ]
+    },
+    {
+      "id": "CARD.NULL",
+      "entry": "NULL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "weakpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Null",
+      "title_zh": "空值",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.\nChannel 1 Dark.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。\n生成1个黑暗充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.ONE_FOR_ALL",
+      "entry": "ONE_FOR_ALL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "oneforallpower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "oneforallpower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "One for All",
+      "title_zh": "一心化万",
+      "desc_en": "EVERYONE'S 0 {energyPrefix:energyIcons(1)} Attacks deal {OneForAllPower:diff()} additional damage.",
+      "desc_zh": "所有人的0{energyPrefix:energyIcons(1)}费攻击牌额外造成{OneForAllPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.OVERCLOCK",
+      "entry": "OVERCLOCK",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Overclock",
+      "title_zh": "超频",
+      "desc_en": "Draw {Cards:diff()} cards.\nAdd a Burn into your Discard Pile.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n将一张灼伤加入你的弃牌堆。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.QUADCAST",
+      "entry": "QUADCAST",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 4
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Quadcast",
+      "title_zh": "四重释放",
+      "desc_en": "Evoke your rightmost Orb {Repeat:diff()} {Repeat:plural:time|times}.",
+      "desc_zh": "激发你最右侧的充能球{Repeat:diff()}次。",
+      "mechanic_tags": [
+        "orb_evoke"
+      ]
+    },
+    {
+      "id": "CARD.RAINBOW",
+      "entry": "RAINBOW",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rainbow",
+      "title_zh": "彩虹",
+      "desc_en": "Channel 1 Lightning.\nChannel 1 Frost.\nChannel 1 Dark.",
+      "desc_zh": "生成1个闪电充能球。\n生成1个冰霜充能球。\n生成1个黑暗充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.REBOOT",
+      "entry": "REBOOT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 4
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reboot",
+      "title_zh": "重启",
+      "desc_en": "Shuffle ALL your cards into your Draw Pile.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "将你的所有未消耗的卡牌重新洗牌放入抽牌堆。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.REFRACT",
+      "entry": "REFRACT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 2,
+        "damage": 10,
+        "hitcount": 2
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "repeat": 2,
+        "damage": 13,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Refract",
+      "title_zh": "折射",
+      "desc_en": "Deal {Damage:diff()} damage {HitCount:choose(2):twice|{HitCount:diff()} times}.\nChannel {Repeat:diff()} Glass.",
+      "desc_zh": "造成{Damage:diff()}点伤害{HitCount:choose(2):两次|{HitCount:diff()}次}。\n生成{Repeat:diff()}个玻璃充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.ROCKET_PUNCH",
+      "entry": "ROCKET_PUNCH",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13,
+        "cards": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rocket Punch",
+      "title_zh": "火箭飞拳",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw {Cards:diff()} {Cards:plural:card|cards}.\nWhenever you create a Status, reduce this card's cost by 1 {energyPrefix:energyIcons(1)} until played.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n抽{Cards:diff()}张牌。\n每当你生成状态牌时，此牌的耗能将在下一次打出前减少1{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SCAVENGE",
+      "entry": "SCAVENGE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Scavenge",
+      "title_zh": "内存清理",
+      "desc_en": "Exhaust a card.\nNext turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "消耗一张牌。\n在下个回合获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SCRAPE",
+      "entry": "SCRAPE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "cards": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "cards": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Scrape",
+      "title_zh": "刮削",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw {Cards:diff()} cards.\nDiscard all cards drawn this way that do not cost 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n抽{Cards:diff()}张牌。\n丢弃抽到的牌中耗能不为0{energyPrefix:energyIcons(1)}的牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SHADOW_SHIELD",
+      "entry": "SHADOW_SHIELD",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 11
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shadow Shield",
+      "title_zh": "暗影之盾",
+      "desc_en": "Gain {Block:diff()} Block.\nChannel 1 Dark.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n生成1个黑暗充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.SHATTER",
+      "entry": "SHATTER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "damage": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "damage": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shatter",
+      "title_zh": "打碎",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nEvoke all of your Orbs twice.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n激发你的所有充能球两次。",
+      "mechanic_tags": [
+        "aoe",
+        "orb_evoke"
+      ]
+    },
+    {
+      "id": "CARD.SIGNAL_BOOST",
+      "entry": "SIGNAL_BOOST",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "signalboostpower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "signalboostpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Signal Boost",
+      "title_zh": "信号增强",
+      "desc_en": "The next Power you play is played an additional time.",
+      "desc_zh": "你的下一张能力牌会额外打出一次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SKIM",
+      "entry": "SKIM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Skim",
+      "title_zh": "快速检索",
+      "desc_en": "Draw {Cards:diff()} cards.",
+      "desc_zh": "抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SMOKESTACK",
+      "entry": "SMOKESTACK",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "smokestackpower": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "smokestackpower": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Smokestack",
+      "title_zh": "烟囱",
+      "desc_en": "Whenever you create a Status, deal {SmokestackPower:diff()} damage to ALL enemies.",
+      "desc_zh": "每当你生成一张状态牌时，对所有敌人造成{SmokestackPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SPINNER",
+      "entry": "SPINNER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "spinnerpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "spinnerpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Spinner",
+      "title_zh": "旋转工艺",
+      "desc_en": "{IfUpgraded:show:Channel 1 Glass.\n|}At the start of your turn, Channel 1 Glass.",
+      "desc_zh": "{IfUpgraded:show:生成1个玻璃充能球。\n|}在你的回合开始时，生成1个玻璃充能球。",
+      "mechanic_tags": [
+        "orb_channel",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.STORM",
+      "entry": "STORM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stormpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stormpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Storm",
+      "title_zh": "雷暴",
+      "desc_en": "Whenever you play a Power, Channel {StormPower:diff()} Lightning.",
+      "desc_zh": "每当你打出一张能力牌时，生成{StormPower:diff()}个闪电充能球。",
+      "mechanic_tags": [
+        "orb_channel",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.STRIKE_DEFECT",
+      "entry": "STRIKE_DEFECT",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strike",
+      "title_zh": "打击",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SUBROUTINE",
+      "entry": "SUBROUTINE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Subroutine",
+      "title_zh": "子程序",
+      "desc_en": "Whenever you play a Power, gain {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "当你打出一张能力牌时，获得{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SUNDER",
+      "entry": "SUNDER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 26,
+        "energy": 3
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 34,
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sunder",
+      "title_zh": "分离",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf this kills an enemy, gain {Energy:energyIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果这张牌击杀了敌人，则获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SUPERCRITICAL",
+      "entry": "SUPERCRITICAL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "energy": 4
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "energy": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Supercritical",
+      "title_zh": "超临界态",
+      "desc_en": "Gain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.SWEEPING_BEAM",
+      "entry": "SWEEPING_BEAM",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sweeping Beam",
+      "title_zh": "扫荡射线",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.SYNCHRONIZE",
+      "entry": "SYNCHRONIZE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedfocus": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "calculationextra": 2,
+        "calculatedfocus": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Synchronize",
+      "title_zh": "同步",
+      "desc_en": "Gain {CalculationExtra:diff()} Focus this turn for each unique Orb you have.{InCombat:\n(Gain {CalculatedFocus:diff()} Focus)|}",
+      "desc_zh": "你每有一种不同的充能球，就在本回合获得{CalculationExtra:diff()}点集中。{InCombat:\n（获得{CalculatedFocus:diff()}点集中）|}",
+      "mechanic_tags": [
+        "focus"
+      ]
+    },
+    {
+      "id": "CARD.SYNTHESIS",
+      "entry": "SYNTHESIS",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 14
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 20
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Synthesis",
+      "title_zh": "人工合成",
+      "desc_en": "Deal {Damage:diff()} damage.\nThe next Power you play costs 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你打出的下一张能力牌耗能变为0{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.TEMPEST",
+      "entry": "TEMPEST",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tempest",
+      "title_zh": "暴风雨",
+      "desc_en": "Channel {IfUpgraded:show:X+1|X} Lightning.",
+      "desc_zh": "生成{IfUpgraded:show:X+1|X}个闪电充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.TESLA_COIL",
+      "entry": "TESLA_COIL",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tesla Coil",
+      "title_zh": "特斯拉线圈",
+      "desc_en": "Deal {Damage:diff()} damage.\nTrigger all Lightning against the enemy{IfUpgraded:show: twice|}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n对该敌人触发你的所有闪电充能球的被动{IfUpgraded:show:两次|}。",
+      "mechanic_tags": [
+        "orb_channel",
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.THUNDER",
+      "entry": "THUNDER",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "thunderpower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "thunderpower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Thunder",
+      "title_zh": "雷霆",
+      "desc_en": "Whenever you Evoke Lightning, deal {ThunderPower:diff()} damage to each enemy hit.",
+      "desc_zh": "每当你激发闪电充能球时，对被命中的敌人造成{ThunderPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "orb_channel",
+        "orb_evoke",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.TRASH_TO_TREASURE",
+      "entry": "TRASH_TO_TREASURE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Trash to Treasure",
+      "title_zh": "化废为宝",
+      "desc_en": "Whenever you create a Status, Channel 1 random Orb.",
+      "desc_zh": "每当你生成状态牌的时候，随机生成一个充能球。",
+      "mechanic_tags": [
+        "orb_channel",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.TURBO",
+      "entry": "TURBO",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "TURBO",
+      "title_zh": "内核加速",
+      "desc_en": "Gain {Energy:energyIcons()}.\nAdd a Void into your Discard Pile.",
+      "desc_zh": "获得{Energy:energyIcons()}。\n将一张虚空加入你的弃牌堆。",
+      "mechanic_tags": [
+        "zero_cost"
+      ]
+    },
+    {
+      "id": "CARD.UPROAR",
+      "entry": "UPROAR",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "hitcount": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Uproar",
+      "title_zh": "骚动",
+      "desc_en": "Deal {Damage:diff()} damage {HitCount:choose(2):twice|{HitCount:diff()} times}.\nPlay a random Attack from your Draw Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害{HitCount:choose(2):两次|{HitCount:diff()}次}。\n随机打出你的抽牌堆中的1张攻击牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.VOLTAIC",
+      "entry": "VOLTAIC",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedchannels": 0
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedchannels": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Voltaic",
+      "title_zh": "电流相生",
+      "desc_en": "Channel Lightning equal to the Lightning already Channeled this combat.{InCombat:\n(Channel {CalculatedChannels:diff()} Lightning)|}",
+      "desc_zh": "生成等量于你在这场战斗中生成过的闪电充能球数量的闪电充能球。{InCombat:\n（生成{CalculatedChannels:diff()}个闪电充能球）|}",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    },
+    {
+      "id": "CARD.WHITE_NOISE",
+      "entry": "WHITE_NOISE",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "White Noise",
+      "title_zh": "白噪声",
+      "desc_en": "Add a random Power into your Hand. It's free to play this turn.",
+      "desc_zh": "将一张随机能力牌加入你的手牌。这张牌在本回合内免费打出。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ZAP",
+      "entry": "ZAP",
+      "pool": "DEFECT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Zap",
+      "title_zh": "电击",
+      "desc_en": "Channel 1 Lightning.",
+      "desc_zh": "生成1个闪电充能球。",
+      "mechanic_tags": [
+        "orb_channel"
+      ]
+    }
+  ],
+  "character_relics": [
+    {
+      "id": "RELIC.CRACKED_CORE",
+      "entry": "CRACKED_CORE",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Starter",
+      "merchant_cost": 999999999,
+      "is_tradable": false,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "lightning": 1
+      },
+      "title_en": "Cracked Core",
+      "title_zh": "破损核心",
+      "desc_en": "At the start of each combat, Channel {Lightning} Lightning.",
+      "desc_zh": "在每场战斗开始时，生成{Lightning}个闪电充能球。"
+    },
+    {
+      "id": "RELIC.DATA_DISK",
+      "entry": "DATA_DISK",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Common",
+      "merchant_cost": 175,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "focuspower": 1
+      },
+      "title_en": "Data Disk",
+      "title_zh": "数据磁盘",
+      "desc_en": "Start each combat with {FocusPower} Focus.",
+      "desc_zh": "在每场战斗开始时，获得{FocusPower}点集中。"
+    },
+    {
+      "id": "RELIC.EMOTION_CHIP",
+      "entry": "EMOTION_CHIP",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Emotion Chip",
+      "title_zh": "情感芯片",
+      "desc_en": "If you lost HP during the previous turn, trigger the passive ability of all Orbs at the start of your turn.",
+      "desc_zh": "在每回合开始时，如果你在之前回合受到过伤害，则触发所有充能球的被动效果。"
+    },
+    {
+      "id": "RELIC.GOLD_PLATED_CABLES",
+      "entry": "GOLD_PLATED_CABLES",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Gold-Plated Cables",
+      "title_zh": "镀金缆线",
+      "desc_en": "Your rightmost Orb triggers its passive an additional time.",
+      "desc_zh": "你最右侧的充能球会额外触发一次被动效果。"
+    },
+    {
+      "id": "RELIC.METRONOME",
+      "entry": "METRONOME",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "damage": 30,
+        "orbcount": 7
+      },
+      "title_en": "Metronome",
+      "title_zh": "节拍器",
+      "desc_en": "The first time you Channel {OrbCount} Orbs each combat, deal {Damage} damage to ALL enemies.",
+      "desc_zh": "每场战斗中你首次生成{OrbCount}个充能球时，对所有敌人造成{Damage}点伤害。"
+    },
+    {
+      "id": "RELIC.POWER_CELL",
+      "entry": "POWER_CELL",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "cards": 2
+      },
+      "title_en": "Power Cell",
+      "title_zh": "能量电池",
+      "desc_en": "At the start of each combat, add {Cards} zero-cost cards from your Draw Pile into your Hand.",
+      "desc_zh": "在每场战斗开始时，将{Cards}张耗能为0的卡牌从你的抽牌堆放入你的手牌。"
+    },
+    {
+      "id": "RELIC.RUNIC_CAPACITOR",
+      "entry": "RUNIC_CAPACITOR",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Shop",
+      "merchant_cost": 200,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "repeat": 3
+      },
+      "title_en": "Runic Capacitor",
+      "title_zh": "符文电容器",
+      "desc_en": "Start each combat with {Repeat} additional Orb Slots.",
+      "desc_zh": "每场战斗开始时，获得{Repeat}个额外充能球栏位。"
+    },
+    {
+      "id": "RELIC.SYMBIOTIC_VIRUS",
+      "entry": "SYMBIOTIC_VIRUS",
+      "pool": "DEFECT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "dark": 1
+      },
+      "title_en": "Symbiotic Virus",
+      "title_zh": "共生病毒",
+      "desc_en": "At the start of each combat, Channel {Dark} Dark.",
+      "desc_zh": "在每场战斗开始时，生成{Dark}个黑暗充能球。"
+    }
+  ],
+  "character_potions": [
+    {
+      "id": "POTION.ESSENCE_OF_DARKNESS",
+      "entry": "ESSENCE_OF_DARKNESS",
+      "pool": "DEFECT_POTION_POOL",
+      "rarity": "Rare",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {},
+      "title_en": "Essence of Darkness",
+      "title_zh": "黑暗精华",
+      "desc_en": "Channel a Dark for each of your Orb Slots.",
+      "desc_zh": "生成你充能球栏位数量个黑暗充能球。"
+    },
+    {
+      "id": "POTION.FOCUS_POTION",
+      "entry": "FOCUS_POTION",
+      "pool": "DEFECT_POTION_POOL",
+      "rarity": "Common",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "focuspower": 2
+      },
+      "title_en": "Focus Potion",
+      "title_zh": "集中药水",
+      "desc_en": "Gain {FocusPower} Focus.",
+      "desc_zh": "获得{FocusPower}点集中。"
+    },
+    {
+      "id": "POTION.POTION_OF_CAPACITY",
+      "entry": "POTION_OF_CAPACITY",
+      "pool": "DEFECT_POTION_POOL",
+      "rarity": "Uncommon",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "repeat": 2
+      },
+      "title_en": "Potion of Capacity",
+      "title_zh": "扩容药水",
+      "desc_en": "Gain {Repeat} Orb {Repeat:plural:Slot|Slots}.",
+      "desc_zh": "获得{Repeat}个充能球栏位。"
+    }
+  ]
+}

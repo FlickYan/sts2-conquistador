@@ -1,0 +1,3364 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "character": {
+    "id": "CHARACTER.NECROBINDER",
+    "entry": "NECROBINDER",
+    "starting_hp": 66,
+    "starting_gold": 99,
+    "max_energy": 3,
+    "base_orb_slots": 0,
+    "starting_deck": [
+      "CARD.STRIKE_NECROBINDER",
+      "CARD.STRIKE_NECROBINDER",
+      "CARD.STRIKE_NECROBINDER",
+      "CARD.STRIKE_NECROBINDER",
+      "CARD.DEFEND_NECROBINDER",
+      "CARD.DEFEND_NECROBINDER",
+      "CARD.DEFEND_NECROBINDER",
+      "CARD.DEFEND_NECROBINDER",
+      "CARD.BODYGUARD",
+      "CARD.UNLEASH"
+    ],
+    "starting_relics": [
+      "RELIC.BOUND_PHYLACTERY"
+    ],
+    "card_pool": "NECROBINDER_CARD_POOL",
+    "relic_pool": "NECROBINDER_RELIC_POOL",
+    "potion_pool": "NECROBINDER_POTION_POOL",
+    "title_en": "The Necrobinder",
+    "title_zh": "亡灵契约师"
+  },
+  "training_status": "prepared_not_started",
+  "counts": {
+    "character_cards": 91,
+    "shared_cards": 172,
+    "character_relics": 8,
+    "shared_relics": 266,
+    "character_potions": 3,
+    "shared_potions": 48,
+    "total_powers": 321
+  },
+  "mechanic_tag_counts": {
+    "aoe": 8,
+    "doom": 14,
+    "exhaust": 16,
+    "osty": 25,
+    "power": 20,
+    "soul": 11
+  },
+  "eval_seed_manifest": {
+    "a10_heldout_200": [
+      "heldout_necrobinder_a10_0001",
+      "heldout_necrobinder_a10_0002",
+      "heldout_necrobinder_a10_0003",
+      "heldout_necrobinder_a10_0004",
+      "heldout_necrobinder_a10_0005",
+      "heldout_necrobinder_a10_0006",
+      "heldout_necrobinder_a10_0007",
+      "heldout_necrobinder_a10_0008",
+      "heldout_necrobinder_a10_0009",
+      "heldout_necrobinder_a10_0010",
+      "heldout_necrobinder_a10_0011",
+      "heldout_necrobinder_a10_0012",
+      "heldout_necrobinder_a10_0013",
+      "heldout_necrobinder_a10_0014",
+      "heldout_necrobinder_a10_0015",
+      "heldout_necrobinder_a10_0016",
+      "heldout_necrobinder_a10_0017",
+      "heldout_necrobinder_a10_0018",
+      "heldout_necrobinder_a10_0019",
+      "heldout_necrobinder_a10_0020",
+      "heldout_necrobinder_a10_0021",
+      "heldout_necrobinder_a10_0022",
+      "heldout_necrobinder_a10_0023",
+      "heldout_necrobinder_a10_0024",
+      "heldout_necrobinder_a10_0025",
+      "heldout_necrobinder_a10_0026",
+      "heldout_necrobinder_a10_0027",
+      "heldout_necrobinder_a10_0028",
+      "heldout_necrobinder_a10_0029",
+      "heldout_necrobinder_a10_0030",
+      "heldout_necrobinder_a10_0031",
+      "heldout_necrobinder_a10_0032",
+      "heldout_necrobinder_a10_0033",
+      "heldout_necrobinder_a10_0034",
+      "heldout_necrobinder_a10_0035",
+      "heldout_necrobinder_a10_0036",
+      "heldout_necrobinder_a10_0037",
+      "heldout_necrobinder_a10_0038",
+      "heldout_necrobinder_a10_0039",
+      "heldout_necrobinder_a10_0040",
+      "heldout_necrobinder_a10_0041",
+      "heldout_necrobinder_a10_0042",
+      "heldout_necrobinder_a10_0043",
+      "heldout_necrobinder_a10_0044",
+      "heldout_necrobinder_a10_0045",
+      "heldout_necrobinder_a10_0046",
+      "heldout_necrobinder_a10_0047",
+      "heldout_necrobinder_a10_0048",
+      "heldout_necrobinder_a10_0049",
+      "heldout_necrobinder_a10_0050",
+      "heldout_necrobinder_a10_0051",
+      "heldout_necrobinder_a10_0052",
+      "heldout_necrobinder_a10_0053",
+      "heldout_necrobinder_a10_0054",
+      "heldout_necrobinder_a10_0055",
+      "heldout_necrobinder_a10_0056",
+      "heldout_necrobinder_a10_0057",
+      "heldout_necrobinder_a10_0058",
+      "heldout_necrobinder_a10_0059",
+      "heldout_necrobinder_a10_0060",
+      "heldout_necrobinder_a10_0061",
+      "heldout_necrobinder_a10_0062",
+      "heldout_necrobinder_a10_0063",
+      "heldout_necrobinder_a10_0064",
+      "heldout_necrobinder_a10_0065",
+      "heldout_necrobinder_a10_0066",
+      "heldout_necrobinder_a10_0067",
+      "heldout_necrobinder_a10_0068",
+      "heldout_necrobinder_a10_0069",
+      "heldout_necrobinder_a10_0070",
+      "heldout_necrobinder_a10_0071",
+      "heldout_necrobinder_a10_0072",
+      "heldout_necrobinder_a10_0073",
+      "heldout_necrobinder_a10_0074",
+      "heldout_necrobinder_a10_0075",
+      "heldout_necrobinder_a10_0076",
+      "heldout_necrobinder_a10_0077",
+      "heldout_necrobinder_a10_0078",
+      "heldout_necrobinder_a10_0079",
+      "heldout_necrobinder_a10_0080",
+      "heldout_necrobinder_a10_0081",
+      "heldout_necrobinder_a10_0082",
+      "heldout_necrobinder_a10_0083",
+      "heldout_necrobinder_a10_0084",
+      "heldout_necrobinder_a10_0085",
+      "heldout_necrobinder_a10_0086",
+      "heldout_necrobinder_a10_0087",
+      "heldout_necrobinder_a10_0088",
+      "heldout_necrobinder_a10_0089",
+      "heldout_necrobinder_a10_0090",
+      "heldout_necrobinder_a10_0091",
+      "heldout_necrobinder_a10_0092",
+      "heldout_necrobinder_a10_0093",
+      "heldout_necrobinder_a10_0094",
+      "heldout_necrobinder_a10_0095",
+      "heldout_necrobinder_a10_0096",
+      "heldout_necrobinder_a10_0097",
+      "heldout_necrobinder_a10_0098",
+      "heldout_necrobinder_a10_0099",
+      "heldout_necrobinder_a10_0100",
+      "heldout_necrobinder_a10_0101",
+      "heldout_necrobinder_a10_0102",
+      "heldout_necrobinder_a10_0103",
+      "heldout_necrobinder_a10_0104",
+      "heldout_necrobinder_a10_0105",
+      "heldout_necrobinder_a10_0106",
+      "heldout_necrobinder_a10_0107",
+      "heldout_necrobinder_a10_0108",
+      "heldout_necrobinder_a10_0109",
+      "heldout_necrobinder_a10_0110",
+      "heldout_necrobinder_a10_0111",
+      "heldout_necrobinder_a10_0112",
+      "heldout_necrobinder_a10_0113",
+      "heldout_necrobinder_a10_0114",
+      "heldout_necrobinder_a10_0115",
+      "heldout_necrobinder_a10_0116",
+      "heldout_necrobinder_a10_0117",
+      "heldout_necrobinder_a10_0118",
+      "heldout_necrobinder_a10_0119",
+      "heldout_necrobinder_a10_0120",
+      "heldout_necrobinder_a10_0121",
+      "heldout_necrobinder_a10_0122",
+      "heldout_necrobinder_a10_0123",
+      "heldout_necrobinder_a10_0124",
+      "heldout_necrobinder_a10_0125",
+      "heldout_necrobinder_a10_0126",
+      "heldout_necrobinder_a10_0127",
+      "heldout_necrobinder_a10_0128",
+      "heldout_necrobinder_a10_0129",
+      "heldout_necrobinder_a10_0130",
+      "heldout_necrobinder_a10_0131",
+      "heldout_necrobinder_a10_0132",
+      "heldout_necrobinder_a10_0133",
+      "heldout_necrobinder_a10_0134",
+      "heldout_necrobinder_a10_0135",
+      "heldout_necrobinder_a10_0136",
+      "heldout_necrobinder_a10_0137",
+      "heldout_necrobinder_a10_0138",
+      "heldout_necrobinder_a10_0139",
+      "heldout_necrobinder_a10_0140",
+      "heldout_necrobinder_a10_0141",
+      "heldout_necrobinder_a10_0142",
+      "heldout_necrobinder_a10_0143",
+      "heldout_necrobinder_a10_0144",
+      "heldout_necrobinder_a10_0145",
+      "heldout_necrobinder_a10_0146",
+      "heldout_necrobinder_a10_0147",
+      "heldout_necrobinder_a10_0148",
+      "heldout_necrobinder_a10_0149",
+      "heldout_necrobinder_a10_0150",
+      "heldout_necrobinder_a10_0151",
+      "heldout_necrobinder_a10_0152",
+      "heldout_necrobinder_a10_0153",
+      "heldout_necrobinder_a10_0154",
+      "heldout_necrobinder_a10_0155",
+      "heldout_necrobinder_a10_0156",
+      "heldout_necrobinder_a10_0157",
+      "heldout_necrobinder_a10_0158",
+      "heldout_necrobinder_a10_0159",
+      "heldout_necrobinder_a10_0160",
+      "heldout_necrobinder_a10_0161",
+      "heldout_necrobinder_a10_0162",
+      "heldout_necrobinder_a10_0163",
+      "heldout_necrobinder_a10_0164",
+      "heldout_necrobinder_a10_0165",
+      "heldout_necrobinder_a10_0166",
+      "heldout_necrobinder_a10_0167",
+      "heldout_necrobinder_a10_0168",
+      "heldout_necrobinder_a10_0169",
+      "heldout_necrobinder_a10_0170",
+      "heldout_necrobinder_a10_0171",
+      "heldout_necrobinder_a10_0172",
+      "heldout_necrobinder_a10_0173",
+      "heldout_necrobinder_a10_0174",
+      "heldout_necrobinder_a10_0175",
+      "heldout_necrobinder_a10_0176",
+      "heldout_necrobinder_a10_0177",
+      "heldout_necrobinder_a10_0178",
+      "heldout_necrobinder_a10_0179",
+      "heldout_necrobinder_a10_0180",
+      "heldout_necrobinder_a10_0181",
+      "heldout_necrobinder_a10_0182",
+      "heldout_necrobinder_a10_0183",
+      "heldout_necrobinder_a10_0184",
+      "heldout_necrobinder_a10_0185",
+      "heldout_necrobinder_a10_0186",
+      "heldout_necrobinder_a10_0187",
+      "heldout_necrobinder_a10_0188",
+      "heldout_necrobinder_a10_0189",
+      "heldout_necrobinder_a10_0190",
+      "heldout_necrobinder_a10_0191",
+      "heldout_necrobinder_a10_0192",
+      "heldout_necrobinder_a10_0193",
+      "heldout_necrobinder_a10_0194",
+      "heldout_necrobinder_a10_0195",
+      "heldout_necrobinder_a10_0196",
+      "heldout_necrobinder_a10_0197",
+      "heldout_necrobinder_a10_0198",
+      "heldout_necrobinder_a10_0199",
+      "heldout_necrobinder_a10_0200"
+    ],
+    "a0_heldout_100": [
+      "heldout_necrobinder_a0_0001",
+      "heldout_necrobinder_a0_0002",
+      "heldout_necrobinder_a0_0003",
+      "heldout_necrobinder_a0_0004",
+      "heldout_necrobinder_a0_0005",
+      "heldout_necrobinder_a0_0006",
+      "heldout_necrobinder_a0_0007",
+      "heldout_necrobinder_a0_0008",
+      "heldout_necrobinder_a0_0009",
+      "heldout_necrobinder_a0_0010",
+      "heldout_necrobinder_a0_0011",
+      "heldout_necrobinder_a0_0012",
+      "heldout_necrobinder_a0_0013",
+      "heldout_necrobinder_a0_0014",
+      "heldout_necrobinder_a0_0015",
+      "heldout_necrobinder_a0_0016",
+      "heldout_necrobinder_a0_0017",
+      "heldout_necrobinder_a0_0018",
+      "heldout_necrobinder_a0_0019",
+      "heldout_necrobinder_a0_0020",
+      "heldout_necrobinder_a0_0021",
+      "heldout_necrobinder_a0_0022",
+      "heldout_necrobinder_a0_0023",
+      "heldout_necrobinder_a0_0024",
+      "heldout_necrobinder_a0_0025",
+      "heldout_necrobinder_a0_0026",
+      "heldout_necrobinder_a0_0027",
+      "heldout_necrobinder_a0_0028",
+      "heldout_necrobinder_a0_0029",
+      "heldout_necrobinder_a0_0030",
+      "heldout_necrobinder_a0_0031",
+      "heldout_necrobinder_a0_0032",
+      "heldout_necrobinder_a0_0033",
+      "heldout_necrobinder_a0_0034",
+      "heldout_necrobinder_a0_0035",
+      "heldout_necrobinder_a0_0036",
+      "heldout_necrobinder_a0_0037",
+      "heldout_necrobinder_a0_0038",
+      "heldout_necrobinder_a0_0039",
+      "heldout_necrobinder_a0_0040",
+      "heldout_necrobinder_a0_0041",
+      "heldout_necrobinder_a0_0042",
+      "heldout_necrobinder_a0_0043",
+      "heldout_necrobinder_a0_0044",
+      "heldout_necrobinder_a0_0045",
+      "heldout_necrobinder_a0_0046",
+      "heldout_necrobinder_a0_0047",
+      "heldout_necrobinder_a0_0048",
+      "heldout_necrobinder_a0_0049",
+      "heldout_necrobinder_a0_0050",
+      "heldout_necrobinder_a0_0051",
+      "heldout_necrobinder_a0_0052",
+      "heldout_necrobinder_a0_0053",
+      "heldout_necrobinder_a0_0054",
+      "heldout_necrobinder_a0_0055",
+      "heldout_necrobinder_a0_0056",
+      "heldout_necrobinder_a0_0057",
+      "heldout_necrobinder_a0_0058",
+      "heldout_necrobinder_a0_0059",
+      "heldout_necrobinder_a0_0060",
+      "heldout_necrobinder_a0_0061",
+      "heldout_necrobinder_a0_0062",
+      "heldout_necrobinder_a0_0063",
+      "heldout_necrobinder_a0_0064",
+      "heldout_necrobinder_a0_0065",
+      "heldout_necrobinder_a0_0066",
+      "heldout_necrobinder_a0_0067",
+      "heldout_necrobinder_a0_0068",
+      "heldout_necrobinder_a0_0069",
+      "heldout_necrobinder_a0_0070",
+      "heldout_necrobinder_a0_0071",
+      "heldout_necrobinder_a0_0072",
+      "heldout_necrobinder_a0_0073",
+      "heldout_necrobinder_a0_0074",
+      "heldout_necrobinder_a0_0075",
+      "heldout_necrobinder_a0_0076",
+      "heldout_necrobinder_a0_0077",
+      "heldout_necrobinder_a0_0078",
+      "heldout_necrobinder_a0_0079",
+      "heldout_necrobinder_a0_0080",
+      "heldout_necrobinder_a0_0081",
+      "heldout_necrobinder_a0_0082",
+      "heldout_necrobinder_a0_0083",
+      "heldout_necrobinder_a0_0084",
+      "heldout_necrobinder_a0_0085",
+      "heldout_necrobinder_a0_0086",
+      "heldout_necrobinder_a0_0087",
+      "heldout_necrobinder_a0_0088",
+      "heldout_necrobinder_a0_0089",
+      "heldout_necrobinder_a0_0090",
+      "heldout_necrobinder_a0_0091",
+      "heldout_necrobinder_a0_0092",
+      "heldout_necrobinder_a0_0093",
+      "heldout_necrobinder_a0_0094",
+      "heldout_necrobinder_a0_0095",
+      "heldout_necrobinder_a0_0096",
+      "heldout_necrobinder_a0_0097",
+      "heldout_necrobinder_a0_0098",
+      "heldout_necrobinder_a0_0099",
+      "heldout_necrobinder_a0_0100"
+    ]
+  },
+  "character_cards": [
+    {
+      "id": "CARD.AFTERLIFE",
+      "entry": "AFTERLIFE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "summon": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "summon": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Afterlife",
+      "title_zh": "来生",
+      "desc_en": "Summon {Summon:diff()}.",
+      "desc_zh": "召唤{Summon:diff()}。",
+      "mechanic_tags": [
+        "exhaust",
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.BANSHEES_CRY",
+      "entry": "BANSHEES_CRY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 9,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 33,
+        "energy": 2
+      },
+      "upgraded_cost": 7,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 33,
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Banshee's Cry",
+      "title_zh": "女妖之嚎",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nCosts {Energy:energyIcons()} less for each Ethereal card played this combat.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n本场战斗中每打出过一张虚无牌，此牌的耗能就减少{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.BLIGHT_STRIKE",
+      "entry": "BLIGHT_STRIKE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blight Strike",
+      "title_zh": "荒疫打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply Doom equal to damage dealt.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予等量于所造成伤害的灾厄。",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.BODYGUARD",
+      "entry": "BODYGUARD",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bodyguard",
+      "title_zh": "护卫",
+      "desc_en": "Summon {Summon:diff()}.",
+      "desc_zh": "召唤{Summon:diff()}。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.BONE_SHARDS",
+      "entry": "BONE_SHARDS",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 9,
+        "block": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 12,
+        "block": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bone Shards",
+      "title_zh": "碎骨",
+      "desc_en": "If Osty is alive, he deals {OstyDamage:diff()} damage to ALL enemies and you gain {Block:diff()} Block.\nOsty dies.",
+      "desc_zh": "如果奥斯提存活，则他对所有敌人造成{OstyDamage:diff()}点伤害并且你获得{Block:diff()}点格挡。\n然后奥斯提死去。",
+      "mechanic_tags": [
+        "aoe",
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.BORROWED_TIME",
+      "entry": "BORROWED_TIME",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 4,
+        "extracost": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 6,
+        "extracost": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Borrowed Time",
+      "title_zh": "预借时间",
+      "desc_en": "Gain {Energy:energyIcons()}.\nCards cost an additional {ExtraCost:energyIcons()} this turn.",
+      "desc_zh": "获得{Energy:energyIcons()}。\n所有卡牌在本回合耗能增加{ExtraCost:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BURY",
+      "entry": "BURY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 4,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 52
+      },
+      "upgraded_cost": 4,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 63
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bury",
+      "title_zh": "埋葬",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CACOPHONY",
+      "entry": "CACOPHONY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 33,
+        "damage": 66
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 33,
+        "damage": 99
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Cacophony",
+      "title_zh": "不谐合曲",
+      "desc_en": "Every {Cards:diff()} cards drawn by ALL players, deal {Damage:diff()} damage to a random enemy.",
+      "desc_zh": "所有玩家每抽{Cards:diff()}张牌，就对随机一名敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.CALCIFY",
+      "entry": "CALCIFY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calcifypower": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calcifypower": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Calcify",
+      "title_zh": "钙化",
+      "desc_en": "Osty's attacks deal {CalcifyPower:diff()} additional damage.",
+      "desc_zh": "奥斯提的攻击额外造成{CalcifyPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "osty",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.CALL_OF_THE_VOID",
+      "entry": "CALL_OF_THE_VOID",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Call of the Void",
+      "title_zh": "虚空之唤",
+      "desc_en": "At the start of your turn, add {Cards:diff()} random {Cards:plural:card|cards} into your Hand. {Cards:plural:It gains|They gain} Ethereal.",
+      "desc_zh": "在你的回合开始时，将{Cards:diff()}张随机牌添加到你的手牌中。添加的牌会获得虚无。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.CAPTURE_SPIRIT",
+      "entry": "CAPTURE_SPIRIT",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Capture Spirit",
+      "title_zh": "捕捉灵魂",
+      "desc_en": "Enemy loses {Damage:diff()} HP.\nAdd {Cards:diff()} {Cards:plural:Soul|Souls} into your Draw Pile.",
+      "desc_zh": "敌人失去{Damage:diff()}点生命。\n将{Cards:diff()}张灵魂加入你的抽牌堆。",
+      "mechanic_tags": [
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.CLEANSE",
+      "entry": "CLEANSE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cleanse",
+      "title_zh": "洁净",
+      "desc_en": "Summon {Summon:diff()}.\nExhaust 1 card from your Draw Pile.",
+      "desc_zh": "召唤{Summon:diff()}。\n从你的抽牌堆中选择一张牌将其消耗。",
+      "mechanic_tags": [
+        "exhaust",
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.COUNTDOWN",
+      "entry": "COUNTDOWN",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "countdownpower": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "countdownpower": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Countdown",
+      "title_zh": "倒数计时",
+      "desc_en": "At the start of your turn, apply {CountdownPower:diff()} Doom to a random enemy.",
+      "desc_zh": "在你的回合开始时，给予随机敌人{CountdownPower:diff()}层灾厄。",
+      "mechanic_tags": [
+        "doom",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DANSE_MACABRE",
+      "entry": "DANSE_MACABRE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "dansemacabrepower": 4,
+        "energy": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "dansemacabrepower": 6,
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Danse Macabre",
+      "title_zh": "死亡之舞",
+      "desc_en": "Whenever you play a card that costs {Energy:energyIcons()} or more, gain {DanseMacabrePower:diff()} Block.",
+      "desc_zh": "每当你打出一张耗能大于等于{Energy:energyIcons()}的牌时，获得{DanseMacabrePower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DEATHBRINGER",
+      "entry": "DEATHBRINGER",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "doompower": 21,
+        "weakpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "doompower": 26,
+        "weakpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Deathbringer",
+      "title_zh": "死亡使者",
+      "desc_en": "Apply {DoomPower:diff()} Doom and {WeakPower:diff()} Weak to ALL enemies.",
+      "desc_zh": "给予所有敌人{DoomPower:diff()}层灾厄和{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "aoe",
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.DEATHS_DOOR",
+      "entry": "DEATHS_DOOR",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6,
+        "repeat": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7,
+        "repeat": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Death's Door",
+      "title_zh": "死亡之门",
+      "desc_en": "Gain {Block:diff()} Block.\nIf you applied Doom this turn, gain Block {Repeat:diff()} additional {Repeat:plural:time|times}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n如果你在本回合中曾给予过灾厄，则额外获得{Repeat:diff()}次格挡。",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.DEATH_MARCH",
+      "entry": "DEATH_MARCH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 8,
+        "extradamage": 4,
+        "calculateddamage": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 9,
+        "extradamage": 6,
+        "calculateddamage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Death March",
+      "title_zh": "死亡行军",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for each card drawn during your turn.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你在回合进行中每抽到一张牌，都会使其额外造成{ExtraDamage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEBILITATE",
+      "entry": "DEBILITATE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "debilitatepower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 12,
+        "debilitatepower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Debilitate",
+      "title_zh": "摧残",
+      "desc_en": "Deal {Damage:diff()} damage.\nVulnerable and Weak are twice as effective against the enemy for the next {DebilitatePower:diff()} {DebilitatePower:plural:turn|turns}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n在接下来的{DebilitatePower:diff()}回合内，该敌人身上的易伤与虚弱效果翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFEND_NECROBINDER",
+      "entry": "DEFEND_NECROBINDER",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defend",
+      "title_zh": "防御",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFILE",
+      "entry": "DEFILE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "damage": 13
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "damage": 17
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defile",
+      "title_zh": "玷污",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFY",
+      "entry": "DEFY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "block": 6,
+        "weakpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "block": 9,
+        "weakpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defy",
+      "title_zh": "违逆",
+      "desc_en": "Gain {Block:diff()} Block.\nApply {WeakPower:diff()} Weak.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n给予{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DELAY",
+      "entry": "DELAY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 11,
+        "energy": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 13,
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Delay",
+      "title_zh": "拖延",
+      "desc_en": "Gain {Block:diff()} Block.\nNext turn,\ngain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在下个回合，\n获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEMESNE",
+      "entry": "DEMESNE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "energy": 1,
+        "cards": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "energy": 1,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Demesne",
+      "title_zh": "领域",
+      "desc_en": "At the start of your turn, gain {Energy:energyIcons()} and draw {Cards:diff()} additional {Cards:plural:card|cards}.",
+      "desc_zh": "在你的回合开始时，获得{Energy:energyIcons()}并额外多抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DEVOUR_LIFE",
+      "entry": "DEVOUR_LIFE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "devourlifepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "devourlifepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Devour Life",
+      "title_zh": "吞噬生命",
+      "desc_en": "Whenever you play a Soul, Summon {DevourLifePower:diff()}.",
+      "desc_zh": "每当你打出一张灵魂时，召唤{DevourLifePower:diff()}。",
+      "mechanic_tags": [
+        "osty",
+        "power",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.DIRGE",
+      "entry": "DIRGE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "summon": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "summon": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dirge",
+      "title_zh": "挽歌",
+      "desc_en": "Summon {Summon:diff()} X times.\nAdd X {IfUpgraded:show:Souls+|Souls} into your Draw Pile.",
+      "desc_zh": "召唤{Summon:diff()}X次。\n将X张{IfUpgraded:show:灵魂+|灵魂}添加到你的抽牌堆中。",
+      "mechanic_tags": [
+        "exhaust",
+        "osty",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.DRAIN_POWER",
+      "entry": "DRAIN_POWER",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 12,
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Drain Power",
+      "title_zh": "能量汲取",
+      "desc_en": "Deal {Damage:diff()} damage.\nUpgrade {Cards:diff()} random {Cards:plural:card|cards} in your Discard Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n随机升级你弃牌堆中的{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DREDGE",
+      "entry": "DREDGE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dredge",
+      "title_zh": "清淤",
+      "desc_en": "Put {Cards:diff()} {Cards:plural:card|cards} from your Discard Pile into your Hand.",
+      "desc_zh": "将{Cards:diff()}张牌从弃牌堆加入你的手牌。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.EIDOLON",
+      "entry": "EIDOLON",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Eidolon",
+      "title_zh": "幻景",
+      "desc_en": "Play ALL Ethereal cards in your Exhaust Pile.",
+      "desc_zh": "打出你消耗牌堆中的所有虚无牌。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.END_OF_DAYS",
+      "entry": "END_OF_DAYS",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "doompower": 29
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "doompower": 37
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "End of Days",
+      "title_zh": "末日降临",
+      "desc_en": "Apply {DoomPower:diff()} Doom to ALL enemies.\nKill enemies with at least as much Doom as HP.",
+      "desc_zh": "给予所有敌人{DoomPower:diff()}层灾厄。\n杀死所有灾厄大于等于当前生命值的敌人。",
+      "mechanic_tags": [
+        "aoe",
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.ENFEEBLING_TOUCH",
+      "entry": "ENFEEBLING_TOUCH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "strengthloss": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "strengthloss": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Enfeebling Touch",
+      "title_zh": "弱化之触",
+      "desc_en": "Enemy loses {StrengthLoss:diff()} Strength this turn.",
+      "desc_zh": "让一名敌人在本回合内失去{StrengthLoss:diff()}点力量。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ERADICATE",
+      "entry": "ERADICATE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "damage": 11
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "damage": 14
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Eradicate",
+      "title_zh": "根除",
+      "desc_en": "Deal {Damage:diff()} damage X times.",
+      "desc_zh": "造成{Damage:diff()}点伤害X次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FEAR",
+      "entry": "FEAR",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "damage": 7,
+        "vulnerablepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "damage": 8,
+        "vulnerablepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Fear",
+      "title_zh": "恐惧",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FETCH",
+      "entry": "FETCH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 3,
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 6,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Fetch",
+      "title_zh": "取回",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nIf this is the first time this card has been played this turn, draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n如果这是这张牌第一次在本回合被打出，则抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.FLATTEN",
+      "entry": "FLATTEN",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 12
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 16
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Flatten",
+      "title_zh": "重压",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nThis card costs 0 {energyPrefix:energyIcons(1)} if Osty has attacked this turn.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n如果奥斯提本回合攻击过，则这张牌的耗能变为0{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.FORBIDDEN_GRIMOIRE",
+      "entry": "FORBIDDEN_GRIMOIRE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Eternal"
+      ],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Eternal"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Forbidden Grimoire",
+      "title_zh": "禁忌魔典",
+      "desc_en": "At the end of combat, you may remove a card from your Deck.",
+      "desc_zh": "在战斗结束时，你可以从你的牌组中选一张牌移除。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.FRIENDSHIP",
+      "entry": "FRIENDSHIP",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "strengthpower": 2,
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "strengthpower": 1,
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Friendship",
+      "title_zh": "友谊",
+      "desc_en": "Lose {StrengthPower:inverseDiff()} Strength.\nGain {Energy:energyIcons()} at the start of each turn.",
+      "desc_zh": "失去{StrengthPower:inverseDiff()}点力量。\n在每个回合开始时获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.GLIMPSE_BEYOND",
+      "entry": "GLIMPSE_BEYOND",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Glimpse Beyond",
+      "title_zh": "彼岸一瞥",
+      "desc_en": "ALL players add {Cards:diff()} {Cards:plural:Soul|Souls} into their Draw Pile.",
+      "desc_zh": "在所有玩家的抽牌堆中加入{Cards:diff()}张灵魂。",
+      "mechanic_tags": [
+        "exhaust",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.GRAVEBLAST",
+      "entry": "GRAVEBLAST",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "damage": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Graveblast",
+      "title_zh": "坟冢爆射",
+      "desc_en": "Deal {Damage:diff()} damage.\nPut a card from your Discard Pile into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将弃牌堆中的一张牌放入你的手牌。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.GRAVE_WARDEN",
+      "entry": "GRAVE_WARDEN",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 11,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Grave Warden",
+      "title_zh": "守墓人",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd a Soul into your Draw Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将一张灵魂放入你的抽牌堆中。",
+      "mechanic_tags": [
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.HANG",
+      "entry": "HANG",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hang",
+      "title_zh": "吊杀",
+      "desc_en": "Deal {Damage:diff()} damage.\nDouble the damage ALL Hang cards deal to this enemy.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n让所有“吊杀”牌对这名敌人造成的伤害翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HAUNT",
+      "entry": "HAUNT",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "hploss": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "hploss": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Haunt",
+      "title_zh": "纠缠",
+      "desc_en": "Whenever you play a Soul, a random enemy loses {HpLoss:diff()} HP.",
+      "desc_zh": "每当你打出一张灵魂时，随机一名敌人失去{HpLoss:diff()}点生命。",
+      "mechanic_tags": [
+        "power",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.HIGH_FIVE",
+      "entry": "HIGH_FIVE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 11,
+        "vulnerablepower": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 13,
+        "vulnerablepower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "High Five",
+      "title_zh": "击掌",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage\nand applies {VulnerablePower:diff()} Vulnerable\nto ALL enemies.",
+      "desc_zh": "奥斯提对所有敌人\n造成{OstyDamage:diff()}点伤害并给予它们\n{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": [
+        "aoe",
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.INVOKE",
+      "entry": "INVOKE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 2,
+        "energy": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 3,
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Invoke",
+      "title_zh": "唤起",
+      "desc_en": "Next turn, Summon {Summon:diff()} and gain {Energy:energyIcons()}.",
+      "desc_zh": "在下个回合召唤{Summon:diff()}并获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.LEGION_OF_BONE",
+      "entry": "LEGION_OF_BONE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllAllies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Legion of Bone",
+      "title_zh": "骸骨军团",
+      "desc_en": "ALL players Summon {Summon:diff()}.",
+      "desc_zh": "所有玩家召唤{Summon:diff()}。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.LETHALITY",
+      "entry": "LETHALITY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "lethalitypower": 50
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "lethalitypower": 75
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Lethality",
+      "title_zh": "致死性",
+      "desc_en": "The first Attack each turn deals {LethalityPower:diff()}% additional damage.",
+      "desc_zh": "每回合的第一张攻击牌会造成{LethalityPower:diff()}%额外伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.MELANCHOLY",
+      "entry": "MELANCHOLY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 13,
+        "energy": 1
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 17,
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Melancholy",
+      "title_zh": "忧郁",
+      "desc_en": "Gain {Block:diff()} Block.\nReduce this card's cost by {Energy:energyIcons()} whenever ANYONE dies.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n每当有任何生物死亡时，这张牌的耗能减少{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.MISERY",
+      "entry": "MISERY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Misery",
+      "title_zh": "苦难",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply any debuffs on the enemy to ALL other enemies.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予其他敌人该名敌人身上的所有负面效果。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.NECRO_MASTERY",
+      "entry": "NECRO_MASTERY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 5
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Necro Mastery",
+      "title_zh": "亡灵精通",
+      "desc_en": "Summon {Summon:diff()}.\nWhenever Osty loses HP,\nALL enemies lose that much HP as well.",
+      "desc_zh": "召唤{Summon:diff()}。\n每当奥斯提失去生命值时，\n所有敌人失去等量生命值。",
+      "mechanic_tags": [
+        "aoe",
+        "osty",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.NEGATIVE_PULSE",
+      "entry": "NEGATIVE_PULSE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5,
+        "doompower": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 6,
+        "doompower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Negative Pulse",
+      "title_zh": "负能量脉冲",
+      "desc_en": "Gain {Block:diff()} Block.\nApply {DoomPower:diff()} Doom to ALL enemies.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n给予所有敌人{DoomPower:diff()}层灾厄。",
+      "mechanic_tags": [
+        "aoe",
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.NEUROSURGE",
+      "entry": "NEUROSURGE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "neurosurgepower": 3,
+        "energy": 3,
+        "cards": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "neurosurgepower": 3,
+        "energy": 4,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Neurosurge",
+      "title_zh": "精神过载",
+      "desc_en": "Gain {Energy:energyIcons()}.\nDraw {Cards:diff()} {Cards:plural:card|cards}.\nAt the start of your turn, apply {NeurosurgePower:diff()} Doom to yourself.",
+      "desc_zh": "获得{Energy:energyIcons()}。\n抽{Cards:diff()}张牌。\n在你的回合开始时，给予自身{NeurosurgePower:diff()}层灾厄。",
+      "mechanic_tags": [
+        "doom",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.NO_ESCAPE",
+      "entry": "NO_ESCAPE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "doomthreshold": 10,
+        "calculationbase": 10,
+        "calculationextra": 5,
+        "calculateddoom": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "doomthreshold": 10,
+        "calculationbase": 15,
+        "calculationextra": 5,
+        "calculateddoom": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "No Escape",
+      "title_zh": "无处可逃",
+      "desc_en": "Apply {CalculationBase:diff()} Doom, plus an additional {CalculationExtra:diff()} Doom for every {DoomThreshold:diff()} Doom already on this enemy.{IsTargeting:\n(Apply {CalculatedDoom:diff()} Doom)|}",
+      "desc_zh": "给予{CalculationBase:diff()}层灾厄，敌人身上每有{DoomThreshold:diff()}层灾厄，则额外给予这名敌人{CalculationExtra:diff()}层灾厄。{IsTargeting:\n（给予{CalculatedDoom:diff()}层灾厄）|}",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.OBLIVION",
+      "entry": "OBLIVION",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "doompower": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "doompower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Oblivion",
+      "title_zh": "湮灭",
+      "desc_en": "Whenever you play a card this turn, apply {DoomPower:diff()} Doom to the enemy.",
+      "desc_zh": "打出此牌后，你在本回合内每打出一张牌，就给予该敌人{DoomPower:diff()}层灾厄。",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.PAGESTORM",
+      "entry": "PAGESTORM",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pagestorm",
+      "title_zh": "书页风暴",
+      "desc_en": "Whenever you draw an Ethereal card, draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "每当你抽到一张虚无牌时, 抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.PARSE",
+      "entry": "PARSE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Parse",
+      "title_zh": "领会",
+      "desc_en": "Draw {Cards:diff()} cards.",
+      "desc_zh": "抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.POKE",
+      "entry": "POKE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 6
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Poke",
+      "title_zh": "戳击",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.PROTECTOR",
+      "entry": "PROTECTOR",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Ancient",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 10,
+        "extradamage": 1,
+        "calculateddamage": 10
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 15,
+        "extradamage": 1,
+        "calculateddamage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Protector",
+      "title_zh": "守护者",
+      "desc_en": "Osty deals {CalculatedDamage:diff()} damage.\nDeals additional damage equal to Osty's Max HP.",
+      "desc_zh": "奥斯提造成{CalculatedDamage:diff()}点伤害。\n额外造成等量于奥斯提最大生命值的伤害。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.PULL_AGGRO",
+      "entry": "PULL_AGGRO",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "summon": 4,
+        "block": 7
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "summon": 5,
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pull Aggro",
+      "title_zh": "吸引仇恨",
+      "desc_en": "Summon {Summon:diff()}.\nGain {Block:diff()} Block.",
+      "desc_zh": "召唤{Summon:diff()}。\n获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.PULL_FROM_BELOW",
+      "entry": "PULL_FROM_BELOW",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pull from Below",
+      "title_zh": "亡魂牵引",
+      "desc_en": "Deal {Damage:diff()} damage for each Ethereal card played this combat.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "本场战斗中每打出过一张虚无牌，此牌就造成{Damage:diff()}点伤害一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PUTREFY",
+      "entry": "PUTREFY",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "power": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "power": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Putrefy",
+      "title_zh": "腐败",
+      "desc_en": "Apply {Power:diff()} Weak.\nApply {Power:diff()} Vulnerable.",
+      "desc_zh": "给予{Power:diff()}层虚弱。\n给予{Power:diff()}层易伤。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.RATTLE",
+      "entry": "RATTLE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 7,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 9,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rattle",
+      "title_zh": "猛晃",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nHits an additional time for each other time he has attacked this turn.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n本回合每使用过一次奥斯提攻击牌，此牌就额外造成一次伤害。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.REANIMATE",
+      "entry": "REANIMATE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "summon": 20
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "summon": 25
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reanimate",
+      "title_zh": "死者苏生",
+      "desc_en": "Summon {Summon:diff()}.",
+      "desc_zh": "召唤{Summon:diff()}。",
+      "mechanic_tags": [
+        "exhaust",
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.REAP",
+      "entry": "REAP",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "damage": 27
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "damage": 33
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reap",
+      "title_zh": "收割",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.REAPER_FORM",
+      "entry": "REAPER_FORM",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reaper Form",
+      "title_zh": "死神形态",
+      "desc_en": "Whenever Attacks deal damage, apply that much Doom.",
+      "desc_zh": "每当你的攻击造成伤害时，同时给予等量的灾厄。",
+      "mechanic_tags": [
+        "doom",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.REAVE",
+      "entry": "REAVE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reave",
+      "title_zh": "剥夺",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd a {IfUpgraded:show:Soul+|Soul} into your Draw Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将一张{IfUpgraded:show:灵魂+|灵魂}加入你的抽牌堆。",
+      "mechanic_tags": [
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.RIGHT_HAND_HAND",
+      "entry": "RIGHT_HAND_HAND",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 4,
+        "energy": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 6,
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Right Hand Hand",
+      "title_zh": "得力助手",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nWhenever you play a card that costs {Energy:energyIcons()} or more, return this to your Hand from the Discard Pile.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n每当你打出耗能为{Energy:energyIcons()}或以上的牌，将此牌从弃牌堆放回你的手牌。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.SACRIFICE",
+      "entry": "SACRIFICE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedblock": 0
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedblock": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sacrifice",
+      "title_zh": "牺牲",
+      "desc_en": "If Osty is alive, he dies and you gain Block equal to triple his Max HP.{InCombat:\n(Gain {IsOstyAlive:{CalculatedBlock:diff()}|0} Block)|}",
+      "desc_zh": "如果奥斯提存活，则他死去，然后你获得等量于其最大生命值三倍的格挡。{InCombat:\n（获得{IsOstyAlive:{CalculatedBlock:diff()}|0}点格挡）|}",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.SCOURGE",
+      "entry": "SCOURGE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "doompower": 13,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "doompower": 16,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Scourge",
+      "title_zh": "鞭打",
+      "desc_en": "Apply {DoomPower:diff()} Doom.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "给予{DoomPower:diff()}层灾厄。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.SCULPTING_STRIKE",
+      "entry": "SCULPTING_STRIKE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sculpting Strike",
+      "title_zh": "雕琢打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd Ethereal to a card in your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n为一张手牌添加虚无。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SEANCE",
+      "entry": "SEANCE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Seance",
+      "title_zh": "降灵",
+      "desc_en": "Transform a card in your Draw Pile into Soul.",
+      "desc_zh": "将你抽牌堆中的一张牌变化为灵魂。",
+      "mechanic_tags": [
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.SENTRY_MODE",
+      "entry": "SENTRY_MODE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "sentrymodepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "sentrymodepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sentry Mode",
+      "title_zh": "哨卫模式",
+      "desc_en": "At the start of your turn, add {SentryModePower:diff()} Sweeping Gaze into your Hand.",
+      "desc_zh": "在你的回合开始时，将{SentryModePower:diff()}张扫荡凝视加入你的手牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SEVERANCE",
+      "entry": "SEVERANCE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 18
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Severance",
+      "title_zh": "切断",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd a Soul into your Draw Pile, Hand, and Discard Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将一张灵魂分别加入你的抽牌堆，手牌和弃牌堆中。",
+      "mechanic_tags": [
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.SHARED_FATE",
+      "entry": "SHARED_FATE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "enemystrengthloss": 2,
+        "playerstrengthloss": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "enemystrengthloss": 3,
+        "playerstrengthloss": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shared Fate",
+      "title_zh": "命运同担",
+      "desc_en": "Lose {PlayerStrengthLoss:diff()} Strength.\nEnemy loses {EnemyStrengthLoss:diff()} Strength.",
+      "desc_zh": "失去{PlayerStrengthLoss:diff()}点力量。\n敌人失去{EnemyStrengthLoss:diff()}点力量。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.SHROUD",
+      "entry": "SHROUD",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shroud",
+      "title_zh": "厄运之衣",
+      "desc_en": "Whenever you apply Doom, gain {Block:diff()} Block.",
+      "desc_zh": "每当你给予灾厄时，获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "doom",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SIC_EM",
+      "entry": "SIC_EM",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 5,
+        "sicempower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 6,
+        "sicempower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sic 'Em",
+      "title_zh": "紧追不放",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nWhenever Osty hits this enemy this turn, Summon {SicEmPower:diff()}.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n在本回合内，每当奥斯提命中这名敌人时，召唤{SicEmPower:diff()}。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.SLEIGHT_OF_FLESH",
+      "entry": "SLEIGHT_OF_FLESH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "sleightoffleshpower": 9
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "sleightoffleshpower": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sleight of Flesh",
+      "title_zh": "血肉戏法",
+      "desc_en": "Whenever you apply a debuff to an enemy, they take {SleightOfFleshPower:diff()} damage.",
+      "desc_zh": "每当你给予一个敌人负面状态时，使其受到{SleightOfFleshPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SNAP",
+      "entry": "SNAP",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ostydamage": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ostydamage": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Snap",
+      "title_zh": "响指",
+      "desc_en": "Osty deals {OstyDamage:diff()} damage.\nAdd Retain to a card in your Hand.",
+      "desc_zh": "奥斯提造成{OstyDamage:diff()}点伤害。\n给手牌中的一张牌添加保留。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.SOULBOUND",
+      "entry": "SOULBOUND",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Soulbound",
+      "title_zh": "灵魂绑定",
+      "desc_en": "Choose an ally.\nWhenever you create a Soul, add a Soul to their Draw Pile.",
+      "desc_zh": "选择一名盟友。\n每当你生成一张灵魂时，将一张灵魂，添加到其抽牌堆。",
+      "mechanic_tags": [
+        "power",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.SOUL_STORM",
+      "entry": "SOUL_STORM",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 9,
+        "extradamage": 4,
+        "calculateddamage": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 9,
+        "extradamage": 6,
+        "calculateddamage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Soul Storm",
+      "title_zh": "灵魂风暴",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for each Soul in your Exhaust Pile.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你的消耗牌堆中每有一张灵魂，伤害增加{ExtraDamage:diff()}。",
+      "mechanic_tags": [
+        "exhaust",
+        "soul"
+      ]
+    },
+    {
+      "id": "CARD.SOW",
+      "entry": "SOW",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "damage": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "damage": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sow",
+      "title_zh": "播种",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.SPIRIT_OF_ASH",
+      "entry": "SPIRIT_OF_ASH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "blockonexhaust": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "blockonexhaust": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Spirit of Ash",
+      "title_zh": "灰烬之灵",
+      "desc_en": "Whenever you play an Ethereal card, gain {BlockOnExhaust:diff()} Block.",
+      "desc_zh": "每当你打出一张虚无牌时，获得{BlockOnExhaust:diff()}点格挡。",
+      "mechanic_tags": [
+        "exhaust",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SPUR",
+      "entry": "SPUR",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "summon": 3,
+        "heal": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "summon": 5,
+        "heal": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Spur",
+      "title_zh": "增生",
+      "desc_en": "Summon {Summon:diff()}.\nOsty heals {Heal:diff()} HP.",
+      "desc_zh": "召唤{Summon:diff()}。\n奥斯提回复{Heal:diff()}点生命。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.SQUEEZE",
+      "entry": "SQUEEZE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 25,
+        "extradamage": 5,
+        "calculateddamage": 25
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 30,
+        "extradamage": 6,
+        "calculateddamage": 30
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Squeeze",
+      "title_zh": "榨取",
+      "desc_en": "Osty deals {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for ALL your other Osty Attacks.",
+      "desc_zh": "奥斯提造成{CalculatedDamage:diff()}点伤害。\n你每有一张别的奥斯提的攻击牌，这张牌就额外造成{ExtraDamage:diff()}点伤害。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.STRIKE_NECROBINDER",
+      "entry": "STRIKE_NECROBINDER",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strike",
+      "title_zh": "打击",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.THE_SCYTHE",
+      "entry": "THE_SCYTHE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "damage": 13,
+        "increase": 5
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "damage": 13,
+        "increase": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "The Scythe",
+      "title_zh": "巨镰",
+      "desc_en": "Deal {Damage:diff()} damage.\nPermanently increase this card's damage by {Increase:diff()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n这张牌在本局游戏中的伤害永久性增加{Increase:diff()}。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.TIMES_UP",
+      "entry": "TIMES_UP",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 0,
+        "extradamage": 1,
+        "calculateddamage": 0
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "extradamage": 1,
+        "calculateddamage": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Time's Up",
+      "title_zh": "大限已至",
+      "desc_en": "Deal damage equal to the enemy's Doom.{IsTargeting:\n(Deals {CalculatedDamage:diff()} damage)|}",
+      "desc_zh": "造成等量于该敌人身上的灾厄层数的伤害。{IsTargeting:\n（造成{CalculatedDamage:diff()}点伤害）|}",
+      "mechanic_tags": [
+        "doom"
+      ]
+    },
+    {
+      "id": "CARD.TRANSFIGURE",
+      "entry": "TRANSFIGURE",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Transfigure",
+      "title_zh": "重构",
+      "desc_en": "Add Replay to a card in your Hand.\nIt costs an extra {Energy:energyIcons()}.",
+      "desc_zh": "给一张手牌添加重放。\n其耗能增加1{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.UNDEATH",
+      "entry": "UNDEATH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 7
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Undeath",
+      "title_zh": "不死",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd a copy of this card into your Discard Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在弃牌堆放入一张此牌的复制品。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.UNDERWORLD",
+      "entry": "UNDERWORLD",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Underworld",
+      "title_zh": "幽冥之界",
+      "desc_en": "Whenever other players deal attack damage this turn, apply that much Doom.",
+      "desc_zh": "每当其他玩家在本回合造成攻击伤害时，给予敌人相等的灾厄。",
+      "mechanic_tags": [
+        "doom",
+        "exhaust"
+      ]
+    },
+    {
+      "id": "CARD.UNLEASH",
+      "entry": "UNLEASH",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 6,
+        "extradamage": 1,
+        "calculateddamage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 9,
+        "extradamage": 1,
+        "calculateddamage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Unleash",
+      "title_zh": "出击",
+      "desc_en": "Osty deals {CalculatedDamage:diff()} damage.\nDeals additional damage equal to Osty's current HP.",
+      "desc_zh": "奥斯提造成{CalculatedDamage:diff()}点伤害。\n这张牌额外造成等量于奥斯提当前生命值的伤害。",
+      "mechanic_tags": [
+        "osty"
+      ]
+    },
+    {
+      "id": "CARD.VEILPIERCER",
+      "entry": "VEILPIERCER",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Veilpiercer",
+      "title_zh": "刺破帷幕",
+      "desc_en": "Deal {Damage:diff()} damage.\nThe next Ethereal card you play costs 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你打出的下一张虚无牌耗能变为0{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WISP",
+      "entry": "WISP",
+      "pool": "NECROBINDER_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wisp",
+      "title_zh": "鬼火",
+      "desc_en": "Gain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "exhaust"
+      ]
+    }
+  ],
+  "character_relics": [
+    {
+      "id": "RELIC.BIG_HAT",
+      "entry": "BIG_HAT",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "cards": 2
+      },
+      "title_en": "Big Hat",
+      "title_zh": "大帽子",
+      "desc_en": "At the start of each combat, add {Cards} random Ethereal {Cards:plural:card|cards} into your Hand.",
+      "desc_zh": "在每场战斗开始时，将{Cards}张随机虚无牌加入你的手牌。"
+    },
+    {
+      "id": "RELIC.BONE_FLUTE",
+      "entry": "BONE_FLUTE",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Common",
+      "merchant_cost": 175,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "block": 2
+      },
+      "title_en": "Bone Flute",
+      "title_zh": "骨笛",
+      "desc_en": "Whenever Osty attacks, gain {Block} Block.",
+      "desc_zh": "每当奥斯提攻击时，获得{Block}点格挡。"
+    },
+    {
+      "id": "RELIC.BOOKMARK",
+      "entry": "BOOKMARK",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Bookmark",
+      "title_zh": "书签",
+      "desc_en": "At the end of each turn, lower the cost of a random Retained card by 1 until played.",
+      "desc_zh": "每回合结束时，随机一张被保留的牌在被打出前的耗能减少1。"
+    },
+    {
+      "id": "RELIC.BOOK_REPAIR_KNIFE",
+      "entry": "BOOK_REPAIR_KNIFE",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "heal": 3
+      },
+      "title_en": "Book Repair Knife",
+      "title_zh": "修书小刀",
+      "desc_en": "Whenever a non-Minion enemy dies to Doom, heal {Heal} HP.",
+      "desc_zh": "每当有一名不是“爪牙”的敌人死于灾厄时，回复{Heal}点生命。"
+    },
+    {
+      "id": "RELIC.BOUND_PHYLACTERY",
+      "entry": "BOUND_PHYLACTERY",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Starter",
+      "merchant_cost": 999999999,
+      "is_tradable": false,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "summon": 1
+      },
+      "title_en": "Bound Phylactery",
+      "title_zh": "缚魂命匣",
+      "desc_en": "At the start of your turn, Summon {Summon}.",
+      "desc_zh": "在你的回合开始时，召唤{Summon}"
+    },
+    {
+      "id": "RELIC.FUNERARY_MASK",
+      "entry": "FUNERARY_MASK",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "cards": 3
+      },
+      "title_en": "Funerary Mask",
+      "title_zh": "葬礼面具",
+      "desc_en": "At the start of each combat, add {Cards} {Cards:plural:Soul|Souls} into your Draw Pile.",
+      "desc_zh": "在每场战斗开始时，将{Cards}张灵魂加入你的抽牌堆。"
+    },
+    {
+      "id": "RELIC.IVORY_TILE",
+      "entry": "IVORY_TILE",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "energy": 1,
+        "energythreshold": 3
+      },
+      "title_en": "Ivory Tile",
+      "title_zh": "象牙麻将牌",
+      "desc_en": "Whenever you play a card that costs {EnergyThreshold:energyIcons()} or more, gain {Energy:energyIcons()}.",
+      "desc_zh": "每当你打出一张耗能大于等于{EnergyThreshold:energyIcons()}的牌时，获得{Energy:energyIcons()}。"
+    },
+    {
+      "id": "RELIC.UNDYING_SIGIL",
+      "entry": "UNDYING_SIGIL",
+      "pool": "NECROBINDER_RELIC_POOL",
+      "rarity": "Shop",
+      "merchant_cost": 200,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "damagedecrease": 0.5
+      },
+      "title_en": "Undying Sigil",
+      "title_zh": "不死符文",
+      "desc_en": "Enemies with at least as much Doom as HP deal 50% less damage.",
+      "desc_zh": "当敌人的灾厄层数大于等于其生命值时，它造成的伤害降低50%。"
+    }
+  ],
+  "character_potions": [
+    {
+      "id": "POTION.BONE_BREW",
+      "entry": "BONE_BREW",
+      "pool": "NECROBINDER_POTION_POOL",
+      "rarity": "Uncommon",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "summon": 15
+      },
+      "title_en": "Bone Brew",
+      "title_zh": "骨头酿",
+      "desc_en": "Summon {Summon}.",
+      "desc_zh": "召唤{Summon}。"
+    },
+    {
+      "id": "POTION.POTION_OF_DOOM",
+      "entry": "POTION_OF_DOOM",
+      "pool": "NECROBINDER_POTION_POOL",
+      "rarity": "Common",
+      "usage": "CombatOnly",
+      "target_type": "AnyEnemy",
+      "vars": {
+        "doompower": 33
+      },
+      "title_en": "Potion of Doom",
+      "title_zh": "灾厄药水",
+      "desc_en": "Apply {DoomPower} Doom.",
+      "desc_zh": "给予{DoomPower}层灾厄。"
+    },
+    {
+      "id": "POTION.POT_OF_GHOULS",
+      "entry": "POT_OF_GHOULS",
+      "pool": "NECROBINDER_POTION_POOL",
+      "rarity": "Rare",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "cards": 2
+      },
+      "title_en": "Pot of Ghouls",
+      "title_zh": "尸鬼瓮",
+      "desc_en": "Add {Cards} {Cards:plural:Soul|Souls} into your Hand.",
+      "desc_zh": "将{Cards}张灵魂加入你的手牌。"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "Sts2AssistantMod",
+  "name": "STS2 No-SL AI Assistant",
+  "author": "STS2MOD",
+  "description": "Dynamic win-rate & deck rating overlay (SABC + community slang), No-SL / SL mode switch, 6-dimension deck breakdown toggle, and post-run review logs.",
+  "version": "0.1.0",
+  "has_pck": false,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false,
+  "min_game_version": "0.114.0"
+}

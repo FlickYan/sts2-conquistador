@@ -1,0 +1,3172 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "character": {
+    "id": "CHARACTER.FOOL",
+    "entry": "FOOL",
+    "starting_hp": 77,
+    "starting_gold": 99,
+    "max_energy": 3,
+    "base_orb_slots": 0,
+    "starting_deck": [
+      "CARD.STRIKE_FOOL",
+      "CARD.STRIKE_FOOL",
+      "CARD.STRIKE_FOOL",
+      "CARD.STRIKE_FOOL",
+      "CARD.STRIKE_FOOL",
+      "CARD.DEFEND_FOOL",
+      "CARD.DEFEND_FOOL",
+      "CARD.DEFEND_FOOL",
+      "CARD.DEFEND_FOOL",
+      "CARD.FOOLISH_SHOT"
+    ],
+    "starting_relics": [
+      "RELIC.SONG_BOW"
+    ],
+    "card_pool": "FOOL_CARD_POOL",
+    "relic_pool": "FOOL_RELIC_POOL",
+    "potion_pool": "FOOL_POTION_POOL",
+    "title_en": "The Fool",
+    "title_zh": "愚者"
+  },
+  "training_status": "prepared_not_started",
+  "counts": {
+    "character_cards": 91,
+    "shared_cards": 172,
+    "character_relics": 8,
+    "shared_relics": 266,
+    "character_potions": 3,
+    "shared_potions": 48,
+    "total_powers": 321
+  },
+  "mechanic_tag_counts": {
+    "aoe": 6,
+    "chaos_random": 6,
+    "power": 20,
+    "retain": 3,
+    "transform": 5
+  },
+  "eval_seed_manifest": {
+    "a10_heldout_200": [
+      "heldout_fool_a10_0001",
+      "heldout_fool_a10_0002",
+      "heldout_fool_a10_0003",
+      "heldout_fool_a10_0004",
+      "heldout_fool_a10_0005",
+      "heldout_fool_a10_0006",
+      "heldout_fool_a10_0007",
+      "heldout_fool_a10_0008",
+      "heldout_fool_a10_0009",
+      "heldout_fool_a10_0010",
+      "heldout_fool_a10_0011",
+      "heldout_fool_a10_0012",
+      "heldout_fool_a10_0013",
+      "heldout_fool_a10_0014",
+      "heldout_fool_a10_0015",
+      "heldout_fool_a10_0016",
+      "heldout_fool_a10_0017",
+      "heldout_fool_a10_0018",
+      "heldout_fool_a10_0019",
+      "heldout_fool_a10_0020",
+      "heldout_fool_a10_0021",
+      "heldout_fool_a10_0022",
+      "heldout_fool_a10_0023",
+      "heldout_fool_a10_0024",
+      "heldout_fool_a10_0025",
+      "heldout_fool_a10_0026",
+      "heldout_fool_a10_0027",
+      "heldout_fool_a10_0028",
+      "heldout_fool_a10_0029",
+      "heldout_fool_a10_0030",
+      "heldout_fool_a10_0031",
+      "heldout_fool_a10_0032",
+      "heldout_fool_a10_0033",
+      "heldout_fool_a10_0034",
+      "heldout_fool_a10_0035",
+      "heldout_fool_a10_0036",
+      "heldout_fool_a10_0037",
+      "heldout_fool_a10_0038",
+      "heldout_fool_a10_0039",
+      "heldout_fool_a10_0040",
+      "heldout_fool_a10_0041",
+      "heldout_fool_a10_0042",
+      "heldout_fool_a10_0043",
+      "heldout_fool_a10_0044",
+      "heldout_fool_a10_0045",
+      "heldout_fool_a10_0046",
+      "heldout_fool_a10_0047",
+      "heldout_fool_a10_0048",
+      "heldout_fool_a10_0049",
+      "heldout_fool_a10_0050",
+      "heldout_fool_a10_0051",
+      "heldout_fool_a10_0052",
+      "heldout_fool_a10_0053",
+      "heldout_fool_a10_0054",
+      "heldout_fool_a10_0055",
+      "heldout_fool_a10_0056",
+      "heldout_fool_a10_0057",
+      "heldout_fool_a10_0058",
+      "heldout_fool_a10_0059",
+      "heldout_fool_a10_0060",
+      "heldout_fool_a10_0061",
+      "heldout_fool_a10_0062",
+      "heldout_fool_a10_0063",
+      "heldout_fool_a10_0064",
+      "heldout_fool_a10_0065",
+      "heldout_fool_a10_0066",
+      "heldout_fool_a10_0067",
+      "heldout_fool_a10_0068",
+      "heldout_fool_a10_0069",
+      "heldout_fool_a10_0070",
+      "heldout_fool_a10_0071",
+      "heldout_fool_a10_0072",
+      "heldout_fool_a10_0073",
+      "heldout_fool_a10_0074",
+      "heldout_fool_a10_0075",
+      "heldout_fool_a10_0076",
+      "heldout_fool_a10_0077",
+      "heldout_fool_a10_0078",
+      "heldout_fool_a10_0079",
+      "heldout_fool_a10_0080",
+      "heldout_fool_a10_0081",
+      "heldout_fool_a10_0082",
+      "heldout_fool_a10_0083",
+      "heldout_fool_a10_0084",
+      "heldout_fool_a10_0085",
+      "heldout_fool_a10_0086",
+      "heldout_fool_a10_0087",
+      "heldout_fool_a10_0088",
+      "heldout_fool_a10_0089",
+      "heldout_fool_a10_0090",
+      "heldout_fool_a10_0091",
+      "heldout_fool_a10_0092",
+      "heldout_fool_a10_0093",
+      "heldout_fool_a10_0094",
+      "heldout_fool_a10_0095",
+      "heldout_fool_a10_0096",
+      "heldout_fool_a10_0097",
+      "heldout_fool_a10_0098",
+      "heldout_fool_a10_0099",
+      "heldout_fool_a10_0100",
+      "heldout_fool_a10_0101",
+      "heldout_fool_a10_0102",
+      "heldout_fool_a10_0103",
+      "heldout_fool_a10_0104",
+      "heldout_fool_a10_0105",
+      "heldout_fool_a10_0106",
+      "heldout_fool_a10_0107",
+      "heldout_fool_a10_0108",
+      "heldout_fool_a10_0109",
+      "heldout_fool_a10_0110",
+      "heldout_fool_a10_0111",
+      "heldout_fool_a10_0112",
+      "heldout_fool_a10_0113",
+      "heldout_fool_a10_0114",
+      "heldout_fool_a10_0115",
+      "heldout_fool_a10_0116",
+      "heldout_fool_a10_0117",
+      "heldout_fool_a10_0118",
+      "heldout_fool_a10_0119",
+      "heldout_fool_a10_0120",
+      "heldout_fool_a10_0121",
+      "heldout_fool_a10_0122",
+      "heldout_fool_a10_0123",
+      "heldout_fool_a10_0124",
+      "heldout_fool_a10_0125",
+      "heldout_fool_a10_0126",
+      "heldout_fool_a10_0127",
+      "heldout_fool_a10_0128",
+      "heldout_fool_a10_0129",
+      "heldout_fool_a10_0130",
+      "heldout_fool_a10_0131",
+      "heldout_fool_a10_0132",
+      "heldout_fool_a10_0133",
+      "heldout_fool_a10_0134",
+      "heldout_fool_a10_0135",
+      "heldout_fool_a10_0136",
+      "heldout_fool_a10_0137",
+      "heldout_fool_a10_0138",
+      "heldout_fool_a10_0139",
+      "heldout_fool_a10_0140",
+      "heldout_fool_a10_0141",
+      "heldout_fool_a10_0142",
+      "heldout_fool_a10_0143",
+      "heldout_fool_a10_0144",
+      "heldout_fool_a10_0145",
+      "heldout_fool_a10_0146",
+      "heldout_fool_a10_0147",
+      "heldout_fool_a10_0148",
+      "heldout_fool_a10_0149",
+      "heldout_fool_a10_0150",
+      "heldout_fool_a10_0151",
+      "heldout_fool_a10_0152",
+      "heldout_fool_a10_0153",
+      "heldout_fool_a10_0154",
+      "heldout_fool_a10_0155",
+      "heldout_fool_a10_0156",
+      "heldout_fool_a10_0157",
+      "heldout_fool_a10_0158",
+      "heldout_fool_a10_0159",
+      "heldout_fool_a10_0160",
+      "heldout_fool_a10_0161",
+      "heldout_fool_a10_0162",
+      "heldout_fool_a10_0163",
+      "heldout_fool_a10_0164",
+      "heldout_fool_a10_0165",
+      "heldout_fool_a10_0166",
+      "heldout_fool_a10_0167",
+      "heldout_fool_a10_0168",
+      "heldout_fool_a10_0169",
+      "heldout_fool_a10_0170",
+      "heldout_fool_a10_0171",
+      "heldout_fool_a10_0172",
+      "heldout_fool_a10_0173",
+      "heldout_fool_a10_0174",
+      "heldout_fool_a10_0175",
+      "heldout_fool_a10_0176",
+      "heldout_fool_a10_0177",
+      "heldout_fool_a10_0178",
+      "heldout_fool_a10_0179",
+      "heldout_fool_a10_0180",
+      "heldout_fool_a10_0181",
+      "heldout_fool_a10_0182",
+      "heldout_fool_a10_0183",
+      "heldout_fool_a10_0184",
+      "heldout_fool_a10_0185",
+      "heldout_fool_a10_0186",
+      "heldout_fool_a10_0187",
+      "heldout_fool_a10_0188",
+      "heldout_fool_a10_0189",
+      "heldout_fool_a10_0190",
+      "heldout_fool_a10_0191",
+      "heldout_fool_a10_0192",
+      "heldout_fool_a10_0193",
+      "heldout_fool_a10_0194",
+      "heldout_fool_a10_0195",
+      "heldout_fool_a10_0196",
+      "heldout_fool_a10_0197",
+      "heldout_fool_a10_0198",
+      "heldout_fool_a10_0199",
+      "heldout_fool_a10_0200"
+    ],
+    "a0_heldout_100": [
+      "heldout_fool_a0_0001",
+      "heldout_fool_a0_0002",
+      "heldout_fool_a0_0003",
+      "heldout_fool_a0_0004",
+      "heldout_fool_a0_0005",
+      "heldout_fool_a0_0006",
+      "heldout_fool_a0_0007",
+      "heldout_fool_a0_0008",
+      "heldout_fool_a0_0009",
+      "heldout_fool_a0_0010",
+      "heldout_fool_a0_0011",
+      "heldout_fool_a0_0012",
+      "heldout_fool_a0_0013",
+      "heldout_fool_a0_0014",
+      "heldout_fool_a0_0015",
+      "heldout_fool_a0_0016",
+      "heldout_fool_a0_0017",
+      "heldout_fool_a0_0018",
+      "heldout_fool_a0_0019",
+      "heldout_fool_a0_0020",
+      "heldout_fool_a0_0021",
+      "heldout_fool_a0_0022",
+      "heldout_fool_a0_0023",
+      "heldout_fool_a0_0024",
+      "heldout_fool_a0_0025",
+      "heldout_fool_a0_0026",
+      "heldout_fool_a0_0027",
+      "heldout_fool_a0_0028",
+      "heldout_fool_a0_0029",
+      "heldout_fool_a0_0030",
+      "heldout_fool_a0_0031",
+      "heldout_fool_a0_0032",
+      "heldout_fool_a0_0033",
+      "heldout_fool_a0_0034",
+      "heldout_fool_a0_0035",
+      "heldout_fool_a0_0036",
+      "heldout_fool_a0_0037",
+      "heldout_fool_a0_0038",
+      "heldout_fool_a0_0039",
+      "heldout_fool_a0_0040",
+      "heldout_fool_a0_0041",
+      "heldout_fool_a0_0042",
+      "heldout_fool_a0_0043",
+      "heldout_fool_a0_0044",
+      "heldout_fool_a0_0045",
+      "heldout_fool_a0_0046",
+      "heldout_fool_a0_0047",
+      "heldout_fool_a0_0048",
+      "heldout_fool_a0_0049",
+      "heldout_fool_a0_0050",
+      "heldout_fool_a0_0051",
+      "heldout_fool_a0_0052",
+      "heldout_fool_a0_0053",
+      "heldout_fool_a0_0054",
+      "heldout_fool_a0_0055",
+      "heldout_fool_a0_0056",
+      "heldout_fool_a0_0057",
+      "heldout_fool_a0_0058",
+      "heldout_fool_a0_0059",
+      "heldout_fool_a0_0060",
+      "heldout_fool_a0_0061",
+      "heldout_fool_a0_0062",
+      "heldout_fool_a0_0063",
+      "heldout_fool_a0_0064",
+      "heldout_fool_a0_0065",
+      "heldout_fool_a0_0066",
+      "heldout_fool_a0_0067",
+      "heldout_fool_a0_0068",
+      "heldout_fool_a0_0069",
+      "heldout_fool_a0_0070",
+      "heldout_fool_a0_0071",
+      "heldout_fool_a0_0072",
+      "heldout_fool_a0_0073",
+      "heldout_fool_a0_0074",
+      "heldout_fool_a0_0075",
+      "heldout_fool_a0_0076",
+      "heldout_fool_a0_0077",
+      "heldout_fool_a0_0078",
+      "heldout_fool_a0_0079",
+      "heldout_fool_a0_0080",
+      "heldout_fool_a0_0081",
+      "heldout_fool_a0_0082",
+      "heldout_fool_a0_0083",
+      "heldout_fool_a0_0084",
+      "heldout_fool_a0_0085",
+      "heldout_fool_a0_0086",
+      "heldout_fool_a0_0087",
+      "heldout_fool_a0_0088",
+      "heldout_fool_a0_0089",
+      "heldout_fool_a0_0090",
+      "heldout_fool_a0_0091",
+      "heldout_fool_a0_0092",
+      "heldout_fool_a0_0093",
+      "heldout_fool_a0_0094",
+      "heldout_fool_a0_0095",
+      "heldout_fool_a0_0096",
+      "heldout_fool_a0_0097",
+      "heldout_fool_a0_0098",
+      "heldout_fool_a0_0099",
+      "heldout_fool_a0_0100"
+    ]
+  },
+  "character_cards": [
+    {
+      "id": "CARD.ALL_IS_WELL",
+      "entry": "ALL_IS_WELL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "alliswellpower": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "alliswellpower": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "All Is Well",
+      "title_zh": "万事无忧",
+      "desc_en": "Whenever you create a Sadness, gain {AllIsWellPower:diff()} Block.",
+      "desc_zh": "每当你生成一张悲伤时，获得{AllIsWellPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ANGUISH",
+      "entry": "ANGUISH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 6,
+        "extradamage": 6,
+        "calculateddamage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 7,
+        "extradamage": 7,
+        "calculateddamage": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Anguish",
+      "title_zh": "苦闷",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for each Sadness you have created this combat.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你每在这场战斗中生成过一张悲伤，造成的伤害就增加{ExtraDamage:diff()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ARCHERY",
+      "entry": "ARCHERY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "aimpower": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "aimpower": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Archery",
+      "title_zh": "箭术",
+      "desc_en": "At the start of your turn, gain {AimPower:diff()} Aim.",
+      "desc_zh": "在你的回合开始时，获得{AimPower:diff()}点瞄准。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ARROW_STAB",
+      "entry": "ARROW_STAB",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13,
+        "aimpower": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 15,
+        "aimpower": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Arrow Stab",
+      "title_zh": "箭矢戳击",
+      "desc_en": "Deal {Damage:diff()} damage.\nGain {AimPower:diff()} Aim.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n获得{AimPower:diff()}点瞄准。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BLOSSOM_SHOT",
+      "entry": "BLOSSOM_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 11
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blossom Shot",
+      "title_zh": "绽放射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage and gain Stretch equal to the damage dealt.",
+      "desc_zh": "发射一支箭矢，造成{Damage:diff()}点伤害，并获得等同于所造成的伤害量的拉伸。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BLOT_OUT_THE_SKY",
+      "entry": "BLOT_OUT_THE_SKY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blot out the Sky",
+      "title_zh": "遮天蔽日",
+      "desc_en": "Add a random card that can Shoot into your Hand. It's free to play this turn.",
+      "desc_zh": "在你的手牌中加入一张随机的发射牌，这张牌在本回合可以免费打出。",
+      "mechanic_tags": [
+        "chaos_random"
+      ]
+    },
+    {
+      "id": "CARD.BOUNCE",
+      "entry": "BOUNCE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stretchpower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stretchpower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bounce",
+      "title_zh": "弹跳",
+      "desc_en": "Gain {StretchPower:diff()} Stretch.\nAt the start of your next turn, return this to your Hand.",
+      "desc_zh": "获得{StretchPower:diff()}点拉伸。\n在你的下个回合开始时，将这张牌返回你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BOW_SMACK",
+      "entry": "BOW_SMACK",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11,
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bow Smack",
+      "title_zh": "持弓猛击",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf the enemy is Impaled, gain {Energy:energyIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果敌人处于扎穿状态，获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BRACE",
+      "entry": "BRACE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "aimpower": 8
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "aimpower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Brace",
+      "title_zh": "绷紧",
+      "desc_en": "Gain {AimPower:diff()} Aim X times.",
+      "desc_zh": "获得{AimPower:diff()}点瞄准X次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BRIGHTEN_UP",
+      "entry": "BRIGHTEN_UP",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "joy": 2,
+        "sadness": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "joy": 3,
+        "sadness": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Brighten Up",
+      "title_zh": "活跃气氛",
+      "desc_en": "Add {Sadness:diff()} Sadness to your Hand.\nAdd {Joy:diff()} Joy to your Hand.",
+      "desc_zh": "在你的手牌中加入{Sadness:diff()}张悲伤。\n在你的手牌中加入{Joy:diff()}张喜悦。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_BARBS",
+      "entry": "CHO_BARBS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8,
+        "chobarbspower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 10,
+        "chobarbspower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Barbs",
+      "title_zh": "啾 尖刺",
+      "desc_en": "Gain {Block:diff()} Block.\nGain {ChoBarbsPower:diff()} Thorns this turn.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在本回合获得{ChoBarbsPower:diff()}点荆棘。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_CHORUS",
+      "entry": "CHO_CHORUS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 14
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 18
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Chorus",
+      "title_zh": "啾 副歌",
+      "desc_en": "Gain {Block:diff()} Block.\nPlay ALL “Wah” and “Ki” cards in your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n打出你手牌中的所有“哇”和“叽”牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_FIRM",
+      "entry": "CHO_FIRM",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Firm",
+      "title_zh": "啾 坚定",
+      "desc_en": "Gain {Block:diff()} Block.\nIf you have an Arrow, gain Block an additional time.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n如果你拥有箭矢，再额外获得一次格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_KI",
+      "entry": "CHO_KI",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Ki",
+      "title_zh": "啾 叽",
+      "desc_en": "Gain {Block:diff()} Block.\nRegain any spent Stretch.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n重新获得花费的拉伸。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_LIMBS",
+      "entry": "CHO_LIMBS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Limbs",
+      "title_zh": "啾 四肢",
+      "desc_en": "Gain {Block:diff()} Block twice.\nCosts 2 less {energyPrefix:energyIcons(1)} if you have a Wah Melody or Ki Melody.",
+      "desc_zh": "获得{Block:diff()}点格挡两次。\n如果你拥有哇 旋律或叽 旋律，则{energyPrefix:energyIcons(1)}耗能减少2。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHO_READY",
+      "entry": "CHO_READY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 7,
+        "aimpower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 9,
+        "aimpower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cho Ready",
+      "title_zh": "啾 就绪",
+      "desc_en": "Gain {Block:diff()} Block.\n Gain {AimPower:diff()} Aim.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n获得{AimPower:diff()}点瞄准。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CODA",
+      "entry": "CODA",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 6,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 40
+      },
+      "upgraded_cost": 6,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 55
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Coda",
+      "title_zh": "终曲",
+      "desc_en": "Deal {Damage:diff()} damage.\nCosts 2 less {energyPrefix:energyIcons(1)} for each Melody you have.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你拥有的每种旋律会使这张牌的耗能减少2{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.COMPOST",
+      "entry": "COMPOST",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Compost",
+      "title_zh": "堆肥",
+      "desc_en": "Whenever an enemy dies, ALL players gain {Energy:energyIcons()}.",
+      "desc_zh": "当有敌人死亡时，所有玩家获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.COVERING_FIRE",
+      "entry": "COVERING_FIRE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "coveringfirepower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "coveringfirepower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Covering Fire",
+      "title_zh": "火力掩护",
+      "desc_en": "Whenever you Shoot, allies gain {CoveringFirePower:diff()} Block.",
+      "desc_zh": "每当你发射时，盟友获得{CoveringFirePower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.DEEP_STRETCH",
+      "entry": "DEEP_STRETCH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1,
+        "stretchpower": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 1,
+        "stretchpower": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Deep Stretch",
+      "title_zh": "深度拉伸",
+      "desc_en": "Gain {StretchPower:diff()} Stretch.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "获得{StretchPower:diff()}点拉伸。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFEND_FOOL",
+      "entry": "DEFEND_FOOL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defend",
+      "title_zh": "防御",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DISLIKE_YOU",
+      "entry": "DISLIKE_YOU",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "dislikeyoupower": 50
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9,
+        "dislikeyoupower": 75
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dislike You",
+      "title_zh": "不喜欢你",
+      "desc_en": "Deal {Damage:diff()} damage.\nThe enemy takes {DislikeYouPower:diff()}% additional damage from Shots this turn.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n这名敌人在本回合从射击中额外受到{DislikeYouPower:diff()}%伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DIVINE_SHOT",
+      "entry": "DIVINE_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Ancient",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "damage": 40
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "damage": 50
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Divine Shot",
+      "title_zh": "神力射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "retain"
+      ]
+    },
+    {
+      "id": "CARD.ECSTASY",
+      "entry": "ECSTASY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ecstasy",
+      "title_zh": "狂喜",
+      "desc_en": "At the start of your turn, Transform {Cards:diff()} random Sadness in your Hand into Joy.",
+      "desc_zh": "在你的回合开始时，将你手牌中的随机{Cards:diff()}张悲伤变化为喜悦。",
+      "mechanic_tags": [
+        "chaos_random",
+        "power",
+        "transform"
+      ]
+    },
+    {
+      "id": "CARD.ENCORE",
+      "entry": "ENCORE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1,
+        "cards": 2,
+        "encorepower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 1,
+        "cards": 3,
+        "encorepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Encore",
+      "title_zh": "安可",
+      "desc_en": "Gain {Energy:energyIcons()}.\nDraw {Cards:diff()} {Cards:plural:card|cards}.\nYou can only play {EncorePower:diff()} more {EncorePower:plural:card|cards} this turn.",
+      "desc_zh": "获得{Energy:energyIcons()}。\n抽{Cards:diff()}张牌。\n你在本回合只能再打出{EncorePower:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ENNUI",
+      "entry": "ENNUI",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "ennuipower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "ennuipower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ennui",
+      "title_zh": "倦怠",
+      "desc_en": "At the start of your turn, add 1 Sadness to your Hand and draw {EnnuiPower:diff()} additional {EnnuiPower:plural:card|cards}.",
+      "desc_zh": "在你的回合开始时，在你的手牌中加入1张悲伤并额外抽{EnnuiPower:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ENRAPTURE",
+      "entry": "ENRAPTURE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "vigorpower": 6,
+        "stretchpower": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "vigorpower": 9,
+        "stretchpower": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Enrapture",
+      "title_zh": "欣喜若狂",
+      "desc_en": "Give another player {VigorPower:diff()} Vigor and {StretchPower:diff()} Stretch.",
+      "desc_zh": "给另一名玩家{VigorPower:diff()}点活力和{StretchPower:diff()}点拉伸。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ENSEMBLE",
+      "entry": "ENSEMBLE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 4
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Ensemble",
+      "title_zh": "大合唱",
+      "desc_en": "The next {Cards:plural:card|{:diff()} cards} played by {Cards:plural:another player|other players} {Cards:plural:costs|cost} 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "接下来{Cards:choose(1):1张|{:diff()}张}其他玩家打出的牌{energyPrefix:energyIcons(1)}耗能为0。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.EPIC_RETRIEVAL",
+      "entry": "EPIC_RETRIEVAL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 15,
+        "energy": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 20,
+        "energy": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Epic Retrieval",
+      "title_zh": "取箭神技",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf this Dislodges an Arrow, gain {Energy:energyIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果这张牌让一支箭矢松脱，则获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.EXPLOSIVE_ARROWS",
+      "entry": "EXPLOSIVE_ARROWS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "explosivearrowspower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "explosivearrowspower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Explosive Arrows",
+      "title_zh": "爆炸箭矢",
+      "desc_en": "Whenever you Impale an enemy, deal {ExplosiveArrowsPower:diff()} damage to ALL enemies.",
+      "desc_zh": "当你扎穿一名敌人时，对所有敌人造成{ExplosiveArrowsPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.FLORESCENCE",
+      "entry": "FLORESCENCE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Florescence",
+      "title_zh": "怒放",
+      "desc_en": "Choose a card in your Hand to Transform into {IfUpgraded:show:The Shot+|The Shot}.",
+      "desc_zh": "选择你手牌中的一张牌，将其变化为{IfUpgraded:show:全力射击+|全力射击}。",
+      "mechanic_tags": [
+        "transform"
+      ]
+    },
+    {
+      "id": "CARD.FOOLISH_SHOT",
+      "entry": "FOOLISH_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 15
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 20
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Foolish Shot",
+      "title_zh": "愚蠢射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.GROWTH",
+      "entry": "GROWTH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Growth",
+      "title_zh": "生长",
+      "desc_en": "Gain {Block:diff()} Block.\nTransform 1 random Sadness in your Hand into a copy of this card.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将你手牌中的一张随机悲伤变化为这张牌。",
+      "mechanic_tags": [
+        "chaos_random",
+        "transform"
+      ]
+    },
+    {
+      "id": "CARD.HARMONIC_SHIELD",
+      "entry": "HARMONIC_SHIELD",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 4,
+        "calculationextra": 4,
+        "calculatedblock": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 6,
+        "calculationextra": 6,
+        "calculatedblock": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Harmonic Shield",
+      "title_zh": "和声之盾",
+      "desc_en": "Gain {CalculatedBlock:diff()} Block.\nGain {CalculationExtra:diff()} additional Block for each Melody you have.",
+      "desc_zh": "获得{CalculatedBlock:diff()}点格挡）。\n你每有一种旋律，额外获得{CalculationExtra:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HEAVY_SHOT",
+      "entry": "HEAVY_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 16,
+        "aimmultiplier": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 17,
+        "aimmultiplier": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Heavy Shot",
+      "title_zh": "沉重射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.\nAim affects this card {AimMultiplier:plural:{:diff()} time|{:diff()} times}.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。\n瞄准对这张牌有{AimMultiplier:choose(1):{:diff()}倍|{:diff()}倍}效果。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HIDDEN_ROOTS",
+      "entry": "HIDDEN_ROOTS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "hiddenrootspower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "hiddenrootspower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hidden Roots",
+      "title_zh": "潜伏根系",
+      "desc_en": "At the start of your turn, gain {HiddenRootsPower:diff()} Stretch.",
+      "desc_zh": "在你的回合开始时，获得{HiddenRootsPower:diff()}点拉伸。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.HOBBLING_SHOT",
+      "entry": "HOBBLING_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13,
+        "power": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14,
+        "power": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hobbling Shot",
+      "title_zh": "蹒跚射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage and apply {Power:diff()} Weak and Vulnerable.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害并施加{Power:diff()}层虚弱和易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HONING",
+      "entry": "HONING",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "honingpower": 100
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "honingpower": 100
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Honing",
+      "title_zh": "磨砺",
+      "desc_en": "Arrows deal double damage.",
+      "desc_zh": "箭矢造成双倍伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.JEST",
+      "entry": "JEST",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 15,
+        "cards": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 19,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Jest",
+      "title_zh": "说笑",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd {Cards:diff()} Sadness into your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在你的手牌中加入{Cards:diff()}张悲伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KI_CHANT",
+      "entry": "KI_CHANT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ki Chant",
+      "title_zh": "叽 唱诵",
+      "desc_en": "Look at the top {Cards:diff()} cards of your Draw Pile. Choose 1 to add to your Hand and discard the rest.",
+      "desc_zh": "查看你抽牌堆顶的{Cards:diff()}张牌，选择1张放入你的手牌，丢弃其余牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KI_HOP",
+      "entry": "KI_HOP",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ki Hop",
+      "title_zh": "叽 跳跃",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf the enemy is Impaled, draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果敌人处于扎穿状态，则抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KI_REST",
+      "entry": "KI_REST",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 4
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ki Rest",
+      "title_zh": "叽 休止符",
+      "desc_en": "Next turn, gain {Energy:energyIcons()}.\nIf you have a Wah Melody or Cho Melody, Retain your Hand this turn.",
+      "desc_zh": "下回合获得{Energy:energyIcons()}。\n如果你拥有哇 旋律或啾 旋律，则在本回合保留你的手牌。",
+      "mechanic_tags": [
+        "retain"
+      ]
+    },
+    {
+      "id": "CARD.KI_VERSE",
+      "entry": "KI_VERSE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "kiversepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "kiversepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ki Verse",
+      "title_zh": "叽 诗句",
+      "desc_en": "The next{KiVersePower:plural:| {:diff()}} “Wah” or “Cho” {KiVersePower:plural:card|cards} you play this turn {KiVersePower:plural:is|are} played an additional time.",
+      "desc_zh": "本回合你打出的下{KiVersePower:choose(1):一|{:diff()}}张“哇”或“啾”牌会被额外打出一次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KI_WHIP",
+      "entry": "KI_WHIP",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "energy": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 6,
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ki Whip",
+      "title_zh": "叽 长鞭",
+      "desc_en": "Deal {Damage:diff()} damage.\nNext turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n下回合获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.LOCKED_IN",
+      "entry": "LOCKED_IN",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Locked In",
+      "title_zh": "凝神",
+      "desc_en": "Put a card that can Shoot from your Draw Pile into your Hand.",
+      "desc_zh": "将你抽牌堆中的一张发射牌放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.LOST_LUTE",
+      "entry": "LOST_LUTE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "lostlutepower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "lostlutepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Lost Lute",
+      "title_zh": "失落鲁特琴",
+      "desc_en": "Whenever you gain a Melody, play the top card of your Draw Pile.",
+      "desc_zh": "每当你获得旋律时，打出你抽牌堆顶的牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.LULLABY",
+      "entry": "LULLABY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "lullabypower": 12
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "lullabypower": 16
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Lullaby",
+      "title_zh": "摇篮曲",
+      "desc_en": "When you gain every Melody, gain {LullabyPower:diff()} Block.",
+      "desc_zh": "当你获得所有旋律时，获得{LullabyPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.MELODIC_SHOT",
+      "entry": "MELODIC_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 12,
+        "calculationbase": 1,
+        "calculationextra": 1,
+        "calculatedhits": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14,
+        "calculationbase": 1,
+        "calculationextra": 1,
+        "calculatedhits": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Melodic Shot",
+      "title_zh": "旋律射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.\nHits an additional time for each Melody you have.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。\n你每拥有一种旋律，就额外命中一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.MOTIF",
+      "entry": "MOTIF",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "motifpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "motifpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Motif",
+      "title_zh": "曲中意",
+      "desc_en": "Whenever you gain a Melody, draw {MotifPower:diff()} {MotifPower:plural:card|cards}.",
+      "desc_zh": "每当你获得旋律时，抽{MotifPower:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.MOURNING_BLOW",
+      "entry": "MOURNING_BLOW",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Mourning Blow",
+      "title_zh": "悲痛一击",
+      "desc_en": "Deal {Damage:diff()} damage.\nTransform this into Sadness and return it to your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n这张牌变化为悲伤并返回你的手牌。",
+      "mechanic_tags": [
+        "transform"
+      ]
+    },
+    {
+      "id": "CARD.MYTHIC_FORM",
+      "entry": "MYTHIC_FORM",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {},
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Mythic Form",
+      "title_zh": "神话形态",
+      "desc_en": "At the start of your turn, add a random Tarot card into your Hand.",
+      "desc_zh": "在你的回合开始时，将一张随机塔罗牌加入你的手牌。",
+      "mechanic_tags": [
+        "chaos_random",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.NAIL",
+      "entry": "NAIL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 20,
+        "power": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 25,
+        "power": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Nail",
+      "title_zh": "钉住",
+      "desc_en": "If the enemy is Impaled, deal {Damage:diff()} damage and apply {Power:diff()} Weak and Vulnerable.",
+      "desc_zh": "如果敌人处于扎穿状态，则造成{Damage:diff()}点伤害并给予{Power:diff()}层虚弱和易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.NOCK",
+      "entry": "NOCK",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "aimpower": 5
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "aimpower": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Nock",
+      "title_zh": "搭箭",
+      "desc_en": "Gain {AimPower:diff()} Aim.",
+      "desc_zh": "获得{AimPower:diff()}点瞄准。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.OPTIMISM",
+      "entry": "OPTIMISM",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Optimism",
+      "title_zh": "乐观",
+      "desc_en": "Exhaust ALL Sadness in your Hand.\nDraw 1 card for each card Exhausted.",
+      "desc_zh": "消耗你手牌中的所有悲伤。\n每如此消耗一张牌，抽1张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PUNCH_OF_JOY",
+      "entry": "PUNCH_OF_JOY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 14,
+        "cards": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 16,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Punch of Joy",
+      "title_zh": "喜悦之拳",
+      "desc_en": "Deal {Damage:diff()} damage.\nTransform {Cards:diff()} random Sadness in your Hand into Joy.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将你手牌中的{Cards:diff()} 张随机悲伤变化为喜悦。",
+      "mechanic_tags": [
+        "chaos_random",
+        "transform"
+      ]
+    },
+    {
+      "id": "CARD.QUICK_SHOT",
+      "entry": "QUICK_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Quick Shot",
+      "title_zh": "快速射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.QUIETUS",
+      "entry": "QUIETUS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "quietuspower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "quietuspower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Quietus",
+      "title_zh": "寂灭",
+      "desc_en": "This turn, your next Shot deals {IfUpgraded:show:triple|double} damage.",
+      "desc_zh": "本回合，你的下一次射击造成{IfUpgraded:show:三倍|两倍}伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.QUIVER",
+      "entry": "QUIVER",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "repeat": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "repeat": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Quiver",
+      "title_zh": "箭袋",
+      "desc_en": "Gain {Repeat:diff()} additional {Repeat:plural:Arrow|Arrows}.",
+      "desc_zh": "额外获得{Repeat:diff()}支箭矢。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.RAIN_SHOT",
+      "entry": "RAIN_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 12
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rain Shot",
+      "title_zh": "散雨射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.\nDamage ALL other enemies equal to the damage dealt.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。\n对所有其他敌人造成所造成的伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.RECALL",
+      "entry": "RECALL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust",
+        "Retain"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Recall",
+      "title_zh": "召回",
+      "desc_en": "If the enemy is Impaled, Dislodge.",
+      "desc_zh": "如果敌人处于扎穿状态，则使箭矢松脱。",
+      "mechanic_tags": [
+        "retain"
+      ]
+    },
+    {
+      "id": "CARD.REPEAT_SHOT",
+      "entry": "REPEAT_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 16
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Repeat Shot",
+      "title_zh": "重复射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage X times.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害X次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.RHYTHM_STRIKE",
+      "entry": "RHYTHM_STRIKE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 4,
+        "calculationbase": 1,
+        "calculationextra": 1,
+        "calculatedhits": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 5,
+        "calculationbase": 1,
+        "calculationextra": 1,
+        "calculatedhits": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rhythm Strike",
+      "title_zh": "节奏打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nHits an additional time for each Melody you have.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你每拥有一种旋律，就额外命中一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.RUMMAGE",
+      "entry": "RUMMAGE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Rummage",
+      "title_zh": "翻找",
+      "desc_en": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nAdd a Sadness into your Hand.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n在你的手牌中加入一张悲伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SELF_DEPRECATE",
+      "entry": "SELF_DEPRECATE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "joy": 1,
+        "sadness": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "joy": 2,
+        "sadness": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Self Deprecate",
+      "title_zh": "自贬",
+      "desc_en": "Add {Sadness:plural:a|{:diff()}} Sadness to your Hand.\nAdd {Joy:diff()} Joy to all allies' Hands.",
+      "desc_zh": "在你的手牌中加入{Sadness:choose(1):一|{:diff()}}张悲伤。\n在所有盟友的手牌中加入{Joy:diff()}张喜悦。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SERRATED_ARROWS",
+      "entry": "SERRATED_ARROWS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "serratedarrowspower": 50
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "serratedarrowspower": 75
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Serrated Arrows",
+      "title_zh": "锯齿箭矢",
+      "desc_en": "Impaled enemies take {SerratedArrowsPower:diff()}% more damage from your Attacks.",
+      "desc_zh": "扎穿的敌人从你的攻击中受到的伤害增加{SerratedArrowsPower:diff()}%。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SHOW_OFF",
+      "entry": "SHOW_OFF",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "baseaim": 5,
+        "aimpower": 5,
+        "showoffpower": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "baseaim": 5,
+        "aimpower": 5,
+        "showoffpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Show Off",
+      "title_zh": "炫技",
+      "desc_en": "Gain {AimPower:diff()} Aim.\nIf a non-minion enemy dies this turn, permanently increase this card's Aim by {ShowOffPower:diff()}.",
+      "desc_zh": "获得{AimPower:diff()}点瞄准。\n如果本回合有非爪牙敌人死亡，则这张牌的瞄准永久增加{ShowOffPower:diff()}点。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SIMPLETON",
+      "entry": "SIMPLETON",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "simpletonpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "simpletonpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Simpleton",
+      "title_zh": "傻瓜",
+      "desc_en": "At the end of your turn, play the{SimpletonPower:plural:| {:diff()}} least expensive {SimpletonPower:plural:card|cards} in your Hand.",
+      "desc_zh": "在你的回合结束时，打出你手牌中耗能最低的{SimpletonPower:choose(1):|{:diff()}张}牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SKY_SHOT",
+      "entry": "SKY_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "vars": {
+        "damage": 30
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "damage": 40
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sky Shot",
+      "title_zh": "天空射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SONG_PATH",
+      "entry": "SONG_PATH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "songpathpower": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "songpathpower": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Song Path",
+      "title_zh": "歌之道",
+      "desc_en": "Whenever you gain a Cho Melody, gain {SongPathPower:diff()} Block.",
+      "desc_zh": "每当你获得啾 旋律时，获得{SongPathPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SORROWFUL_STRIKE",
+      "entry": "SORROWFUL_STRIKE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 13,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 17,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sorrowful Strike",
+      "title_zh": "哀伤打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd {Cards:diff()} Sadness into your Hand.",
+      "desc_zh": null,
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.STEADY_CADENCE",
+      "entry": "STEADY_CADENCE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedcards": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedcards": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Steady Cadence",
+      "title_zh": "平稳韵律",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw 1 card for each Melody you have.{InCombat:\n(Draw {CalculatedCards:diff()} {CalculatedCards:plural:card|cards})|}",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n抽你的旋律种类数张牌。{InCombat:\n（抽{CalculatedCards:diff()}张牌）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.STRIKE_FOOL",
+      "entry": "STRIKE_FOOL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strike",
+      "title_zh": "打击",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.TIMBER",
+      "entry": "TIMBER",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 20,
+        "onkilldamage": 30
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 25,
+        "onkilldamage": 35
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Timber",
+      "title_zh": "大树将倾",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf this kills an enemy, deal {OnKillDamage:diff()} damage to ALL enemies.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果这张牌杀死一个敌人，则对所有敌人造成{OnKillDamage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.TRICK_SHOT",
+      "entry": "TRICK_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 12,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14,
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Trick Shot",
+      "title_zh": "花样射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage and draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害并抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.TUNE",
+      "entry": "TUNE",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tune",
+      "title_zh": "调音",
+      "desc_en": "Whenever you gain a Ki Melody, Upgrade {Cards:choose(1):a|{:diff()}} random {Cards:plural:card|cards} in your Hand.",
+      "desc_zh": "每当你获得叽 旋律时，升级你手牌中的随机{Cards:choose(1):一张|{:diff()}张}牌。",
+      "mechanic_tags": [
+        "chaos_random",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.TWIN_SHOT",
+      "entry": "TWIN_SHOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "hitcount": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Twin Shot",
+      "title_zh": "双重射击",
+      "desc_en": "Shoot an Arrow to deal {Damage:diff()} damage twice.",
+      "desc_zh": "发射一支箭矢造成{Damage:diff()}点伤害两次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.UPROOT",
+      "entry": "UPROOT",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "vulnerablepower": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "vulnerablepower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Uproot",
+      "title_zh": "连根拔起",
+      "desc_en": "If the enemy is Impaled, Dislodge and apply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "如果敌人处于扎穿状态，则松脱并给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.VIOLENT_CHORD",
+      "entry": "VIOLENT_CHORD",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "violentchordpower": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "violentchordpower": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Violent Chord",
+      "title_zh": "暴力和弦",
+      "desc_en": "Whenever you gain a Wah Melody, deal {ViolentChordPower:diff()} damage to ALL enemies.",
+      "desc_zh": "每当你获得哇 旋律时，对所有敌人造成{ViolentChordPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.VITRIOL",
+      "entry": "VITRIOL",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "weakpower": 2,
+        "cards": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "weakpower": 3,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Vitriol",
+      "title_zh": "刻薄",
+      "desc_en": "Apply {WeakPower:diff()} Weak.\nAdd {Cards:diff()} Sadness into your Hand.",
+      "desc_zh": "给予{WeakPower:diff()}层虚弱。\n将{Cards:diff()}张悲伤加入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WAH_BLAST",
+      "entry": "WAH_BLAST",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 14
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 18
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Blast",
+      "title_zh": "哇 爆破",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nIf you have a Cho Melody or Ki Melody, hits twice.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n如果你拥有啾 旋律或叽 旋律，则命中两次。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.WAH_CHO",
+      "entry": "WAH_CHO",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "block": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 5,
+        "block": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Cho",
+      "title_zh": "哇 啾",
+      "desc_en": "Gain {Block:diff()} Block.\nDeal {Damage:diff()} damage.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WAH_CHO_KI",
+      "entry": "WAH_CHO_KI",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "block": 8,
+        "cards": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "block": 10,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Cho Ki",
+      "title_zh": "哇 啾 叽",
+      "desc_en": "Deal {Damage:diff()} damage.\nGain {Block:diff()} Block.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n获得{Block:diff()}点格挡。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WAH_HAMMER",
+      "entry": "WAH_HAMMER",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Hammer",
+      "title_zh": "哇 战锤",
+      "desc_en": "Deal {Damage:diff()} damage.\nDeals double damage to Impaled enemies.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n对处于扎穿状态的敌人造成双倍伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WAH_KI",
+      "entry": "WAH_KI",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "hitcount": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Ki",
+      "title_zh": "哇 叽",
+      "desc_en": "Deal {Damage:diff()} damage {HitCount:diff()} {HitCount:plural:time|times}.\nPut a card from your Discard Pile on top of your Draw Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害{HitCount:diff()}次。\n将你弃牌堆中的一张牌放到你的抽牌堆顶。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WAH_SWEEP",
+      "entry": "WAH_SWEEP",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Sweep",
+      "title_zh": "哇 横扫",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.WAH_SYMPHONY",
+      "entry": "WAH_SYMPHONY",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 6,
+        "extradamage": 4,
+        "calculateddamage": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 6,
+        "extradamage": 6,
+        "calculateddamage": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Symphony",
+      "title_zh": "哇 交响乐",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage to ALL enemies.\nDeals {ExtraDamage:diff()} additional damage for ALL your cards containing “Cho” or “Ki”.",
+      "desc_zh": "对所有敌人造成{CalculatedDamage:diff()}点伤害。\n你的每一张有“啾”或“叽”的牌，使造成的伤害增加{ExtraDamage:diff()}点。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.WAH_TOUCH",
+      "entry": "WAH_TOUCH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "vulnerablepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "vulnerablepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wah Touch",
+      "title_zh": "哇 触碰",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WHISTLING_ARROWS",
+      "entry": "WHISTLING_ARROWS",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Whistling Arrows",
+      "title_zh": "呼哨箭矢",
+      "desc_en": "Gain {Block:diff()} Block.\nWhenever you Shoot an Arrow, return this to your Hand from the Discard Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n每当你发射一支箭矢时，将这张牌从弃牌堆返回你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.WREST",
+      "entry": "WREST",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wrest",
+      "title_zh": "拧下",
+      "desc_en": "If the enemy is Impaled, Dislodge and draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "如果敌人处于扎穿状态，则松脱并抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.YAH",
+      "entry": "YAH",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Yah!",
+      "title_zh": "呀！",
+      "desc_en": "The first time you Dislodge an Arrow each turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "你每回合第一次让箭矢松脱时，获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.YOGA",
+      "entry": "YOGA",
+      "pool": "FOOL_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stretchpower": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stretchpower": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Yoga",
+      "title_zh": "瑜伽",
+      "desc_en": "ALL players gain {StretchPower:diff()} Stretch.",
+      "desc_zh": "所有玩家获得{StretchPower:diff()}点拉伸。",
+      "mechanic_tags": []
+    }
+  ],
+  "character_relics": [
+    {
+      "id": "RELIC.BIZARRE_LAMP",
+      "entry": "BIZARRE_LAMP",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Shop",
+      "merchant_cost": 200,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Bizarre Lamp",
+      "title_zh": "奇怪的灯",
+      "desc_en": "At the start of each combat, add a Joy and a Sadness into your Hand.",
+      "desc_zh": "在每场战斗开始时，将一张喜悦和一张悲伤添加到你的手牌中。"
+    },
+    {
+      "id": "RELIC.CONDUCTORS_BATON",
+      "entry": "CONDUCTORS_BATON",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Conductor's Baton",
+      "title_zh": "指挥棒",
+      "desc_en": "When you gain every Melody, receive 25% less attack damage until your next turn.",
+      "desc_zh": "当你获得所有旋律时，在你的下个回合开始前，受到的伤害减少25%。"
+    },
+    {
+      "id": "RELIC.EXERCISE_MAT",
+      "entry": "EXERCISE_MAT",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Common",
+      "merchant_cost": 175,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "stretchpower": 6
+      },
+      "title_en": "Exercise Mat",
+      "title_zh": "健身垫",
+      "desc_en": "Start each combat with {StretchPower} Stretch.",
+      "desc_zh": "每场战斗开始时，拥有{StretchPower}点拉伸。"
+    },
+    {
+      "id": "RELIC.FERTILIZER",
+      "entry": "FERTILIZER",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "strengthpower": 1
+      },
+      "title_en": "Fertilizer",
+      "title_zh": "肥料",
+      "desc_en": "Whenever you create a Sadness, gain {StrengthPower} Strength.",
+      "desc_zh": "每当你生成悲伤时，获得{StrengthPower}点力量。"
+    },
+    {
+      "id": "RELIC.OCARINA",
+      "entry": "OCARINA",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Ocarina",
+      "title_zh": "陶笛",
+      "desc_en": "At the start of each combat, add a random “Wah”, “Cho”, or “Ki” card into your Hand.",
+      "desc_zh": "在每场战斗开始时，将一张随机“哇”、“啾”或“叽”牌加入你的手牌。"
+    },
+    {
+      "id": "RELIC.SONG_BOW",
+      "entry": "SONG_BOW",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Starter",
+      "merchant_cost": 999999999,
+      "is_tradable": false,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "aimpower": 6
+      },
+      "title_en": "Song Bow",
+      "title_zh": "歌曲之弓",
+      "desc_en": "Start each combat with {AimPower} Aim.",
+      "desc_zh": "每场战斗开始时拥有{AimPower}点瞄准。"
+    },
+    {
+      "id": "RELIC.TWINE",
+      "entry": "TWINE",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "block": 4
+      },
+      "title_en": "Twine",
+      "title_zh": "合股线",
+      "desc_en": "Whenever you Dislodge an Arrow, gain {Block} Block.",
+      "desc_zh": "每当你让一支箭矢松脱时，获得{Block}点格挡。"
+    },
+    {
+      "id": "RELIC.WHITTLING_KNIFE",
+      "entry": "WHITTLING_KNIFE",
+      "pool": "FOOL_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "aimpower": 5
+      },
+      "title_en": "Whittling Knife",
+      "title_zh": "削木刀",
+      "desc_en": "Whenever you shuffle your Draw Pile, gain {AimPower} Aim.",
+      "desc_zh": "你每次洗牌抽牌堆时，获得{AimPower}点瞄准。"
+    }
+  ],
+  "character_potions": [
+    {
+      "id": "POTION.BOTTLED_SONG",
+      "entry": "BOTTLED_SONG",
+      "pool": "FOOL_POTION_POOL",
+      "rarity": "Uncommon",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {},
+      "title_en": "Bottled Song",
+      "title_zh": "瓶装歌曲",
+      "desc_en": "Add a random “Wah”, “Cho”, and “Ki” card into your Hand. They're free to play this turn.",
+      "desc_zh": "将随机“哇”牌、“啾”牌和“叽”牌各一张加入你的手牌。这些牌在本回合可以免费打出。"
+    },
+    {
+      "id": "POTION.CRYSTALLINE_EUPHORIA",
+      "entry": "CRYSTALLINE_EUPHORIA",
+      "pool": "FOOL_POTION_POOL",
+      "rarity": "Rare",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "cards": 3
+      },
+      "title_en": "Crystalline Euphoria",
+      "title_zh": "幸福结晶",
+      "desc_en": "Add {Cards} Joy into your Hand.\nFill your Hand with Sadness.",
+      "desc_zh": "将{Cards}张喜悦加入你的手牌。\n用悲伤填满你的手牌。"
+    },
+    {
+      "id": "POTION.PRECISION_POTION",
+      "entry": "PRECISION_POTION",
+      "pool": "FOOL_POTION_POOL",
+      "rarity": "Common",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "aimpower": 21
+      },
+      "title_en": "Precision Potion",
+      "title_zh": "精密药水",
+      "desc_en": "Gain {AimPower} Aim.",
+      "desc_zh": "获得{AimPower}点瞄准。"
+    }
+  ]
+}

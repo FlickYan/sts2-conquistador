@@ -1,0 +1,156 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "characters": [
+    {
+      "entry": "DEFECT",
+      "slug": "defect",
+      "title_zh": "故障机器人",
+      "title_en": "The Defect",
+      "starting_hp": 75,
+      "starting_deck_size": 10,
+      "starting_relics": [
+        "RELIC.CRACKED_CORE"
+      ],
+      "base_orb_slots": 3,
+      "character_cards": 91,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 6,
+        "focus": 6,
+        "orb_channel": 29,
+        "orb_evoke": 6,
+        "power": 21,
+        "zero_cost": 15
+      },
+      "training_status": "prepared_not_started",
+      "pack_file": "data/characters/defect.json"
+    },
+    {
+      "entry": "FOOL",
+      "slug": "fool",
+      "title_zh": "愚者",
+      "title_en": "The Fool",
+      "starting_hp": 77,
+      "starting_deck_size": 10,
+      "starting_relics": [
+        "RELIC.SONG_BOW"
+      ],
+      "base_orb_slots": 0,
+      "character_cards": 91,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 6,
+        "chaos_random": 6,
+        "power": 20,
+        "retain": 3,
+        "transform": 5
+      },
+      "training_status": "prepared_not_started",
+      "pack_file": "data/characters/fool.json"
+    },
+    {
+      "entry": "IRONCLAD",
+      "slug": "ironclad",
+      "title_zh": "铁甲战士",
+      "title_en": "The Ironclad",
+      "starting_hp": 80,
+      "starting_deck_size": 10,
+      "starting_relics": [
+        "RELIC.BURNING_BLOOD"
+      ],
+      "base_orb_slots": 0,
+      "character_cards": 90,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 9,
+        "block_body": 21,
+        "exhaust": 28,
+        "power": 20,
+        "self_damage": 21,
+        "strength": 9,
+        "vulnerable": 13
+      },
+      "training_status": "active",
+      "pack_file": "data/characters/ironclad.json"
+    },
+    {
+      "entry": "NECROBINDER",
+      "slug": "necrobinder",
+      "title_zh": "亡灵契约师",
+      "title_en": "The Necrobinder",
+      "starting_hp": 66,
+      "starting_deck_size": 10,
+      "starting_relics": [
+        "RELIC.BOUND_PHYLACTERY"
+      ],
+      "base_orb_slots": 0,
+      "character_cards": 91,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 8,
+        "doom": 14,
+        "exhaust": 16,
+        "osty": 25,
+        "power": 20,
+        "soul": 11
+      },
+      "training_status": "prepared_not_started",
+      "pack_file": "data/characters/necrobinder.json"
+    },
+    {
+      "entry": "REGENT",
+      "slug": "regent",
+      "title_zh": "储君",
+      "title_en": "The Regent",
+      "starting_hp": 75,
+      "starting_deck_size": 10,
+      "starting_relics": [
+        "RELIC.DIVINE_RIGHT"
+      ],
+      "base_orb_slots": 0,
+      "character_cards": 91,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 11,
+        "forge": 14,
+        "power": 19,
+        "royal": 3,
+        "stars": 40
+      },
+      "training_status": "prepared_not_started",
+      "pack_file": "data/characters/regent.json"
+    },
+    {
+      "entry": "SILENT",
+      "slug": "silent",
+      "title_zh": "静默猎手",
+      "title_en": "The Silent",
+      "starting_hp": 70,
+      "starting_deck_size": 12,
+      "starting_relics": [
+        "RELIC.RING_OF_THE_SNAKE"
+      ],
+      "base_orb_slots": 0,
+      "character_cards": 91,
+      "character_relics": 8,
+      "character_potions": 3,
+      "mechanic_tag_counts": {
+        "aoe": 15,
+        "discard": 10,
+        "poison": 13,
+        "power": 18,
+        "shiv": 13,
+        "sly": 10,
+        "weak": 7
+      },
+      "training_status": "prepared_not_started",
+      "pack_file": "data/characters/silent.json"
+    }
+  ]
+}

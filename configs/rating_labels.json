@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "default_settings": {
+    "assist_mode": "nosl",
+    "show_dimension_breakdown": false,
+    "auto_export_review_log": true,
+    "enable_autoplay": false
+  },
+  "tiers": [
+    {
+      "grade": "S+",
+      "min_delta_wr": 0.05,
+      "slang": "神中神",
+      "color_hex": "#FFD700",
+      "desc": "构筑质变核心，直接拉满通关上限"
+    },
+    {
+      "grade": "S",
+      "min_delta_wr": 0.025,
+      "slang": "夯 / 顶级",
+      "color_hex": "#FF8C00",
+      "desc": "强力补强当前短板，高优先级拿下"
+    },
+    {
+      "grade": "A",
+      "min_delta_wr": 0.008,
+      "slang": "稳健",
+      "color_hex": "#4CAF50",
+      "desc": "明确正收益的过渡牌或优质组件"
+    },
+    {
+      "grade": "B",
+      "min_delta_wr": -0.005,
+      "slang": "看情况",
+      "color_hex": "#42A5F5",
+      "desc": "收益接近跳过，视后续路线与血量决定"
+    },
+    {
+      "grade": "C",
+      "min_delta_wr": -0.025,
+      "slang": "路边",
+      "color_hex": "#9E9E9E",
+      "desc": "稀释牌库、负收益，建议跳过"
+    },
+    {
+      "grade": "D",
+      "min_delta_wr": -1.0,
+      "slang": "基米",
+      "color_hex": "#EF5350",
+      "desc": "严重污染牌组或与核心体系冲突，拿了纯坑"
+    }
+  ],
+  "dimensions": [
+    { "key": "frontload", "label_zh": "前期爆发", "label_en": "Frontload" },
+    { "key": "aoe", "label_zh": "群体清杂", "label_en": "AOE" },
+    { "key": "defense", "label_zh": "防御续航", "label_en": "Defense" },
+    { "key": "cycle", "label_zh": "费用运转", "label_en": "Energy & Cycle" },
+    { "key": "scaling", "label_zh": "后期上限", "label_en": "Scaling" },
+    { "key": "boss_tech", "label_zh": "Boss对策", "label_en": "Boss Tech" }
+  ]
+}

@@ -1,0 +1,3270 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "character": {
+    "id": "CHARACTER.REGENT",
+    "entry": "REGENT",
+    "starting_hp": 75,
+    "starting_gold": 99,
+    "max_energy": 3,
+    "base_orb_slots": 0,
+    "starting_deck": [
+      "CARD.STRIKE_REGENT",
+      "CARD.STRIKE_REGENT",
+      "CARD.STRIKE_REGENT",
+      "CARD.STRIKE_REGENT",
+      "CARD.DEFEND_REGENT",
+      "CARD.DEFEND_REGENT",
+      "CARD.DEFEND_REGENT",
+      "CARD.DEFEND_REGENT",
+      "CARD.FALLING_STAR",
+      "CARD.VENERATE"
+    ],
+    "starting_relics": [
+      "RELIC.DIVINE_RIGHT"
+    ],
+    "card_pool": "REGENT_CARD_POOL",
+    "relic_pool": "REGENT_RELIC_POOL",
+    "potion_pool": "REGENT_POTION_POOL",
+    "title_en": "The Regent",
+    "title_zh": "储君"
+  },
+  "training_status": "prepared_not_started",
+  "counts": {
+    "character_cards": 91,
+    "shared_cards": 172,
+    "character_relics": 8,
+    "shared_relics": 266,
+    "character_potions": 3,
+    "shared_potions": 48,
+    "total_powers": 321
+  },
+  "mechanic_tag_counts": {
+    "aoe": 11,
+    "forge": 14,
+    "power": 19,
+    "royal": 3,
+    "stars": 40
+  },
+  "eval_seed_manifest": {
+    "a10_heldout_200": [
+      "heldout_regent_a10_0001",
+      "heldout_regent_a10_0002",
+      "heldout_regent_a10_0003",
+      "heldout_regent_a10_0004",
+      "heldout_regent_a10_0005",
+      "heldout_regent_a10_0006",
+      "heldout_regent_a10_0007",
+      "heldout_regent_a10_0008",
+      "heldout_regent_a10_0009",
+      "heldout_regent_a10_0010",
+      "heldout_regent_a10_0011",
+      "heldout_regent_a10_0012",
+      "heldout_regent_a10_0013",
+      "heldout_regent_a10_0014",
+      "heldout_regent_a10_0015",
+      "heldout_regent_a10_0016",
+      "heldout_regent_a10_0017",
+      "heldout_regent_a10_0018",
+      "heldout_regent_a10_0019",
+      "heldout_regent_a10_0020",
+      "heldout_regent_a10_0021",
+      "heldout_regent_a10_0022",
+      "heldout_regent_a10_0023",
+      "heldout_regent_a10_0024",
+      "heldout_regent_a10_0025",
+      "heldout_regent_a10_0026",
+      "heldout_regent_a10_0027",
+      "heldout_regent_a10_0028",
+      "heldout_regent_a10_0029",
+      "heldout_regent_a10_0030",
+      "heldout_regent_a10_0031",
+      "heldout_regent_a10_0032",
+      "heldout_regent_a10_0033",
+      "heldout_regent_a10_0034",
+      "heldout_regent_a10_0035",
+      "heldout_regent_a10_0036",
+      "heldout_regent_a10_0037",
+      "heldout_regent_a10_0038",
+      "heldout_regent_a10_0039",
+      "heldout_regent_a10_0040",
+      "heldout_regent_a10_0041",
+      "heldout_regent_a10_0042",
+      "heldout_regent_a10_0043",
+      "heldout_regent_a10_0044",
+      "heldout_regent_a10_0045",
+      "heldout_regent_a10_0046",
+      "heldout_regent_a10_0047",
+      "heldout_regent_a10_0048",
+      "heldout_regent_a10_0049",
+      "heldout_regent_a10_0050",
+      "heldout_regent_a10_0051",
+      "heldout_regent_a10_0052",
+      "heldout_regent_a10_0053",
+      "heldout_regent_a10_0054",
+      "heldout_regent_a10_0055",
+      "heldout_regent_a10_0056",
+      "heldout_regent_a10_0057",
+      "heldout_regent_a10_0058",
+      "heldout_regent_a10_0059",
+      "heldout_regent_a10_0060",
+      "heldout_regent_a10_0061",
+      "heldout_regent_a10_0062",
+      "heldout_regent_a10_0063",
+      "heldout_regent_a10_0064",
+      "heldout_regent_a10_0065",
+      "heldout_regent_a10_0066",
+      "heldout_regent_a10_0067",
+      "heldout_regent_a10_0068",
+      "heldout_regent_a10_0069",
+      "heldout_regent_a10_0070",
+      "heldout_regent_a10_0071",
+      "heldout_regent_a10_0072",
+      "heldout_regent_a10_0073",
+      "heldout_regent_a10_0074",
+      "heldout_regent_a10_0075",
+      "heldout_regent_a10_0076",
+      "heldout_regent_a10_0077",
+      "heldout_regent_a10_0078",
+      "heldout_regent_a10_0079",
+      "heldout_regent_a10_0080",
+      "heldout_regent_a10_0081",
+      "heldout_regent_a10_0082",
+      "heldout_regent_a10_0083",
+      "heldout_regent_a10_0084",
+      "heldout_regent_a10_0085",
+      "heldout_regent_a10_0086",
+      "heldout_regent_a10_0087",
+      "heldout_regent_a10_0088",
+      "heldout_regent_a10_0089",
+      "heldout_regent_a10_0090",
+      "heldout_regent_a10_0091",
+      "heldout_regent_a10_0092",
+      "heldout_regent_a10_0093",
+      "heldout_regent_a10_0094",
+      "heldout_regent_a10_0095",
+      "heldout_regent_a10_0096",
+      "heldout_regent_a10_0097",
+      "heldout_regent_a10_0098",
+      "heldout_regent_a10_0099",
+      "heldout_regent_a10_0100",
+      "heldout_regent_a10_0101",
+      "heldout_regent_a10_0102",
+      "heldout_regent_a10_0103",
+      "heldout_regent_a10_0104",
+      "heldout_regent_a10_0105",
+      "heldout_regent_a10_0106",
+      "heldout_regent_a10_0107",
+      "heldout_regent_a10_0108",
+      "heldout_regent_a10_0109",
+      "heldout_regent_a10_0110",
+      "heldout_regent_a10_0111",
+      "heldout_regent_a10_0112",
+      "heldout_regent_a10_0113",
+      "heldout_regent_a10_0114",
+      "heldout_regent_a10_0115",
+      "heldout_regent_a10_0116",
+      "heldout_regent_a10_0117",
+      "heldout_regent_a10_0118",
+      "heldout_regent_a10_0119",
+      "heldout_regent_a10_0120",
+      "heldout_regent_a10_0121",
+      "heldout_regent_a10_0122",
+      "heldout_regent_a10_0123",
+      "heldout_regent_a10_0124",
+      "heldout_regent_a10_0125",
+      "heldout_regent_a10_0126",
+      "heldout_regent_a10_0127",
+      "heldout_regent_a10_0128",
+      "heldout_regent_a10_0129",
+      "heldout_regent_a10_0130",
+      "heldout_regent_a10_0131",
+      "heldout_regent_a10_0132",
+      "heldout_regent_a10_0133",
+      "heldout_regent_a10_0134",
+      "heldout_regent_a10_0135",
+      "heldout_regent_a10_0136",
+      "heldout_regent_a10_0137",
+      "heldout_regent_a10_0138",
+      "heldout_regent_a10_0139",
+      "heldout_regent_a10_0140",
+      "heldout_regent_a10_0141",
+      "heldout_regent_a10_0142",
+      "heldout_regent_a10_0143",
+      "heldout_regent_a10_0144",
+      "heldout_regent_a10_0145",
+      "heldout_regent_a10_0146",
+      "heldout_regent_a10_0147",
+      "heldout_regent_a10_0148",
+      "heldout_regent_a10_0149",
+      "heldout_regent_a10_0150",
+      "heldout_regent_a10_0151",
+      "heldout_regent_a10_0152",
+      "heldout_regent_a10_0153",
+      "heldout_regent_a10_0154",
+      "heldout_regent_a10_0155",
+      "heldout_regent_a10_0156",
+      "heldout_regent_a10_0157",
+      "heldout_regent_a10_0158",
+      "heldout_regent_a10_0159",
+      "heldout_regent_a10_0160",
+      "heldout_regent_a10_0161",
+      "heldout_regent_a10_0162",
+      "heldout_regent_a10_0163",
+      "heldout_regent_a10_0164",
+      "heldout_regent_a10_0165",
+      "heldout_regent_a10_0166",
+      "heldout_regent_a10_0167",
+      "heldout_regent_a10_0168",
+      "heldout_regent_a10_0169",
+      "heldout_regent_a10_0170",
+      "heldout_regent_a10_0171",
+      "heldout_regent_a10_0172",
+      "heldout_regent_a10_0173",
+      "heldout_regent_a10_0174",
+      "heldout_regent_a10_0175",
+      "heldout_regent_a10_0176",
+      "heldout_regent_a10_0177",
+      "heldout_regent_a10_0178",
+      "heldout_regent_a10_0179",
+      "heldout_regent_a10_0180",
+      "heldout_regent_a10_0181",
+      "heldout_regent_a10_0182",
+      "heldout_regent_a10_0183",
+      "heldout_regent_a10_0184",
+      "heldout_regent_a10_0185",
+      "heldout_regent_a10_0186",
+      "heldout_regent_a10_0187",
+      "heldout_regent_a10_0188",
+      "heldout_regent_a10_0189",
+      "heldout_regent_a10_0190",
+      "heldout_regent_a10_0191",
+      "heldout_regent_a10_0192",
+      "heldout_regent_a10_0193",
+      "heldout_regent_a10_0194",
+      "heldout_regent_a10_0195",
+      "heldout_regent_a10_0196",
+      "heldout_regent_a10_0197",
+      "heldout_regent_a10_0198",
+      "heldout_regent_a10_0199",
+      "heldout_regent_a10_0200"
+    ],
+    "a0_heldout_100": [
+      "heldout_regent_a0_0001",
+      "heldout_regent_a0_0002",
+      "heldout_regent_a0_0003",
+      "heldout_regent_a0_0004",
+      "heldout_regent_a0_0005",
+      "heldout_regent_a0_0006",
+      "heldout_regent_a0_0007",
+      "heldout_regent_a0_0008",
+      "heldout_regent_a0_0009",
+      "heldout_regent_a0_0010",
+      "heldout_regent_a0_0011",
+      "heldout_regent_a0_0012",
+      "heldout_regent_a0_0013",
+      "heldout_regent_a0_0014",
+      "heldout_regent_a0_0015",
+      "heldout_regent_a0_0016",
+      "heldout_regent_a0_0017",
+      "heldout_regent_a0_0018",
+      "heldout_regent_a0_0019",
+      "heldout_regent_a0_0020",
+      "heldout_regent_a0_0021",
+      "heldout_regent_a0_0022",
+      "heldout_regent_a0_0023",
+      "heldout_regent_a0_0024",
+      "heldout_regent_a0_0025",
+      "heldout_regent_a0_0026",
+      "heldout_regent_a0_0027",
+      "heldout_regent_a0_0028",
+      "heldout_regent_a0_0029",
+      "heldout_regent_a0_0030",
+      "heldout_regent_a0_0031",
+      "heldout_regent_a0_0032",
+      "heldout_regent_a0_0033",
+      "heldout_regent_a0_0034",
+      "heldout_regent_a0_0035",
+      "heldout_regent_a0_0036",
+      "heldout_regent_a0_0037",
+      "heldout_regent_a0_0038",
+      "heldout_regent_a0_0039",
+      "heldout_regent_a0_0040",
+      "heldout_regent_a0_0041",
+      "heldout_regent_a0_0042",
+      "heldout_regent_a0_0043",
+      "heldout_regent_a0_0044",
+      "heldout_regent_a0_0045",
+      "heldout_regent_a0_0046",
+      "heldout_regent_a0_0047",
+      "heldout_regent_a0_0048",
+      "heldout_regent_a0_0049",
+      "heldout_regent_a0_0050",
+      "heldout_regent_a0_0051",
+      "heldout_regent_a0_0052",
+      "heldout_regent_a0_0053",
+      "heldout_regent_a0_0054",
+      "heldout_regent_a0_0055",
+      "heldout_regent_a0_0056",
+      "heldout_regent_a0_0057",
+      "heldout_regent_a0_0058",
+      "heldout_regent_a0_0059",
+      "heldout_regent_a0_0060",
+      "heldout_regent_a0_0061",
+      "heldout_regent_a0_0062",
+      "heldout_regent_a0_0063",
+      "heldout_regent_a0_0064",
+      "heldout_regent_a0_0065",
+      "heldout_regent_a0_0066",
+      "heldout_regent_a0_0067",
+      "heldout_regent_a0_0068",
+      "heldout_regent_a0_0069",
+      "heldout_regent_a0_0070",
+      "heldout_regent_a0_0071",
+      "heldout_regent_a0_0072",
+      "heldout_regent_a0_0073",
+      "heldout_regent_a0_0074",
+      "heldout_regent_a0_0075",
+      "heldout_regent_a0_0076",
+      "heldout_regent_a0_0077",
+      "heldout_regent_a0_0078",
+      "heldout_regent_a0_0079",
+      "heldout_regent_a0_0080",
+      "heldout_regent_a0_0081",
+      "heldout_regent_a0_0082",
+      "heldout_regent_a0_0083",
+      "heldout_regent_a0_0084",
+      "heldout_regent_a0_0085",
+      "heldout_regent_a0_0086",
+      "heldout_regent_a0_0087",
+      "heldout_regent_a0_0088",
+      "heldout_regent_a0_0089",
+      "heldout_regent_a0_0090",
+      "heldout_regent_a0_0091",
+      "heldout_regent_a0_0092",
+      "heldout_regent_a0_0093",
+      "heldout_regent_a0_0094",
+      "heldout_regent_a0_0095",
+      "heldout_regent_a0_0096",
+      "heldout_regent_a0_0097",
+      "heldout_regent_a0_0098",
+      "heldout_regent_a0_0099",
+      "heldout_regent_a0_0100"
+    ]
+  },
+  "character_cards": [
+    {
+      "id": "CARD.ALIGNMENT",
+      "entry": "ALIGNMENT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "energy": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Alignment",
+      "title_zh": "星位序列",
+      "desc_en": "Gain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.ARSENAL",
+      "entry": "ARSENAL",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "arsenalpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "arsenalpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Arsenal",
+      "title_zh": "武器库",
+      "desc_en": "Whenever you create a card, gain {ArsenalPower:diff()} Strength.",
+      "desc_zh": "每当你生成一张牌，就获得{ArsenalPower:diff()}点力量。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ASTRAL_PULSE",
+      "entry": "ASTRAL_PULSE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 3,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "hitcount": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Astral Pulse",
+      "title_zh": "星界脉冲",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies {HitCount:choose(2):twice|{HitCount:diff()} times}.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害{HitCount:choose(2):两次|{HitCount:diff()}次}。",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.BEAT_INTO_SHAPE",
+      "entry": "BEAT_INTO_SHAPE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "calculationbase": 5,
+        "calculationextra": 5,
+        "calculatedforge": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7,
+        "calculationbase": 7,
+        "calculationextra": 7,
+        "calculatedforge": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Beat into Shape",
+      "title_zh": "锻打成型",
+      "desc_en": "Deal {Damage:diff()} damage.\nForge {CalculatedForge:diff()}.\nForges an additional {CalculationExtra:diff()} for every other time you've hit the enemy this turn.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n铸造{CalculatedForge:diff()}。\n本回合内，你此前每击中过该敌人一次，这张牌就额外铸造{CalculationExtra:diff()}点。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.BEGONE",
+      "entry": "BEGONE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "BEGONE!",
+      "title_zh": "下去！",
+      "desc_en": "Choose a card in your Hand to Transform into {IfUpgraded:show:Minion Strike+|Minion Strike}.",
+      "desc_zh": "选择你手牌中的一张牌，将其变化为{IfUpgraded:show:仆从打击+|仆从打击}。",
+      "mechanic_tags": [
+        "royal"
+      ]
+    },
+    {
+      "id": "CARD.BIG_BANG",
+      "entry": "BIG_BANG",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 1,
+        "energy": 1,
+        "stars": 1,
+        "forge": 5
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "cards": 1,
+        "energy": 1,
+        "stars": 1,
+        "forge": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Big Bang",
+      "title_zh": "大爆炸",
+      "desc_en": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nGain {Energy:energyIcons()}.\nGain {Stars:starIcons()}.\nForge {Forge:diff()}.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n获得{Energy:energyIcons()}。\n获得{Stars:starIcons()}。\n铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.BLACK_HOLE",
+      "entry": "BLACK_HOLE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "blackholepower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "blackholepower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Black Hole",
+      "title_zh": "黑洞",
+      "desc_en": "Whenever you spend or gain {singleStarIcon}, deal {BlackHolePower:diff()} damage to ALL enemies.",
+      "desc_zh": "每当你花费或获得{singleStarIcon}时，对所有敌人造成{BlackHolePower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.BOMBARDMENT",
+      "entry": "BOMBARDMENT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "damage": 18
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "damage": 24
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bombardment",
+      "title_zh": "轰击",
+      "desc_en": "Deal {Damage:diff()} damage.\nAt the start of your turn, if this is in your Exhaust Pile, play it.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你的回合开始时，如果这张牌在你的消耗牌堆中，则将其打出。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.BULWARK",
+      "entry": "BULWARK",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 12,
+        "forge": 10
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 15,
+        "forge": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bulwark",
+      "title_zh": "铸墙",
+      "desc_en": "Gain {Block:diff()} Block.\nForge {Forge:diff()}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.BUNDLE_OF_JOY",
+      "entry": "BUNDLE_OF_JOY",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bundle of Joy",
+      "title_zh": "新生之喜",
+      "desc_en": "Add {Cards:diff()} random Colorless {Cards:plural:card|cards} into your Hand.",
+      "desc_zh": "将{Cards:diff()}张随机无色牌添加到你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CELESTIAL_MIGHT",
+      "entry": "CELESTIAL_MIGHT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "hitcount": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 6,
+        "hitcount": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Celestial Might",
+      "title_zh": "天穹之力",
+      "desc_en": "Deal {Damage:diff()} damage {HitCount:diff()} {HitCount:plural:time|times}.",
+      "desc_zh": "造成{Damage:diff()}点伤害{HitCount:diff()}次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CHARGE",
+      "entry": "CHARGE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "CHARGE!!",
+      "title_zh": "冲锋！！",
+      "desc_en": "Choose {Cards:diff()} {Cards:plural:card|cards} in your Draw Pile to Transform into\n{Cards:plural:{IfUpgraded:show:Minion Dive Bomb+|Minion Dive Bomb}|{IfUpgraded:show:Minion Dive Bombs+|Minion Dive Bombs}}.",
+      "desc_zh": "选择你抽牌堆中的{Cards:diff()}张牌，将其变化为\n{IfUpgraded:show:仆从俯冲+|仆从俯冲}。",
+      "mechanic_tags": [
+        "royal"
+      ]
+    },
+    {
+      "id": "CARD.CHILD_OF_THE_STARS",
+      "entry": "CHILD_OF_THE_STARS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "blockforstars": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "blockforstars": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Child of the Stars",
+      "title_zh": "群星之子",
+      "desc_en": "Whenever you spend {singleStarIcon}, gain {BlockForStars:diff()} Block for each {singleStarIcon} spent.",
+      "desc_zh": "每当你花费{singleStarIcon}时，每花费一点{singleStarIcon}，获得{BlockForStars:diff()}点格挡。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.CLOAK_OF_STARS",
+      "entry": "CLOAK_OF_STARS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 1,
+      "keywords": [],
+      "vars": {
+        "block": 7
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cloak of Stars",
+      "title_zh": "群星斗篷",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.COLLISION_COURSE",
+      "entry": "COLLISION_COURSE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 14
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Collision Course",
+      "title_zh": "碰撞轨迹",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd a Debris into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将一张碎屑添加到你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.COMET",
+      "entry": "COMET",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 5,
+      "keywords": [],
+      "vars": {
+        "damage": 33,
+        "vulnerablepower": 3,
+        "weakpower": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 44,
+        "vulnerablepower": 3,
+        "weakpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Comet",
+      "title_zh": "彗星",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.CONQUEROR",
+      "entry": "CONQUEROR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Conqueror",
+      "title_zh": "征服者",
+      "desc_en": "Forge {Forge:diff()}.\nSovereign Blade deals double damage to the enemy this turn.",
+      "desc_zh": "铸造{Forge:diff()}。\n君王之剑在本回合对敌人造成双倍伤害。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.CONSTELLATION",
+      "entry": "CONSTELLATION",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "cards": 1,
+        "energy": 1,
+        "block": 9
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 1,
+        "energy": 1,
+        "block": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Constellation",
+      "title_zh": "群星荟萃",
+      "desc_en": "Another player draws {Cards:diff()} {Cards:plural:card|cards}, gains {Energy:energyIcons()}, and gains {Block:diff()} Block.",
+      "desc_zh": "使另一名玩家抽{Cards:diff()}张牌，获得{Energy:energyIcons()}，并获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.CONVERGENCE",
+      "entry": "CONVERGENCE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1,
+        "stars": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 1,
+        "stars": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Convergence",
+      "title_zh": "汇流",
+      "desc_en": "Next turn,\ngain {Energy:energyIcons()} and {Stars:starIcons()}.\nRetain your Hand this turn.",
+      "desc_zh": "在本回合保留你的手牌。\n在下个回合，\n获得{Energy:energyIcons()}与{Stars:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.COSMIC_INDIFFERENCE",
+      "entry": "COSMIC_INDIFFERENCE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cosmic Indifference",
+      "title_zh": "宇宙冷漠",
+      "desc_en": "Gain {Block:diff()} Block.\nPut a card from your Discard Pile on top of your Draw Pile.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将弃牌堆中的一张牌放到你的抽牌堆的顶部。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CRASH_LANDING",
+      "entry": "CRASH_LANDING",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 21
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 26
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Crash Landing",
+      "title_zh": "迫降",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nFill your Hand with Debris.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n用碎屑填满你的手牌。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.CRESCENT_SPEAR",
+      "entry": "CRESCENT_SPEAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 8,
+        "extradamage": 2,
+        "calculateddamage": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 8,
+        "extradamage": 3,
+        "calculateddamage": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Crescent Spear",
+      "title_zh": "新月长矛",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for ALL your cards that have a {singleStarIcon} cost.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你每有一张拥有{singleStarIcon}耗能的卡牌，这张牌就额外造成{ExtraDamage:diff()}点伤害。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.CRUSH_UNDER",
+      "entry": "CRUSH_UNDER",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "strengthloss": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9,
+        "strengthloss": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Crush Under",
+      "title_zh": "下砸",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies. All enemies lose {StrengthLoss:diff()} Strength this turn.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。所有敌人在本回合失去{StrengthLoss:diff()}点力量。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.DECISIONS_DECISIONS",
+      "entry": "DECISIONS_DECISIONS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 6,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 3,
+        "repeat": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 5,
+        "repeat": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Decisions, Decisions",
+      "title_zh": "抉择，抉择",
+      "desc_en": "Draw {Cards:diff()} cards.\nChoose a Skill in your Hand and play it {Repeat:diff()} times.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n选择你手牌中的一张技能牌，并将其打出{Repeat:diff()}次。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.DEFEND_REGENT",
+      "entry": "DEFEND_REGENT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defend",
+      "title_zh": "防御",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEVASTATE",
+      "entry": "DEVASTATE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 4,
+      "keywords": [],
+      "vars": {
+        "damage": 35
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 45
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Devastate",
+      "title_zh": "葬送",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.DYING_STAR",
+      "entry": "DYING_STAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 3,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "damage": 9,
+        "strengthloss": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Ethereal"
+      ],
+      "upgraded_vars": {
+        "damage": 11,
+        "strengthloss": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dying Star",
+      "title_zh": "星灭",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies. ALL enemies lose {StrengthLoss:diff()} Strength this turn.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。所有敌人在本回合中失去{StrengthLoss:diff()}点力量。",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.FALLING_STAR",
+      "entry": "FALLING_STAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "vulnerablepower": 1,
+        "weakpower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 12,
+        "vulnerablepower": 1,
+        "weakpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Falling Star",
+      "title_zh": "陨星",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.FOREGONE_CONCLUSION",
+      "entry": "FOREGONE_CONCLUSION",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Foregone Conclusion",
+      "title_zh": "既定事项",
+      "desc_en": "Next turn, put {Cards:diff()} cards from your Draw Pile into your Hand.",
+      "desc_zh": "在下个回合，从你的抽牌堆中选择{Cards:diff()}张牌放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FURNACE",
+      "entry": "FURNACE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Furnace",
+      "title_zh": "熔炉",
+      "desc_en": "At the start of your turn, Forge {Forge:diff()}.",
+      "desc_zh": "在你的回合开始时，铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge",
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.GAMMA_BLAST",
+      "entry": "GAMMA_BLAST",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 3,
+      "keywords": [],
+      "vars": {
+        "damage": 13,
+        "vulnerablepower": 2,
+        "weakpower": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 18,
+        "vulnerablepower": 2,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Gamma Blast",
+      "title_zh": "伽马爆破",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.GATHER_LIGHT",
+      "entry": "GATHER_LIGHT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8,
+        "stars": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 11,
+        "stars": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Gather Light",
+      "title_zh": "收集光辉",
+      "desc_en": "Gain {Block:diff()} Block.\nGain {Stars:starIcons()}.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n获得{Stars:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.GENESIS",
+      "entry": "GENESIS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "starsperturn": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "starsperturn": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Genesis",
+      "title_zh": "创世纪",
+      "desc_en": "At the start of your turn, gain {StarsPerTurn:starIcons()}.",
+      "desc_zh": "在你的回合开始时，获得{StarsPerTurn:starIcons()}。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.GLIMMER",
+      "entry": "GLIMMER",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3,
+        "putback": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4,
+        "putback": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Glimmer",
+      "title_zh": "微光",
+      "desc_en": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nPut {PutBack:diff()} {PutBack:plural:card|cards} from your Hand on top of your Draw Pile.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n将你手牌中的{PutBack:diff()}张牌放到抽牌堆顶部。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.GLITTERSTREAM",
+      "entry": "GLITTERSTREAM",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 11,
+        "blocknextturn": 5
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 13,
+        "blocknextturn": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Glitterstream",
+      "title_zh": "流光溢彩",
+      "desc_en": "Gain {Block:diff()} Block.\nNext turn, gain {BlockNextTurn:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在下一回合获得{BlockNextTurn:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.GLOW",
+      "entry": "GLOW",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stars": 1,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stars": 2,
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Glow",
+      "title_zh": "辉光",
+      "desc_en": "Gain {Stars:starIcons()}.\nDraw {Cards:diff()} {Cards:plural:card|cards}.\nNext turn, draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "获得{Stars:starIcons()}。\n抽{Cards:diff()}张牌。\n下一回合抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.GUARDS",
+      "entry": "GUARDS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "GUARDS!!!",
+      "title_zh": "护驾！！！",
+      "desc_en": "Transform any number of cards in your Hand into {IfUpgraded:show:Minion Sacrifice+|Minion Sacrifice}.",
+      "desc_zh": "将你手牌中的任意张牌变化为{IfUpgraded:show:仆从捐躯+|仆从捐躯}。",
+      "mechanic_tags": [
+        "royal"
+      ]
+    },
+    {
+      "id": "CARD.GUIDING_STAR",
+      "entry": "GUIDING_STAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 1,
+      "keywords": [],
+      "vars": {
+        "damage": 12,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Guiding Star",
+      "title_zh": "引导之星",
+      "desc_en": "Deal {Damage:diff()} damage.\nNext turn, draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n在下个回合抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.HAMMER_TIME",
+      "entry": "HAMMER_TIME",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Hammer Time",
+      "title_zh": "锤子时间",
+      "desc_en": "Whenever you Forge, all allies Forge as well.",
+      "desc_zh": "每当你铸造时，所有盟友也都铸造相同的数值。",
+      "mechanic_tags": [
+        "forge",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.HEAVENLY_DRILL",
+      "entry": "HEAVENLY_DRILL",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "energy": 4
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "energy": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Heavenly Drill",
+      "title_zh": "天际钻头",
+      "desc_en": "Deal {Damage:diff()} damage X times.\nDouble X if it's {Energy:diff()} or more.",
+      "desc_zh": "造成{Damage:diff()}点伤害X次。\n如果X的最终数值为{Energy:diff()}或以上，则将X的数值翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HEGEMONY",
+      "entry": "HEGEMONY",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 15,
+        "energy": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 18,
+        "energy": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hegemony",
+      "title_zh": "霸权",
+      "desc_en": "Deal {Damage:diff()} damage.\nNext turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n在下个回合获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HEIRLOOM_HAMMER",
+      "entry": "HEIRLOOM_HAMMER",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 20,
+        "repeat": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 25,
+        "repeat": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Heirloom Hammer",
+      "title_zh": "传承之锤",
+      "desc_en": "Deal {Damage:diff()} damage.\nChoose a Colorless card in your Hand. Add a copy of that card into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n选择你手牌中的一张无色牌。将这张牌的一张复制品放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.HIDDEN_CACHE",
+      "entry": "HIDDEN_CACHE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stars": 1,
+        "starnextturnpower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stars": 1,
+        "starnextturnpower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hidden Cache",
+      "title_zh": "隐秘藏品",
+      "desc_en": "Gain {Stars:starIcons()}.\nNext turn, gain {StarNextTurnPower:starIcons()}.",
+      "desc_zh": "获得{Stars:starIcons()}。\n在下个回合获得{StarNextTurnPower:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.I_AM_INVINCIBLE",
+      "entry": "I_AM_INVINCIBLE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "I Am Invincible",
+      "title_zh": "所向无敌",
+      "desc_en": "Gain {Block:diff()} Block.\nAt the end of your turn, if this is on top of your Draw Pile, play it.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在你的回合结束时，如果这张牌位于抽牌堆顶部，则将其打出。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KINGLY_KICK",
+      "entry": "KINGLY_KICK",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 4,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 27
+      },
+      "upgraded_cost": 4,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 35
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Kingly Kick",
+      "title_zh": "王者之踢",
+      "desc_en": "Deal {Damage:diff()} damage.\nWhenever you draw this card, reduce its cost by 1.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n每当你抽到这张牌时，这张牌的耗能减少1。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KINGLY_PUNCH",
+      "entry": "KINGLY_PUNCH",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "increase": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "increase": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Kingly Punch",
+      "title_zh": "王者之拳",
+      "desc_en": "Deal {Damage:diff()} damage.\nWhenever you draw this card, increase its damage by {Increase:diff()} this combat.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n每当你抽到这张牌时，在这场战斗中其伤害增加{Increase:diff()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.KNOCKOUT_BLOW",
+      "entry": "KNOCKOUT_BLOW",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 30,
+        "stars": 5
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 38,
+        "stars": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Knockout Blow",
+      "title_zh": "决胜一击",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf this kills an enemy, gain\n{Stars:starIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n如果此牌击杀了敌人，获得{Stars:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.KNOW_THY_PLACE",
+      "entry": "KNOW_THY_PLACE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "weakpower": 1,
+        "vulnerablepower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "weakpower": 1,
+        "vulnerablepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Know Thy Place",
+      "title_zh": "何人僭越",
+      "desc_en": "Apply {WeakPower:diff()} Weak.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "给予{WeakPower:diff()}层虚弱。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.LARGESSE",
+      "entry": "LARGESSE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Largesse",
+      "title_zh": "慷慨捐助",
+      "desc_en": "Another player adds 1 random{IfUpgraded:show: Upgraded} Colorless card to their Hand.",
+      "desc_zh": "将一张随机的{IfUpgraded:show:升级过的}无色牌添加到一位其他玩家的手牌中。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.LUNAR_BLAST",
+      "entry": "LUNAR_BLAST",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 4,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 5,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Lunar Blast",
+      "title_zh": "月面射击",
+      "desc_en": "Deal {Damage:diff()} damage for each Skill already played this turn.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "本回合中每打出过一张技能牌，此牌额外造成{Damage:diff()}点伤害一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.MAKE_IT_SO",
+      "entry": "MAKE_IT_SO",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "cards": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9,
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Make It So",
+      "title_zh": "如此甚好",
+      "desc_en": "Deal {Damage:diff()} damage.\nEvery {Cards:diff()} {Cards:plural:Skill|Skills} you play in a turn, put this into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你每在一回合内打出{Cards:diff()}张技能牌，就将这张牌放入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.MANIFEST_AUTHORITY",
+      "entry": "MANIFEST_AUTHORITY",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Manifest Authority",
+      "title_zh": "君权自授",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd 1 random{IfUpgraded:show: Upgraded} Colorless card into your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将一张随机{IfUpgraded:show:升级过的}无色牌加入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.METEOR_SHOWER",
+      "entry": "METEOR_SHOWER",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Ancient",
+      "target_type": "AllEnemies",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "damage": 14,
+        "vulnerablepower": 2,
+        "weakpower": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 21,
+        "vulnerablepower": 2,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Meteor Shower",
+      "title_zh": "流星雨",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nApply {WeakPower:diff()} Weak and Vulnerable to ALL enemies.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n给予所有敌人{WeakPower:diff()}层虚弱和易伤。",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.MONARCHS_GAZE",
+      "entry": "MONARCHS_GAZE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "strengthloss": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "strengthloss": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Monarch's Gaze",
+      "title_zh": "王之凝视",
+      "desc_en": "Whenever you attack an enemy, it loses {StrengthLoss:diff()} Strength this turn.",
+      "desc_zh": "每当你攻击敌人的时候，这名敌人在本回合失去{StrengthLoss:diff()}点力量。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.MONOLOGUE",
+      "entry": "MONOLOGUE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "power": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "power": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Monologue",
+      "title_zh": "独白",
+      "desc_en": "Whenever you play a card this turn, gain {Power:diff()} Strength this turn.",
+      "desc_zh": "每当你在本回合打出卡牌时，在本回合获得{Power:diff()}点力量。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.NEUTRON_AEGIS",
+      "entry": "NEUTRON_AEGIS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 5,
+      "keywords": [],
+      "vars": {
+        "platingpower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "platingpower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Neutron Aegis",
+      "title_zh": "中子护盾",
+      "desc_en": "Gain {PlatingPower:diff()} Plating.",
+      "desc_zh": "获得{PlatingPower:diff()}层覆甲。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.ORBIT",
+      "entry": "ORBIT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Orbit",
+      "title_zh": "环绕轨道",
+      "desc_en": "Every {energyPrefix:energyIcons(4)} you spend,\ngain {Energy:energyIcons()}.",
+      "desc_zh": "你每花费{energyPrefix:energyIcons(4)}，\n就获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.PALE_BLUE_DOT",
+      "entry": "PALE_BLUE_DOT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1,
+        "cardplay": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2,
+        "cardplay": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pale Blue Dot",
+      "title_zh": "暗淡蓝点",
+      "desc_en": "If you play {CardPlay} or more cards in a turn, draw {Cards:diff()} {Cards:plural:card|cards} at the start of your next turn.",
+      "desc_zh": "如果你在一回合内打出了大于等于{CardPlay}张牌，在下个回合开始时抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.PARRY",
+      "entry": "PARRY",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "parrypower": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "parrypower": 14
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Parry",
+      "title_zh": "招架",
+      "desc_en": "Sovereign Blade now gains {ParryPower:diff()} Block.",
+      "desc_zh": "君王之剑现在能让你获得{ParryPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "forge",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.PARTICLE_WALL",
+      "entry": "PARTICLE_WALL",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "block": 9
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Particle Wall",
+      "title_zh": "粒子墙",
+      "desc_en": "Gain {Block:diff()} Block.\nReturn this card to your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将此牌返回你的手牌。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.PATTER",
+      "entry": "PATTER",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8,
+        "vigorpower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 10,
+        "vigorpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Patter",
+      "title_zh": "星星点点",
+      "desc_en": "Gain {Block:diff()} Block.\nGain {VigorPower:diff()} Vigor.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n获得{VigorPower:diff()}点活力。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PHOTON_CUT",
+      "entry": "PHOTON_CUT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "cards": 1,
+        "putback": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "cards": 2,
+        "putback": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Photon Cut",
+      "title_zh": "光子切割",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw {Cards:diff()} {Cards:plural:card|cards}.\nPut 1 card from your Hand on top of your Draw Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n抽{Cards:diff()}张牌。\n将手牌中的一张牌放到抽牌堆顶部。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PILLAR_OF_CREATION",
+      "entry": "PILLAR_OF_CREATION",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pillar of Creation",
+      "title_zh": "创世之柱",
+      "desc_en": "Whenever you create a card, gain {Block:diff()} Block.",
+      "desc_zh": "你每次生成卡牌时，获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.PLOT",
+      "entry": "PLOT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllAllies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Plot",
+      "title_zh": "筹划",
+      "desc_en": "Next turn, ALL players draw {Cards:diff()} cards.",
+      "desc_zh": "下一回合，所有玩家抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PROPHESIZE",
+      "entry": "PROPHESIZE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Prophesize",
+      "title_zh": "预言",
+      "desc_en": "Draw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "抽{Cards:diff()}张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.QUASAR",
+      "entry": "QUASAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Quasar",
+      "title_zh": "类星体",
+      "desc_en": "Choose 1 of 3 random{IfUpgraded:show: Upgraded|} Colorless cards to add into your Hand.",
+      "desc_zh": "从3张随机{IfUpgraded:show:升级过的|}无色牌中选择1张加入你的手牌。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.RADIATE",
+      "entry": "RADIATE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "stars": 1,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "stars": 1,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Radiate",
+      "title_zh": "辐射",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies for each {Stars:starIcons()} gained this turn.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "你在本回合每获得一点{Stars:starIcons()}，此牌就对所有敌人造成{Damage:diff()}点伤害一次。{InCombat:\n（命中{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.REFINE_BLADE",
+      "entry": "REFINE_BLADE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 8,
+        "energy": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 12,
+        "energy": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Refine Blade",
+      "title_zh": "淬炼刀刃",
+      "desc_en": "Forge {Forge:diff()}.\nNext turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "铸造{Forge:diff()}。\n在下个回合获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.REFLECT",
+      "entry": "REFLECT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 3,
+      "keywords": [],
+      "vars": {
+        "block": 15
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 20
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reflect",
+      "title_zh": "倒映",
+      "desc_en": "Gain {Block:diff()} Block.\nBlocked attack damage is reflected to your attacker this turn.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在本回合将你格挡掉的攻击伤害反弹给攻击者。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.RESONANCE",
+      "entry": "RESONANCE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 2,
+      "keywords": [],
+      "vars": {
+        "strengthpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "strengthpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Resonance",
+      "title_zh": "共鸣",
+      "desc_en": "Gain {StrengthPower:diff()} Strength. ALL enemies lose 1 Strength.",
+      "desc_zh": "获得{StrengthPower:diff()}点力量。所有敌人失去1点力量。",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.ROYALTIES",
+      "entry": "ROYALTIES",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "gold": 30
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "gold": 40
+      },
+      "is_allowed_in_blitz": false,
+      "multiplayer_constraint": "None",
+      "title_en": "Royalties",
+      "title_zh": "王国资产",
+      "desc_en": "At the end of combat, gain {Gold:diff()} Gold.",
+      "desc_zh": "在战斗结束时，获得{Gold:diff()}金币。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ROYAL_GAMBLE",
+      "entry": "ROYAL_GAMBLE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": 5,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "stars": 9
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "stars": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Royal Gamble",
+      "title_zh": "胜券在王",
+      "desc_en": "Gain {Stars:diff()} {singleStarIcon}.",
+      "desc_zh": "获得{Stars:diff()}{singleStarIcon}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.SEEKING_EDGE",
+      "entry": "SEEKING_EDGE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Seeking Edge",
+      "title_zh": "追踪之刃",
+      "desc_en": "Forge {Forge:diff()}.\nSovereign Blade now deals damage to ALL enemies.",
+      "desc_zh": "铸造{Forge:diff()}。\n君王之剑现在会对所有敌人造成伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "forge",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SEVEN_STARS",
+      "entry": "SEVEN_STARS",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": 7,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "hitcount": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7,
+        "hitcount": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Seven Stars",
+      "title_zh": "七星",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies {HitCount:diff()} {HitCount:plural:time|times}.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害{HitCount:diff()}次。",
+      "mechanic_tags": [
+        "aoe",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.SHINING_STRIKE",
+      "entry": "SHINING_STRIKE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "stars": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11,
+        "stars": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shining Strike",
+      "title_zh": "明耀打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nGain {Stars:starIcons()}.\nPut this card on top of your Draw Pile.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n获得{Stars:starIcons()}。\n将这张牌放置于你的抽牌堆顶部。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.SOLAR_STRIKE",
+      "entry": "SOLAR_STRIKE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 9,
+        "stars": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "stars": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Solar Strike",
+      "title_zh": "太阳打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nGain {Stars:starIcons()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n获得{Stars:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.SPECTRUM_SHIFT",
+      "entry": "SPECTRUM_SHIFT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Spectrum Shift",
+      "title_zh": "光谱偏移",
+      "desc_en": "At the start of your turn, add {Cards:diff()} random Colorless {Cards:plural:card|cards} into your Hand.",
+      "desc_zh": "在你的回合开始时，将{Cards:diff()}张随机无色牌添加到你的手牌中。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.SPOILS_OF_BATTLE",
+      "entry": "SPOILS_OF_BATTLE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 6,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 9,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Spoils of Battle",
+      "title_zh": "战利品",
+      "desc_en": "Forge {Forge:diff()}.\nDraw {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "铸造{Forge:diff()}。\n抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.STARDUST",
+      "entry": "STARDUST",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "RandomEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Stardust",
+      "title_zh": "星尘",
+      "desc_en": "Deal {Damage:diff()} damage to a random enemy X times.",
+      "desc_zh": "随机对敌人造成{Damage:diff()}点伤害X次。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.STRIKE_REGENT",
+      "entry": "STRIKE_REGENT",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strike",
+      "title_zh": "打击",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SUMMON_FORTH",
+      "entry": "SUMMON_FORTH",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "forge": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Summon Forth",
+      "title_zh": "征召上前",
+      "desc_en": "Put Sovereign Blade into your Hand from anywhere.\nForge {Forge:diff()}.",
+      "desc_zh": "不论何处，将君王之剑放入你的手牌。\n铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    },
+    {
+      "id": "CARD.SUPERMASSIVE",
+      "entry": "SUPERMASSIVE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 5,
+        "extradamage": 3,
+        "calculateddamage": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 5,
+        "extradamage": 4,
+        "calculateddamage": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Supermassive",
+      "title_zh": "超质量体",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for each card you created this combat.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你在本场战斗中每生成过一张牌，这张牌就额外造成{ExtraDamage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SWORD_SAGE",
+      "entry": "SWORD_SAGE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "swordsagepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "swordsagepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sword Sage",
+      "title_zh": "剑圣",
+      "desc_en": "Sovereign Blade gains Replay {SwordSagePower:diff()}.",
+      "desc_zh": "君王之剑获得重放{SwordSagePower:diff()}。",
+      "mechanic_tags": [
+        "forge",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.TERRAFORMING",
+      "entry": "TERRAFORMING",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "vigorpower": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "vigorpower": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Terraforming",
+      "title_zh": "地形改造",
+      "desc_en": "Gain {VigorPower:diff()} Vigor.",
+      "desc_zh": "获得{VigorPower:diff()}点活力。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.THE_SEALED_THRONE",
+      "entry": "THE_SEALED_THRONE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 3,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "The Sealed Throne",
+      "title_zh": "封印王座",
+      "desc_en": "Whenever you play a card, gain {singleStarIcon}.",
+      "desc_zh": "你每打出一张牌，获得{singleStarIcon}。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.THE_SMITH",
+      "entry": "THE_SMITH",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": 4,
+      "keywords": [],
+      "vars": {
+        "forge": 30
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "forge": 40
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "The Smith",
+      "title_zh": "铸剑者",
+      "desc_en": "Forge {Forge:diff()}.",
+      "desc_zh": "铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.TUTOR",
+      "entry": "TUTOR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyAlly",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Tutor",
+      "title_zh": "指导",
+      "desc_en": "Another player chooses a card in their Draw Pile to add into their Hand.",
+      "desc_zh": "另一名玩家选择其抽牌堆中的一张牌放入其手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.TYRANNY",
+      "entry": "TYRANNY",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tyranny",
+      "title_zh": "暴政",
+      "desc_en": "At the start of your turn, draw 1 card and Exhaust 1 card from your Hand.",
+      "desc_zh": "在你的回合开始时，抽一张牌，并从你的手牌中消耗1张牌。",
+      "mechanic_tags": [
+        "power",
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.VENERATE",
+      "entry": "VENERATE",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "stars": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "stars": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Venerate",
+      "title_zh": "崇拜",
+      "desc_en": "Gain {Stars:starIcons()}.",
+      "desc_zh": "获得{Stars:starIcons()}。",
+      "mechanic_tags": [
+        "stars"
+      ]
+    },
+    {
+      "id": "CARD.VOID_FORM",
+      "entry": "VOID_FORM",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Ethereal"
+      ],
+      "vars": {
+        "voidformpower": 2
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "voidformpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Void Form",
+      "title_zh": "虚空形态",
+      "desc_en": "End your turn.\nThe first {VoidFormPower:plural:card|{VoidFormPower:diff()} cards} you play each turn {VoidFormPower:plural:is|are} free to play.",
+      "desc_zh": "结束你的回合。\n你可以免费打出每回合的前{VoidFormPower:diff()}张牌。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.WROUGHT_IN_WAR",
+      "entry": "WROUGHT_IN_WAR",
+      "pool": "REGENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 7,
+        "forge": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9,
+        "forge": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wrought in War",
+      "title_zh": "战火铸就",
+      "desc_en": "Deal {Damage:diff()} damage.\nForge {Forge:diff()}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n铸造{Forge:diff()}。",
+      "mechanic_tags": [
+        "forge"
+      ]
+    }
+  ],
+  "character_relics": [
+    {
+      "id": "RELIC.DIVINE_RIGHT",
+      "entry": "DIVINE_RIGHT",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Starter",
+      "merchant_cost": 999999999,
+      "is_tradable": false,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "stars": 3
+      },
+      "title_en": "Divine Right",
+      "title_zh": "天赋君权",
+      "desc_en": "At the start of each combat, gain {Stars:starIcons()}.",
+      "desc_zh": "在每场战斗开始时，获得{Stars:starIcons()}。"
+    },
+    {
+      "id": "RELIC.FENCING_MANUAL",
+      "entry": "FENCING_MANUAL",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Common",
+      "merchant_cost": 175,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "forge": 10
+      },
+      "title_en": "Fencing Manual",
+      "title_zh": "击剑指南",
+      "desc_en": "At the start of each combat, Forge {Forge}.",
+      "desc_zh": "在每场战斗开始时，铸造{Forge}。"
+    },
+    {
+      "id": "RELIC.GALACTIC_DUST",
+      "entry": "GALACTIC_DUST",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "stars": 10,
+        "block": 10
+      },
+      "title_en": "Galactic Dust",
+      "title_zh": "星系尘埃",
+      "desc_en": "For every {Stars} {singleStarIcon} spent, gain {Block} Block.",
+      "desc_zh": "每消耗{Stars}点{singleStarIcon}，就获得{Block}格挡。"
+    },
+    {
+      "id": "RELIC.LUNAR_PASTRY",
+      "entry": "LUNAR_PASTRY",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "stars": 1
+      },
+      "title_en": "Lunar Pastry",
+      "title_zh": "月亮糕点",
+      "desc_en": "At the end of your turn, gain {Stars:starIcons()}.",
+      "desc_zh": "在你的回合结束时，获得{Stars:starIcons()}。"
+    },
+    {
+      "id": "RELIC.MINI_REGENT",
+      "entry": "MINI_REGENT",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "strengthpower": 1
+      },
+      "title_en": "Mini Regent",
+      "title_zh": "迷你储君",
+      "desc_en": "The first time you spend {singleStarIcon} each turn, gain {StrengthPower} Strength.",
+      "desc_zh": "每回合你第一次花费{singleStarIcon}时，获得{StrengthPower}点力量。"
+    },
+    {
+      "id": "RELIC.ORANGE_DOUGH",
+      "entry": "ORANGE_DOUGH",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "cards": 2
+      },
+      "title_en": "Orange Dough",
+      "title_zh": "橙色团块",
+      "desc_en": "At the start of each combat, add {Cards} random Colorless {Cards:plural:card|cards} into your Hand.",
+      "desc_zh": "在每场战斗开始时，将{Cards}张随机无色牌加入你的手牌。"
+    },
+    {
+      "id": "RELIC.REGALITE",
+      "entry": "REGALITE",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "block": 4
+      },
+      "title_en": "Regalite",
+      "title_zh": "君王矿石",
+      "desc_en": "The first time you create a card each turn, gain {Block} Block.",
+      "desc_zh": "每回合你第一次生成一张牌时，获得{Block}点格挡。"
+    },
+    {
+      "id": "RELIC.VITRUVIAN_MINION",
+      "entry": "VITRUVIAN_MINION",
+      "pool": "REGENT_RELIC_POOL",
+      "rarity": "Shop",
+      "merchant_cost": 200,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Vitruvian Minion",
+      "title_zh": "维特鲁威仆从",
+      "desc_en": "Cards containing “Minion” deal double damage and gain double Block.",
+      "desc_zh": "名字中有“仆从”的卡牌造成双倍的伤害与格挡。"
+    }
+  ],
+  "character_potions": [
+    {
+      "id": "POTION.COSMIC_CONCOCTION",
+      "entry": "COSMIC_CONCOCTION",
+      "pool": "REGENT_POTION_POOL",
+      "rarity": "Rare",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "cards": 3
+      },
+      "title_en": "Cosmic Concoction",
+      "title_zh": "宇宙药剂",
+      "desc_en": "Add {Cards} Upgraded Colorless {Cards:plural:card|cards} into your Hand.",
+      "desc_zh": "将{Cards}张升级的无色牌加入你的手牌。"
+    },
+    {
+      "id": "POTION.KINGS_COURAGE",
+      "entry": "KINGS_COURAGE",
+      "pool": "REGENT_POTION_POOL",
+      "rarity": "Uncommon",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "forge": 15
+      },
+      "title_en": "King's Courage",
+      "title_zh": "王之勇气",
+      "desc_en": "Forge {Forge}.",
+      "desc_zh": "铸造{Forge}。"
+    },
+    {
+      "id": "POTION.STAR_POTION",
+      "entry": "STAR_POTION",
+      "pool": "REGENT_POTION_POOL",
+      "rarity": "Common",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "stars": 3
+      },
+      "title_en": "Star Potion",
+      "title_zh": "星星药水",
+      "desc_en": "Gain {Stars:starIcons()}.",
+      "desc_zh": "获得{Stars:starIcons()}。"
+    }
+  ]
+}

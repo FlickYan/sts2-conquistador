@@ -1,0 +1,44 @@
+# Proprietary game binaries & assets (NEVER commit)
+gamebin/
+gamebin_x64/
+*.dll
+*.pck
+*.exe
+*.so
+*.dylib
+!**/third_party_allowlist_placeholder
+
+# Vendor / reference clones
+vendor/
+
+# .NET build artifacts & local caches
+bin/
+obj/
+.dotnet/
+.nuget/
+.local/
+*.user
+*.suo
+.vs/
+
+# Python / ML / Modal
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+checkpoints/
+runs/
+logs/
+data/raw/
+data/trajectories/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

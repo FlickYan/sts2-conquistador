@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Sts2AssistantMod</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="GodotSharp" Condition="Exists('..\..\gamebin\mod_refs\GodotSharp.dll')">
+      <HintPath>..\..\gamebin\mod_refs\GodotSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <ProjectReference Include="..\GodotStubs\GodotStubs.csproj" Condition="!Exists('..\..\gamebin\mod_refs\GodotSharp.dll')">
+      <Private>false</Private>
+    </ProjectReference>
+    <Reference Include="sts2">
+      <HintPath>..\..\gamebin\raw\sts2.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>..\..\gamebin\raw\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Sts2AssistantMod.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\configs\rating_labels.json" Link="rating_labels.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

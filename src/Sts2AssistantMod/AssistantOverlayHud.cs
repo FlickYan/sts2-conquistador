@@ -1,0 +1,223 @@
+using System.Text;
+using Godot;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace Sts2AssistantMod;
+
+/// <summary>
+/// Floating collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
+/// Provides interactive No-SL / SL mode switch, 6-dimension deck breakdown toggle,
+/// post-run review log toggle, live expected win rate, and community slang ratings.
+/// </summary>
+public sealed class AssistantOverlayHud : CanvasLayer
+{
+    private readonly PanelContainer _panel;
+    private readonly VBoxContainer _body;
+    private readonly Button _collapseBtn;
+    private readonly Button _modeBtn;
+    private readonly Button _dimsBtn;
+    private readonly Button _logBtn;
+    private readonly Label _headerLabel;
+    private readonly RichTextLabel _contentLabel;
+    private bool _collapsed;
+    private string _lastSectionText = "等待进入选牌或战斗...";
+
+    public AssistantOverlayHud()
+    {
+        Layer = 100;
+
+        _panel = new PanelContainer
+        {
+            Position = new Vector2(18, 86),
+            CustomMinimumSize = new Vector2(360, 48),
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        };
+
+        var rootBox = new VBoxContainer();
+        rootBox.AddThemeConstantOverride("separation", 6);
+
+        // Top bar: Title + Collapse button
+        var topBar = new HBoxContainer();
+        _headerLabel = new Label { Text = "STS2 AI 爬塔助手" };
+        _collapseBtn = new Button { Text = "收起" };
+        _collapseBtn.Pressed += ToggleCollapse;
+        topBar.AddChild(_headerLabel);
+        topBar.AddChild(_collapseBtn);
+        rootBox.AddChild(topBar);
+
+        _body = new VBoxContainer();
+        _body.AddThemeConstantOverride("separation", 6);
+
+        // Toggle switches row: [No-SL / SL] [六维拆解] [复盘日志]
+        var btnRow = new HBoxContainer();
+        _modeBtn = new Button();
+        _modeBtn.Pressed += ToggleAssistMode;
+        _dimsBtn = new Button();
+        _dimsBtn.Pressed += ToggleDimensions;
+        _logBtn = new Button();
+        _logBtn.Pressed += ToggleReviewLog;
+        btnRow.AddChild(_modeBtn);
+        btnRow.AddChild(_dimsBtn);
+        btnRow.AddChild(_logBtn);
+        _body.AddChild(btnRow);
+
+        _contentLabel = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = true,
+            CustomMinimumSize = new Vector2(344, 120),
+            ScrollActive = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _body.AddChild(_contentLabel);
+
+        rootBox.AddChild(_body);
+        _panel.AddChild(rootBox);
+        AddChild(_panel);
+
+        RefreshButtons();
+        RefreshDisplay();
+    }
+
+    private void ToggleCollapse()
+    {
+        _collapsed = !_collapsed;
+        _body.Visible = !_collapsed;
+        _collapseBtn.Text = _collapsed ? "展开" : "收起";
+    }
+
+    private void ToggleAssistMode()
+    {
+        AssistantModEntry.Settings.AssistMode =
+            AssistantModEntry.Settings.AssistMode == AssistMode.NoSL ? AssistMode.SL : AssistMode.NoSL;
+        AssistantModEntry.SaveSettings();
+        RefreshButtons();
+        RefreshCombatSummary();
+    }
+
+    private void ToggleDimensions()
+    {
+        AssistantModEntry.Settings.ShowDimensionBreakdown = !AssistantModEntry.Settings.ShowDimensionBreakdown;
+        AssistantModEntry.SaveSettings();
+        RefreshButtons();
+        RefreshDisplay();
+    }
+
+    private void ToggleReviewLog()
+    {
+        AssistantModEntry.Settings.AutoExportReviewLog = !AssistantModEntry.Settings.AutoExportReviewLog;
+        AssistantModEntry.SaveSettings();
+        RefreshButtons();
+    }
+
+    private void RefreshButtons()
+    {
+        var isNoSl = AssistantModEntry.Settings.AssistMode == AssistMode.NoSL;
+        _modeBtn.Text = isNoSl ? "档位: No-SL" : "档位: SL";
+        _dimsBtn.Text = AssistantModEntry.Settings.ShowDimensionBreakdown ? "六维: 开" : "六维: 关";
+        _logBtn.Text = AssistantModEntry.Settings.AutoExportReviewLog ? "复盘: 开" : "复盘: 关";
+    }
+
+    public void ShowCardRewardRatings(DeckEvalResult baseEval, List<CardOptionRating> ratings)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"[b]当前预期胜率:[/b] [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]  (跳过基准)");
+        sb.AppendLine("[b]动态选牌评级:[/b]");
+
+        foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
+        {
+            sb.AppendLine($"• [b]{r.CardTitle}[/b] → [color={r.ColorHex}][b]{r.Badge}[/b][/color]");
+            if (AssistantModEntry.Settings.ShowDimensionBreakdown)
+            {
+                var top = r.DimDeltas.OrderByDescending(kv => Math.Abs(kv.Value)).Take(3);
+                var parts = top.Select(kv => $"{DimLabel(kv.Key)}:{(kv.Value >= 0 ? "+" : "")}{kv.Value * 100.0:F1}");
+                sb.AppendLine($"   [color=#B0BEC5]({string.Join(" | ", parts)})[/color]");
+            }
+        }
+
+        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
+        {
+            sb.AppendLine();
+            sb.AppendLine(FormatCurrentDimensions(baseEval));
+        }
+
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    public void RefreshCombatSummary()
+    {
+        var runState = AssistantModEntry.CurrentRunState;
+        var player = runState?.Players?.FirstOrDefault();
+        if (runState == null || player == null) return;
+
+        var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
+        var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
+
+        var sb = new StringBuilder();
+        var modeTag = AssistantModEntry.Settings.AssistMode == AssistMode.NoSL
+            ? "[color=#4CAF50][No-SL 公平模式][/color]"
+            : "[color=#FF9800][SL 透视模式][/color]";
+
+        sb.AppendLine($"{modeTag}  A{runState.AscensionLevel} · Act {runState.CurrentActIndex + 1} F{runState.ActFloor}");
+        sb.AppendLine($"[b]当前局势预期胜率:[/b] [color=#FFD700]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
+
+        var pcs = player.PlayerCombatState;
+        if (CombatManager.Instance.IsInProgress && pcs?.DrawPile?.Cards != null)
+        {
+            var drawCards = pcs.DrawPile.Cards.Where(c => c != null).ToList();
+            if (AssistantModEntry.Settings.AssistMode == AssistMode.SL)
+            {
+                // SL mode: reveals next 5 cards in actual draw order
+                var nextFive = drawCards.Take(5).Select(c =>
+                {
+                    try { return string.IsNullOrWhiteSpace(c.Title) ? c.Id.Entry : c.Title; }
+                    catch { return c.Id.Entry; }
+                });
+                sb.AppendLine($"[color=#FFCC80]抽牌堆顶(SL):[/color] {string.Join(" → ", nextFive)}");
+            }
+            else
+            {
+                // Strict No-SL mode: ONLY unordered counts (attack / skill / power), NEVER order!
+                int atk = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Attack);
+                int skl = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Skill);
+                int pwr = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Power);
+                int totalDraw = drawCards.Count;
+                sb.AppendLine($"[color=#90CAF9]抽牌堆统计(No-SL无序):[/color] 余{totalDraw}张 (攻{atk}/技{skl}/能{pwr})");
+            }
+        }
+
+        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
+        {
+            sb.AppendLine();
+            sb.AppendLine(FormatCurrentDimensions(eval));
+        }
+
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    private static string FormatCurrentDimensions(DeckEvalResult eval)
+    {
+        var items = eval.Dimensions.Select(kv => $"{DimLabel(kv.Key)} {kv.Value * 100.0:F0}");
+        return $"[color=#B0BEC5]六维战力: {string.Join(" · ", items)}[/color]";
+    }
+
+    private static string DimLabel(string key) => key switch
+    {
+        "frontload" => "爆发",
+        "aoe" => "清杂",
+        "defense" => "防御",
+        "cycle" => "运转",
+        "scaling" => "成长",
+        "boss_tech" => "Boss",
+        _ => key,
+    };
+
+    private void RefreshDisplay()
+    {
+        _contentLabel.Text = _lastSectionText;
+    }
+}

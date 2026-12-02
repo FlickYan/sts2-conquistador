@@ -1,0 +1,3267 @@
+{
+  "schema_version": "1.0",
+  "game_version": "v0.114.0",
+  "character": {
+    "id": "CHARACTER.SILENT",
+    "entry": "SILENT",
+    "starting_hp": 70,
+    "starting_gold": 99,
+    "max_energy": 3,
+    "base_orb_slots": 0,
+    "starting_deck": [
+      "CARD.STRIKE_SILENT",
+      "CARD.STRIKE_SILENT",
+      "CARD.STRIKE_SILENT",
+      "CARD.STRIKE_SILENT",
+      "CARD.STRIKE_SILENT",
+      "CARD.DEFEND_SILENT",
+      "CARD.DEFEND_SILENT",
+      "CARD.DEFEND_SILENT",
+      "CARD.DEFEND_SILENT",
+      "CARD.DEFEND_SILENT",
+      "CARD.NEUTRALIZE",
+      "CARD.SURVIVOR"
+    ],
+    "starting_relics": [
+      "RELIC.RING_OF_THE_SNAKE"
+    ],
+    "card_pool": "SILENT_CARD_POOL",
+    "relic_pool": "SILENT_RELIC_POOL",
+    "potion_pool": "SILENT_POTION_POOL",
+    "title_en": "The Silent",
+    "title_zh": "静默猎手"
+  },
+  "training_status": "prepared_not_started",
+  "counts": {
+    "character_cards": 91,
+    "shared_cards": 172,
+    "character_relics": 8,
+    "shared_relics": 266,
+    "character_potions": 3,
+    "shared_potions": 48,
+    "total_powers": 321
+  },
+  "mechanic_tag_counts": {
+    "aoe": 15,
+    "discard": 10,
+    "poison": 13,
+    "power": 18,
+    "shiv": 13,
+    "sly": 10,
+    "weak": 7
+  },
+  "eval_seed_manifest": {
+    "a10_heldout_200": [
+      "heldout_silent_a10_0001",
+      "heldout_silent_a10_0002",
+      "heldout_silent_a10_0003",
+      "heldout_silent_a10_0004",
+      "heldout_silent_a10_0005",
+      "heldout_silent_a10_0006",
+      "heldout_silent_a10_0007",
+      "heldout_silent_a10_0008",
+      "heldout_silent_a10_0009",
+      "heldout_silent_a10_0010",
+      "heldout_silent_a10_0011",
+      "heldout_silent_a10_0012",
+      "heldout_silent_a10_0013",
+      "heldout_silent_a10_0014",
+      "heldout_silent_a10_0015",
+      "heldout_silent_a10_0016",
+      "heldout_silent_a10_0017",
+      "heldout_silent_a10_0018",
+      "heldout_silent_a10_0019",
+      "heldout_silent_a10_0020",
+      "heldout_silent_a10_0021",
+      "heldout_silent_a10_0022",
+      "heldout_silent_a10_0023",
+      "heldout_silent_a10_0024",
+      "heldout_silent_a10_0025",
+      "heldout_silent_a10_0026",
+      "heldout_silent_a10_0027",
+      "heldout_silent_a10_0028",
+      "heldout_silent_a10_0029",
+      "heldout_silent_a10_0030",
+      "heldout_silent_a10_0031",
+      "heldout_silent_a10_0032",
+      "heldout_silent_a10_0033",
+      "heldout_silent_a10_0034",
+      "heldout_silent_a10_0035",
+      "heldout_silent_a10_0036",
+      "heldout_silent_a10_0037",
+      "heldout_silent_a10_0038",
+      "heldout_silent_a10_0039",
+      "heldout_silent_a10_0040",
+      "heldout_silent_a10_0041",
+      "heldout_silent_a10_0042",
+      "heldout_silent_a10_0043",
+      "heldout_silent_a10_0044",
+      "heldout_silent_a10_0045",
+      "heldout_silent_a10_0046",
+      "heldout_silent_a10_0047",
+      "heldout_silent_a10_0048",
+      "heldout_silent_a10_0049",
+      "heldout_silent_a10_0050",
+      "heldout_silent_a10_0051",
+      "heldout_silent_a10_0052",
+      "heldout_silent_a10_0053",
+      "heldout_silent_a10_0054",
+      "heldout_silent_a10_0055",
+      "heldout_silent_a10_0056",
+      "heldout_silent_a10_0057",
+      "heldout_silent_a10_0058",
+      "heldout_silent_a10_0059",
+      "heldout_silent_a10_0060",
+      "heldout_silent_a10_0061",
+      "heldout_silent_a10_0062",
+      "heldout_silent_a10_0063",
+      "heldout_silent_a10_0064",
+      "heldout_silent_a10_0065",
+      "heldout_silent_a10_0066",
+      "heldout_silent_a10_0067",
+      "heldout_silent_a10_0068",
+      "heldout_silent_a10_0069",
+      "heldout_silent_a10_0070",
+      "heldout_silent_a10_0071",
+      "heldout_silent_a10_0072",
+      "heldout_silent_a10_0073",
+      "heldout_silent_a10_0074",
+      "heldout_silent_a10_0075",
+      "heldout_silent_a10_0076",
+      "heldout_silent_a10_0077",
+      "heldout_silent_a10_0078",
+      "heldout_silent_a10_0079",
+      "heldout_silent_a10_0080",
+      "heldout_silent_a10_0081",
+      "heldout_silent_a10_0082",
+      "heldout_silent_a10_0083",
+      "heldout_silent_a10_0084",
+      "heldout_silent_a10_0085",
+      "heldout_silent_a10_0086",
+      "heldout_silent_a10_0087",
+      "heldout_silent_a10_0088",
+      "heldout_silent_a10_0089",
+      "heldout_silent_a10_0090",
+      "heldout_silent_a10_0091",
+      "heldout_silent_a10_0092",
+      "heldout_silent_a10_0093",
+      "heldout_silent_a10_0094",
+      "heldout_silent_a10_0095",
+      "heldout_silent_a10_0096",
+      "heldout_silent_a10_0097",
+      "heldout_silent_a10_0098",
+      "heldout_silent_a10_0099",
+      "heldout_silent_a10_0100",
+      "heldout_silent_a10_0101",
+      "heldout_silent_a10_0102",
+      "heldout_silent_a10_0103",
+      "heldout_silent_a10_0104",
+      "heldout_silent_a10_0105",
+      "heldout_silent_a10_0106",
+      "heldout_silent_a10_0107",
+      "heldout_silent_a10_0108",
+      "heldout_silent_a10_0109",
+      "heldout_silent_a10_0110",
+      "heldout_silent_a10_0111",
+      "heldout_silent_a10_0112",
+      "heldout_silent_a10_0113",
+      "heldout_silent_a10_0114",
+      "heldout_silent_a10_0115",
+      "heldout_silent_a10_0116",
+      "heldout_silent_a10_0117",
+      "heldout_silent_a10_0118",
+      "heldout_silent_a10_0119",
+      "heldout_silent_a10_0120",
+      "heldout_silent_a10_0121",
+      "heldout_silent_a10_0122",
+      "heldout_silent_a10_0123",
+      "heldout_silent_a10_0124",
+      "heldout_silent_a10_0125",
+      "heldout_silent_a10_0126",
+      "heldout_silent_a10_0127",
+      "heldout_silent_a10_0128",
+      "heldout_silent_a10_0129",
+      "heldout_silent_a10_0130",
+      "heldout_silent_a10_0131",
+      "heldout_silent_a10_0132",
+      "heldout_silent_a10_0133",
+      "heldout_silent_a10_0134",
+      "heldout_silent_a10_0135",
+      "heldout_silent_a10_0136",
+      "heldout_silent_a10_0137",
+      "heldout_silent_a10_0138",
+      "heldout_silent_a10_0139",
+      "heldout_silent_a10_0140",
+      "heldout_silent_a10_0141",
+      "heldout_silent_a10_0142",
+      "heldout_silent_a10_0143",
+      "heldout_silent_a10_0144",
+      "heldout_silent_a10_0145",
+      "heldout_silent_a10_0146",
+      "heldout_silent_a10_0147",
+      "heldout_silent_a10_0148",
+      "heldout_silent_a10_0149",
+      "heldout_silent_a10_0150",
+      "heldout_silent_a10_0151",
+      "heldout_silent_a10_0152",
+      "heldout_silent_a10_0153",
+      "heldout_silent_a10_0154",
+      "heldout_silent_a10_0155",
+      "heldout_silent_a10_0156",
+      "heldout_silent_a10_0157",
+      "heldout_silent_a10_0158",
+      "heldout_silent_a10_0159",
+      "heldout_silent_a10_0160",
+      "heldout_silent_a10_0161",
+      "heldout_silent_a10_0162",
+      "heldout_silent_a10_0163",
+      "heldout_silent_a10_0164",
+      "heldout_silent_a10_0165",
+      "heldout_silent_a10_0166",
+      "heldout_silent_a10_0167",
+      "heldout_silent_a10_0168",
+      "heldout_silent_a10_0169",
+      "heldout_silent_a10_0170",
+      "heldout_silent_a10_0171",
+      "heldout_silent_a10_0172",
+      "heldout_silent_a10_0173",
+      "heldout_silent_a10_0174",
+      "heldout_silent_a10_0175",
+      "heldout_silent_a10_0176",
+      "heldout_silent_a10_0177",
+      "heldout_silent_a10_0178",
+      "heldout_silent_a10_0179",
+      "heldout_silent_a10_0180",
+      "heldout_silent_a10_0181",
+      "heldout_silent_a10_0182",
+      "heldout_silent_a10_0183",
+      "heldout_silent_a10_0184",
+      "heldout_silent_a10_0185",
+      "heldout_silent_a10_0186",
+      "heldout_silent_a10_0187",
+      "heldout_silent_a10_0188",
+      "heldout_silent_a10_0189",
+      "heldout_silent_a10_0190",
+      "heldout_silent_a10_0191",
+      "heldout_silent_a10_0192",
+      "heldout_silent_a10_0193",
+      "heldout_silent_a10_0194",
+      "heldout_silent_a10_0195",
+      "heldout_silent_a10_0196",
+      "heldout_silent_a10_0197",
+      "heldout_silent_a10_0198",
+      "heldout_silent_a10_0199",
+      "heldout_silent_a10_0200"
+    ],
+    "a0_heldout_100": [
+      "heldout_silent_a0_0001",
+      "heldout_silent_a0_0002",
+      "heldout_silent_a0_0003",
+      "heldout_silent_a0_0004",
+      "heldout_silent_a0_0005",
+      "heldout_silent_a0_0006",
+      "heldout_silent_a0_0007",
+      "heldout_silent_a0_0008",
+      "heldout_silent_a0_0009",
+      "heldout_silent_a0_0010",
+      "heldout_silent_a0_0011",
+      "heldout_silent_a0_0012",
+      "heldout_silent_a0_0013",
+      "heldout_silent_a0_0014",
+      "heldout_silent_a0_0015",
+      "heldout_silent_a0_0016",
+      "heldout_silent_a0_0017",
+      "heldout_silent_a0_0018",
+      "heldout_silent_a0_0019",
+      "heldout_silent_a0_0020",
+      "heldout_silent_a0_0021",
+      "heldout_silent_a0_0022",
+      "heldout_silent_a0_0023",
+      "heldout_silent_a0_0024",
+      "heldout_silent_a0_0025",
+      "heldout_silent_a0_0026",
+      "heldout_silent_a0_0027",
+      "heldout_silent_a0_0028",
+      "heldout_silent_a0_0029",
+      "heldout_silent_a0_0030",
+      "heldout_silent_a0_0031",
+      "heldout_silent_a0_0032",
+      "heldout_silent_a0_0033",
+      "heldout_silent_a0_0034",
+      "heldout_silent_a0_0035",
+      "heldout_silent_a0_0036",
+      "heldout_silent_a0_0037",
+      "heldout_silent_a0_0038",
+      "heldout_silent_a0_0039",
+      "heldout_silent_a0_0040",
+      "heldout_silent_a0_0041",
+      "heldout_silent_a0_0042",
+      "heldout_silent_a0_0043",
+      "heldout_silent_a0_0044",
+      "heldout_silent_a0_0045",
+      "heldout_silent_a0_0046",
+      "heldout_silent_a0_0047",
+      "heldout_silent_a0_0048",
+      "heldout_silent_a0_0049",
+      "heldout_silent_a0_0050",
+      "heldout_silent_a0_0051",
+      "heldout_silent_a0_0052",
+      "heldout_silent_a0_0053",
+      "heldout_silent_a0_0054",
+      "heldout_silent_a0_0055",
+      "heldout_silent_a0_0056",
+      "heldout_silent_a0_0057",
+      "heldout_silent_a0_0058",
+      "heldout_silent_a0_0059",
+      "heldout_silent_a0_0060",
+      "heldout_silent_a0_0061",
+      "heldout_silent_a0_0062",
+      "heldout_silent_a0_0063",
+      "heldout_silent_a0_0064",
+      "heldout_silent_a0_0065",
+      "heldout_silent_a0_0066",
+      "heldout_silent_a0_0067",
+      "heldout_silent_a0_0068",
+      "heldout_silent_a0_0069",
+      "heldout_silent_a0_0070",
+      "heldout_silent_a0_0071",
+      "heldout_silent_a0_0072",
+      "heldout_silent_a0_0073",
+      "heldout_silent_a0_0074",
+      "heldout_silent_a0_0075",
+      "heldout_silent_a0_0076",
+      "heldout_silent_a0_0077",
+      "heldout_silent_a0_0078",
+      "heldout_silent_a0_0079",
+      "heldout_silent_a0_0080",
+      "heldout_silent_a0_0081",
+      "heldout_silent_a0_0082",
+      "heldout_silent_a0_0083",
+      "heldout_silent_a0_0084",
+      "heldout_silent_a0_0085",
+      "heldout_silent_a0_0086",
+      "heldout_silent_a0_0087",
+      "heldout_silent_a0_0088",
+      "heldout_silent_a0_0089",
+      "heldout_silent_a0_0090",
+      "heldout_silent_a0_0091",
+      "heldout_silent_a0_0092",
+      "heldout_silent_a0_0093",
+      "heldout_silent_a0_0094",
+      "heldout_silent_a0_0095",
+      "heldout_silent_a0_0096",
+      "heldout_silent_a0_0097",
+      "heldout_silent_a0_0098",
+      "heldout_silent_a0_0099",
+      "heldout_silent_a0_0100"
+    ]
+  },
+  "character_cards": [
+    {
+      "id": "CARD.ABRASIVE",
+      "entry": "ABRASIVE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "thornspower": 4,
+        "dexteritypower": 1
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "thornspower": 6,
+        "dexteritypower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Abrasive",
+      "title_zh": "磨蚀",
+      "desc_en": "Gain {DexterityPower:diff()} Dexterity.\nGain {ThornsPower:diff()} Thorns.",
+      "desc_zh": "获得{DexterityPower:diff()}点敏捷。\n获得{ThornsPower:diff()}点荆棘。",
+      "mechanic_tags": [
+        "power",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.ACCELERANT",
+      "entry": "ACCELERANT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "accelerant": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "accelerant": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Accelerant",
+      "title_zh": "触媒",
+      "desc_en": "Poison is triggered {Accelerant:diff()} additional {Accelerant:plural:time|times}.",
+      "desc_zh": "中毒会额外触发{Accelerant:diff()}次。",
+      "mechanic_tags": [
+        "poison",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ACCURACY",
+      "entry": "ACCURACY",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "accuracypower": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "accuracypower": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Accuracy",
+      "title_zh": "精准",
+      "desc_en": "Shivs deal {AccuracyPower:diff()} additional damage.",
+      "desc_zh": "小刀额外造成{AccuracyPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "power",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.ACROBATICS",
+      "entry": "ACROBATICS",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Acrobatics",
+      "title_zh": "杂技",
+      "desc_en": "Draw {Cards:diff()} cards.\nDiscard 1 card.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n丢弃1张牌。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.ADRENALINE",
+      "entry": "ADRENALINE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "energy": 1,
+        "cards": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "energy": 2,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Adrenaline",
+      "title_zh": "肾上腺素",
+      "desc_en": "Gain {Energy:energyIcons()}.\nDraw 2 cards.",
+      "desc_zh": "获得{Energy:energyIcons()}。\n抽2张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.AFTERIMAGE",
+      "entry": "AFTERIMAGE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "afterimagepower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "afterimagepower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Afterimage",
+      "title_zh": "余像",
+      "desc_en": "Whenever you play a card, gain {AfterimagePower:diff()} Block.",
+      "desc_zh": "你每打出一张牌，就获得{AfterimagePower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ANTICIPATE",
+      "entry": "ANTICIPATE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "dexteritypower": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "dexteritypower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Anticipate",
+      "title_zh": "预判",
+      "desc_en": "Gain {DexterityPower:diff()} Dexterity this turn.",
+      "desc_zh": "在本回合获得{DexterityPower:diff()}点敏捷。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ASSASSINATE",
+      "entry": "ASSASSINATE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "vars": {
+        "damage": 10,
+        "vulnerablepower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "damage": 13,
+        "vulnerablepower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Assassinate",
+      "title_zh": "刺杀",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {VulnerablePower:diff()} Vulnerable.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{VulnerablePower:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BACKFLIP",
+      "entry": "BACKFLIP",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5,
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Backflip",
+      "title_zh": "后空翻",
+      "desc_en": "Gain {Block:diff()} Block.\nDraw 2 cards.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n抽2张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BACKSTAB",
+      "entry": "BACKSTAB",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "vars": {
+        "damage": 11
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "damage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Backstab",
+      "title_zh": "背刺",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BLADE_DANCE",
+      "entry": "BLADE_DANCE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blade Dance",
+      "title_zh": "刀刃之舞",
+      "desc_en": "Add {Cards:diff()} {Cards:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "添加{Cards:diff()}张小刀到你的手牌。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.BLADE_OF_INK",
+      "entry": "BLADE_OF_INK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blade of Ink",
+      "title_zh": "墨之刃",
+      "desc_en": "Add {Cards:diff()} Inky {Cards:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "添加{Cards:diff()}张墨影小刀到你的手牌。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.BLADE_SYMPHONY",
+      "entry": "BLADE_SYMPHONY",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllAllies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Blade Symphony",
+      "title_zh": "刀刃交响曲",
+      "desc_en": "Add {Cards:diff()} {Cards:plural:Shiv|Shivs} to ALL players' Hands.",
+      "desc_zh": "将{Cards:diff()}张小刀加入所有玩家的手牌。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.BLUR",
+      "entry": "BLUR",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5,
+        "blur": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8,
+        "blur": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Blur",
+      "title_zh": "残影",
+      "desc_en": "Gain {Block:diff()} Block.\nBlock is not removed at the start of your next turn.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n你的下一回合开始时格挡不会消失。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BOUNCING_FLASK",
+      "entry": "BOUNCING_FLASK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "RandomEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonpower": 3,
+        "repeat": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonpower": 3,
+        "repeat": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bouncing Flask",
+      "title_zh": "弹跳药瓶",
+      "desc_en": "Apply {PoisonPower:diff()} Poison to a random enemy {Repeat:diff()} times.",
+      "desc_zh": "随机给予敌人{PoisonPower:diff()}层中毒{Repeat:diff()}次。",
+      "mechanic_tags": [
+        "aoe",
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.BUBBLE_BUBBLE",
+      "entry": "BUBBLE_BUBBLE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonpower": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonpower": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bubble Bubble",
+      "title_zh": "咕嘟冒泡",
+      "desc_en": "If the enemy has Poison, apply {PoisonPower:diff()} Poison.",
+      "desc_zh": "如果敌方拥有中毒，则给予{PoisonPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.BULLET_TIME",
+      "entry": "BULLET_TIME",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Bullet Time",
+      "title_zh": "子弹时间",
+      "desc_en": "You cannot draw additional cards this turn. ALL cards in your Hand are free to play this turn.",
+      "desc_zh": "你在本回合内不能再抽牌。你手牌中的所有牌在本回合免费打出。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.BURST",
+      "entry": "BURST",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "skills": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "skills": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Burst",
+      "title_zh": "爆发",
+      "desc_en": "This turn, your next {Skills:plural:Skill is|{:diff()} Skills are} played an extra time.",
+      "desc_zh": "在这个回合，你打出的下{Skills:choose(1):一|{:diff()}}张技能牌会被额外打出一次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.CALCULATED_GAMBLE",
+      "entry": "CALCULATED_GAMBLE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust",
+        "Retain"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Calculated Gamble",
+      "title_zh": "计算下注",
+      "desc_en": "Discard your Hand,\nthen draw that many cards.",
+      "desc_zh": "丢弃你的所有手牌,\n然后抽相同数量的牌。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.CLOAK_AND_DAGGER",
+      "entry": "CLOAK_AND_DAGGER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 6,
+        "cards": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 6,
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Cloak and Dagger",
+      "title_zh": "斗篷与匕首",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd {Cards:diff()} {Cards:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n将{Cards:diff()}张小刀添加到你的手牌。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.CONCOCT",
+      "entry": "CONCOCT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "concoctpower": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "concoctpower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Concoct",
+      "title_zh": "调制",
+      "desc_en": "Choose another player. Whenever their Attacks deal unblocked damage this turn, they apply {ConcoctPower:diff()} Poison.",
+      "desc_zh": "选择另一名玩家，他在本回合内造成未被格挡的伤害时，给予{ConcoctPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.CORROSIVE_WAVE",
+      "entry": "CORROSIVE_WAVE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "corrosivewave": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "corrosivewave": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Corrosive Wave",
+      "title_zh": "腐蚀波",
+      "desc_en": "Whenever you draw a card this turn, apply {CorrosiveWave:diff()} Poison to ALL enemies.",
+      "desc_zh": "打出此牌后，你在本回合每抽到一张牌，就给予所有敌人{CorrosiveWave:diff()}层中毒。",
+      "mechanic_tags": [
+        "aoe",
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.DAGGER_SPRAY",
+      "entry": "DAGGER_SPRAY",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 4,
+        "hitcount": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 6,
+        "hitcount": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dagger Spray",
+      "title_zh": "匕首雨",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies {HitCount:choose(2):twice|{HitCount:diff()} times}.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害{HitCount:choose(2):两次|{HitCount:diff()}次}。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.DAGGER_THROW",
+      "entry": "DAGGER_THROW",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 9
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dagger Throw",
+      "title_zh": "投掷匕首",
+      "desc_en": "Deal {Damage:diff()} damage.\nDraw 1 card.\nDiscard 1 card.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n抽1张牌。\n丢弃1张牌。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.DASH",
+      "entry": "DASH",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10,
+        "block": 10
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13,
+        "block": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dash",
+      "title_zh": "冲刺",
+      "desc_en": "Gain {Block:diff()} Block.\nDeal {Damage:diff()} damage.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEADLY_POISON",
+      "entry": "DEADLY_POISON",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonpower": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonpower": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Deadly Poison",
+      "title_zh": "致命毒药",
+      "desc_en": "Apply {PoisonPower:diff()} Poison.",
+      "desc_zh": "给予{PoisonPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.DEFEND_SILENT",
+      "entry": "DEFEND_SILENT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 5
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Defend",
+      "title_zh": "防御",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DEFLECT",
+      "entry": "DEFLECT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 4
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 7
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Deflect",
+      "title_zh": "偏折",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.DODGE_AND_ROLL",
+      "entry": "DODGE_AND_ROLL",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 4
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Dodge and Roll",
+      "title_zh": "闪躲翻滚",
+      "desc_en": "Gain {Block:diff()} Block.\nNext turn, gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在下个回合，获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.ECHOING_SLASH",
+      "entry": "ECHOING_SLASH",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 13
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Echoing Slash",
+      "title_zh": "回响斩击",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.\nRepeat this effect for each enemy killed.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。\n每有一名敌人被击杀，就重复此效果。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.ENVENOM",
+      "entry": "ENVENOM",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "envenompower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "envenompower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Envenom",
+      "title_zh": "涂毒",
+      "desc_en": "Whenever an Attack deals unblocked damage, apply {EnvenomPower:diff()} Poison.",
+      "desc_zh": "每有一次攻击造成未被格挡的伤害，就给予{EnvenomPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.ESCAPE_PLAN",
+      "entry": "ESCAPE_PLAN",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Escape Plan",
+      "title_zh": "逃脱计划",
+      "desc_en": "Draw 1 card.\nIf you draw a Skill, gain {Block:diff()} Block.",
+      "desc_zh": "抽1张牌。\n如果抽到的是技能牌，则获得{Block:diff()}点格挡。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.EXPERTISE",
+      "entry": "EXPERTISE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Expertise",
+      "title_zh": "独门技术",
+      "desc_en": "Draw {Cards:diff()} cards.\nRetain your Hand this turn.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n在本回合保留你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.EXPOSE",
+      "entry": "EXPOSE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "power": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "power": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Expose",
+      "title_zh": "暴露",
+      "desc_en": "Remove all Artifact and Block from the enemy.\nApply {Power:diff()} Vulnerable.",
+      "desc_zh": "去除敌人身上的所有格挡值和人工制品。\n并给予{Power:diff()}层易伤。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FADE",
+      "entry": "FADE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyAlly",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "dexteritypower": 6
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "dexteritypower": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Fade",
+      "title_zh": "消影",
+      "desc_en": "Another player gains {DexterityPower:diff()} Dexterity this turn.",
+      "desc_zh": "另一名玩家在本回合获得{DexterityPower:diff()}点敏捷。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FAN_OF_KNIVES",
+      "entry": "FAN_OF_KNIVES",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "shivs": 4
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "shivs": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Fan of Knives",
+      "title_zh": "刀扇",
+      "desc_en": "Shivs now hit ALL enemies.\nAdd {Shivs:diff()} Shivs into your Hand.",
+      "desc_zh": "小刀现在会攻击所有敌人。\n将{Shivs:diff()}张小刀添加到你的手牌。",
+      "mechanic_tags": [
+        "aoe",
+        "power",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.FINISHER",
+      "entry": "FINISHER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Finisher",
+      "title_zh": "终结技",
+      "desc_en": "Deal {Damage:diff()} damage for each Attack already played this turn.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "在这个回合内每打出过一张攻击牌，就造成{Damage:diff()}点伤害一次。{InCombat:\n（攻击{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FLANKING",
+      "entry": "FLANKING",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Flanking",
+      "title_zh": "夹击",
+      "desc_en": "The enemy takes double attack damage from other players this turn.",
+      "desc_zh": "一名敌人在本回合受到的来自其他玩家的攻击伤害翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FLECHETTES",
+      "entry": "FLECHETTES",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 5,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 7,
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedhits": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Flechettes",
+      "title_zh": "飞镖",
+      "desc_en": "Deal {Damage:diff()} damage for each Skill in your Hand.{InCombat:\n(Hits {CalculatedHits:diff()} {CalculatedHits:plural:time|times})|}",
+      "desc_zh": "手牌中每有一张技能牌，造成{Damage:diff()}点伤害。{InCombat:\n（攻击{CalculatedHits:diff()}次）|}",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.FLICK_FLACK",
+      "entry": "FLICK_FLACK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "damage": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Flick-Flack",
+      "title_zh": "翻越撑击",
+      "desc_en": "Deal {Damage:diff()} damage to ALL enemies.",
+      "desc_zh": "对所有敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.FOOTWORK",
+      "entry": "FOOTWORK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "dexteritypower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "dexteritypower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Footwork",
+      "title_zh": "灵动步法",
+      "desc_en": "Gain {DexterityPower:diff()} Dexterity.",
+      "desc_zh": "获得{DexterityPower:diff()}点敏捷。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.GRAND_FINALE",
+      "entry": "GRAND_FINALE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 60
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 75
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Grand Finale",
+      "title_zh": "华丽收场",
+      "desc_en": "Can only be played if there are no cards in your Draw Pile. Deal {Damage:diff()} damage to ALL enemies.",
+      "desc_zh": "只有当你的抽牌堆中没有牌时才能打出。对所有敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.HAND_TRICK",
+      "entry": "HAND_TRICK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 7
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hand Trick",
+      "title_zh": "手上技法",
+      "desc_en": "Gain {Block:diff()} Block.\nAdd Sly to a Skill in your Hand this turn.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n在本回合给你手牌中的一张技能牌添加奇巧。",
+      "mechanic_tags": [
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.HAZE",
+      "entry": "HAZE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AllEnemies",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonpower": 4,
+        "weakpower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonpower": 6,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Haze",
+      "title_zh": "迷雾",
+      "desc_en": "Apply {PoisonPower:diff()} Poison and {WeakPower:diff()} Weak to ALL enemies.",
+      "desc_zh": "给予所有敌人{PoisonPower:diff()}层中毒和{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "aoe",
+        "poison",
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.HIDDEN_DAGGERS",
+      "entry": "HIDDEN_DAGGERS",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 2,
+        "shivs": 2
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2,
+        "shivs": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Hidden Daggers",
+      "title_zh": "隐秘匕首",
+      "desc_en": "Discard {Cards:diff()} {Cards:plural:card|cards}.\nAdd {Shivs:diff()} {Cards:plural:{IfUpgraded:show:Shiv+|Shiv}|{IfUpgraded:show:Shivs+|Shivs}} into your Hand.",
+      "desc_zh": "丢弃{Cards:diff()}张牌。\n将{Shivs:diff()}张{IfUpgraded:show:小刀+|小刀}加入你的手牌。",
+      "mechanic_tags": [
+        "discard",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.INFINITE_BLADES",
+      "entry": "INFINITE_BLADES",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Infinite Blades",
+      "title_zh": "无尽刀刃",
+      "desc_en": "At the start of your turn, add 1 Shiv into your Hand.",
+      "desc_zh": "在你的回合开始时，在你的手牌中加入1张小刀。",
+      "mechanic_tags": [
+        "power",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.KNIFE_TRAP",
+      "entry": "KNIFE_TRAP",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedshivs": 0
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedshivs": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Knife Trap",
+      "title_zh": "刀刃陷阱",
+      "desc_en": "{IfUpgraded:show:Upgrade and play|Play} every Shiv in your Exhaust Pile on the enemy.{InCombat:\n(Plays {CalculatedShivs:diff()} {CalculatedShivs:plural:Shiv|Shivs})|}",
+      "desc_zh": "将你消耗牌堆中的所有小刀{IfUpgraded:show:升级然后|}对一名敌人打出。{InCombat:\n（打出{CalculatedShivs:diff()}张小刀）|}",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.LEADING_STRIKE",
+      "entry": "LEADING_STRIKE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "shivs": 2,
+        "damage": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "shivs": 2,
+        "damage": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Leading Strike",
+      "title_zh": "先制打击",
+      "desc_en": "Deal {Damage:diff()} damage.\nAdd {Shivs:diff()} {Shivs:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n将{Shivs:diff()}张小刀加入你的手牌。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.LEG_SWEEP",
+      "entry": "LEG_SWEEP",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 11,
+        "weakpower": 2
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 14,
+        "weakpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Leg Sweep",
+      "title_zh": "扫腿",
+      "desc_en": "Apply {WeakPower:diff()} Weak.\nGain {Block:diff()} Block.",
+      "desc_zh": "给予{WeakPower:diff()}层虚弱。\n获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.MALAISE",
+      "entry": "MALAISE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Malaise",
+      "title_zh": "萎靡",
+      "desc_en": "Enemy loses X{IfUpgraded:show:+1} Strength. Apply X{IfUpgraded:show:+1} Weak.",
+      "desc_zh": "敌人失去X{IfUpgraded:show:+1}点力量。给予X{IfUpgraded:show:+1}层虚弱。",
+      "mechanic_tags": [
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.MASTER_PLANNER",
+      "entry": "MASTER_PLANNER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Master Planner",
+      "title_zh": "谋划专家",
+      "desc_en": "When you play a Skill, it gains Sly.",
+      "desc_zh": "当你打出技能牌时，该牌获得奇巧。",
+      "mechanic_tags": [
+        "power",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.MEMENTO_MORI",
+      "entry": "MEMENTO_MORI",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "RandomEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "damage": 19
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "damage": 23
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Memento Mori",
+      "title_zh": "铭记死亡",
+      "desc_en": "Deal {Damage:diff()} damage to the enemy with the lowest HP.",
+      "desc_zh": "对生命值最低的敌人造成{Damage:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.MIRAGE",
+      "entry": "MIRAGE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedblock": 0
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 0,
+        "calculationextra": 1,
+        "calculatedblock": 0
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Mirage",
+      "title_zh": "蜃景",
+      "desc_en": "Gain Block equal to Poison on ALL enemies.{InCombat:\n(Gains {CalculatedBlock:diff()} Block)|}",
+      "desc_zh": "获得等量于所有敌人中毒层数总和的格挡。{InCombat:\n（获得{CalculatedBlock:diff()}点格挡）|}",
+      "mechanic_tags": [
+        "aoe",
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.MURDER",
+      "entry": "MURDER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 1,
+        "extradamage": 1,
+        "calculateddamage": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 1,
+        "extradamage": 1,
+        "calculateddamage": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Murder",
+      "title_zh": "谋杀",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:diff()} additional damage for each card drawn this combat.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你在本场战斗中每抽过一张牌，此牌就额外造成{ExtraDamage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.NEUTRALIZE",
+      "entry": "NEUTRALIZE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 3,
+        "weakpower": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 4,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Neutralize",
+      "title_zh": "中和",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.NIGHTMARE",
+      "entry": "NIGHTMARE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {},
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Nightmare",
+      "title_zh": "夜魇",
+      "desc_en": "Choose a card.\nNext turn, add 3 copies of that card into your Hand.",
+      "desc_zh": "选择一张牌。\n在下个回合将这张牌的3张复制品加入你的手牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.NOXIOUS_FUMES",
+      "entry": "NOXIOUS_FUMES",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonperturn": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonperturn": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Noxious Fumes",
+      "title_zh": "毒雾",
+      "desc_en": "At the start of your turn, apply {PoisonPerTurn:diff()} Poison to ALL enemies.",
+      "desc_zh": "在你的回合开始时，给予所有敌人{PoisonPerTurn:diff()}层中毒。",
+      "mechanic_tags": [
+        "aoe",
+        "poison",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.OUTBREAK",
+      "entry": "OUTBREAK",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "AllEnemies",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "poisonpower": 9
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "poisonpower": 12
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Outbreak",
+      "title_zh": "毒性爆发",
+      "desc_en": "Apply {PoisonPower:diff()} Poison to ALL enemies.\nPoison triggers immediately.",
+      "desc_zh": "给予所有敌人{PoisonPower:diff()}层中毒。\n立即触发中毒。",
+      "mechanic_tags": [
+        "aoe",
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.PHANTOM_BLADES",
+      "entry": "PHANTOM_BLADES",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "phantombladespower": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "phantombladespower": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Phantom Blades",
+      "title_zh": "幻影之刃",
+      "desc_en": "Shivs gain Retain.\nThe first Shiv you play each turn deals {PhantomBladesPower:diff()} additional damage.",
+      "desc_zh": "小刀获得保留。\n你在每回合打出的第一张小刀额外造成{PhantomBladesPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "power",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.PIERCING_WAIL",
+      "entry": "PIERCING_WAIL",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AllEnemies",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "strengthloss": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "strengthloss": 8
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Piercing Wail",
+      "title_zh": "尖啸",
+      "desc_en": "ALL enemies lose {StrengthLoss:diff()} Strength this turn.",
+      "desc_zh": "所有敌人在本回合失去{StrengthLoss:diff()}点力量。",
+      "mechanic_tags": [
+        "aoe"
+      ]
+    },
+    {
+      "id": "CARD.PINPOINT",
+      "entry": "PINPOINT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 15
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 19
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pinpoint",
+      "title_zh": "精密瞄准",
+      "desc_en": "Deal {Damage:diff()} damage.\nCosts 1 less {energyPrefix:energyIcons(1)} for each Skill played this turn.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你在本回合中每打出过一张技能牌，其耗能减少1{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.POISONED_STAB",
+      "entry": "POISONED_STAB",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6,
+        "poisonpower": 3
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 8,
+        "poisonpower": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Poisoned Stab",
+      "title_zh": "带毒刺击",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {PoisonPower:diff()} Poison.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{PoisonPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.POUNCE",
+      "entry": "POUNCE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 14
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 20
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Pounce",
+      "title_zh": "猛扑",
+      "desc_en": "Deal {Damage:diff()} damage.\nThe next Skill you play costs 0 {energyPrefix:energyIcons(1)}.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你的下一张技能牌耗能变为0{energyPrefix:energyIcons(1)}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PRECISE_CUT",
+      "entry": "PRECISE_CUT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "calculationbase": 13,
+        "extradamage": 2,
+        "calculateddamage": 13
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "calculationbase": 16,
+        "extradamage": 2,
+        "calculateddamage": 16
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Precise Cut",
+      "title_zh": "精确切击",
+      "desc_en": "Deal {CalculatedDamage:diff()} damage.\nDeals {ExtraDamage:inverseDiff()} less damage for each other card in your Hand.",
+      "desc_zh": "造成{CalculatedDamage:diff()}点伤害。\n你的手牌中每有一张牌，此牌的伤害就降低{ExtraDamage:inverseDiff()}点。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PREDATOR",
+      "entry": "PREDATOR",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 15
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 20
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Predator",
+      "title_zh": "猎杀者",
+      "desc_en": "Deal {Damage:diff()} damage.\nNext turn, draw 2 cards.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n在下个回合抽2张牌。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.PREPARED",
+      "entry": "PREPARED",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Prepared",
+      "title_zh": "早有准备",
+      "desc_en": "Draw {Cards:diff()} {Cards:plural:card|cards}.\nDiscard {Cards:diff()} {Cards:plural:card|cards}.",
+      "desc_zh": "抽{Cards:diff()}张牌。\n丢弃{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.REFLEX",
+      "entry": "REFLEX",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "cards": 2
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Reflex",
+      "title_zh": "本能反应",
+      "desc_en": "Draw {Cards:diff()} cards.",
+      "desc_zh": "抽{Cards:diff()}张牌。",
+      "mechanic_tags": [
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.RICOCHET",
+      "entry": "RICOCHET",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "RandomEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "damage": 3,
+        "hitcount": 4
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "damage": 3,
+        "hitcount": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Ricochet",
+      "title_zh": "连续反弹",
+      "desc_en": "Deal {Damage:diff()} damage to a random enemy {HitCount:diff()} times.",
+      "desc_zh": "随机对敌人造成{Damage:diff()}点伤害{HitCount:diff()}次。",
+      "mechanic_tags": [
+        "aoe",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.SERPENT_FORM",
+      "entry": "SERPENT_FORM",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "serpentformpower": 4
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "serpentformpower": 6
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Serpent Form",
+      "title_zh": "群蛇形态",
+      "desc_en": "Whenever you play a card, deal {SerpentFormPower:diff()} damage to a random enemy.",
+      "desc_zh": "你每打出一张牌，就对随机一名敌人造成{SerpentFormPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.SHADOWMELD",
+      "entry": "SHADOWMELD",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "power": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "power": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shadowmeld",
+      "title_zh": "融入暗影",
+      "desc_en": "Double your Block gain this turn.",
+      "desc_zh": "本回合你获得的格挡值翻倍。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SHADOW_STEP",
+      "entry": "SHADOW_STEP",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Shadow Step",
+      "title_zh": "暗影步",
+      "desc_en": "Discard your Hand.\nNext turn, Attacks deal double damage.",
+      "desc_zh": "丢弃所有手牌。\n在下个回合，你所有的攻击伤害翻倍。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.SIDESTEP",
+      "entry": "SIDESTEP",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sidestep",
+      "title_zh": "侧步",
+      "desc_en": "Next turn, gain {Energy:energyIcons()}.",
+      "desc_zh": "下回合，获得{Energy:energyIcons()}。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SKEWER",
+      "entry": "SKEWER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": true,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Skewer",
+      "title_zh": "串刺",
+      "desc_en": "Deal {Damage:diff()} damage X times.",
+      "desc_zh": "造成{Damage:diff()}点伤害X次。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SLICE",
+      "entry": "SLICE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Slice",
+      "title_zh": "切割",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SNAKEBITE",
+      "entry": "SNAKEBITE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Retain"
+      ],
+      "vars": {
+        "poisonpower": 7
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Retain"
+      ],
+      "upgraded_vars": {
+        "poisonpower": 10
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Snakebite",
+      "title_zh": "蛇咬",
+      "desc_en": "Apply {PoisonPower:diff()} Poison.",
+      "desc_zh": "给予{PoisonPower:diff()}层中毒。",
+      "mechanic_tags": [
+        "poison"
+      ]
+    },
+    {
+      "id": "CARD.SNEAKY",
+      "entry": "SNEAKY",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "sneakypower": 1
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "sneakypower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "MultiplayerOnly",
+      "title_en": "Sneaky",
+      "title_zh": "鬼祟",
+      "desc_en": "Whenever another player attacks an enemy, gain {SneakyPower:diff()} Block.",
+      "desc_zh": "每当其他玩家攻击一名敌人时，获得{SneakyPower:diff()}点格挡。",
+      "mechanic_tags": [
+        "power",
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.SPEEDSTER",
+      "entry": "SPEEDSTER",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "speedsterpower": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "speedsterpower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Speedster",
+      "title_zh": "速行者",
+      "desc_en": "Whenever you draw a card during your turn, deal {SpeedsterPower:diff()} damage to ALL enemies.",
+      "desc_zh": "每当你在回合进行中抽到一张牌时，对所有敌人造成{SpeedsterPower:diff()}点伤害。",
+      "mechanic_tags": [
+        "aoe",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.STORM_OF_STEEL",
+      "entry": "STORM_OF_STEEL",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Storm of Steel",
+      "title_zh": "钢铁风暴",
+      "desc_en": "Discard your Hand.\nAdd 1 {IfUpgraded:show:Shiv+|Shiv} into your Hand for each card discarded.",
+      "desc_zh": "丢弃所有手牌。\n每丢弃一张牌，就将一张{IfUpgraded:show:小刀+|小刀}添加到你的手牌。",
+      "mechanic_tags": [
+        "discard",
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.STRANGLE",
+      "entry": "STRANGLE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Uncommon",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "stranglepower": 2
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "stranglepower": 3
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strangle",
+      "title_zh": "紧勒",
+      "desc_en": "Deal {Damage:diff()} damage.\nWhenever you play a card this turn, the enemy loses {StranglePower:diff()} HP.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n你在这个回合内每出一张牌，该名敌人都会失去{StranglePower:diff()}点生命。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.STRIKE_SILENT",
+      "entry": "STRIKE_SILENT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Basic",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 6
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Strike",
+      "title_zh": "打击",
+      "desc_en": "Deal {Damage:diff()} damage.",
+      "desc_zh": "造成{Damage:diff()}点伤害。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.SUCKER_PUNCH",
+      "entry": "SUCKER_PUNCH",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Common",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "damage": 8,
+        "weakpower": 1
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "damage": 10,
+        "weakpower": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Sucker Punch",
+      "title_zh": "突然一拳",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.SUPPRESS",
+      "entry": "SUPPRESS",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Ancient",
+      "target_type": "AnyEnemy",
+      "cost": 0,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Innate"
+      ],
+      "vars": {
+        "damage": 11,
+        "weakpower": 3
+      },
+      "upgraded_cost": 0,
+      "upgraded_keywords": [
+        "Innate"
+      ],
+      "upgraded_vars": {
+        "damage": 17,
+        "weakpower": 5
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Suppress",
+      "title_zh": "压制",
+      "desc_en": "Deal {Damage:diff()} damage.\nApply {WeakPower:diff()} Weak.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n给予{WeakPower:diff()}层虚弱。",
+      "mechanic_tags": [
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.SURVIVOR",
+      "entry": "SURVIVOR",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Basic",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "block": 8
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "block": 11
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Survivor",
+      "title_zh": "生存者",
+      "desc_en": "Gain {Block:diff()} Block.\nDiscard 1 card.",
+      "desc_zh": "获得{Block:diff()}点格挡。\n丢弃1张牌。",
+      "mechanic_tags": [
+        "discard"
+      ]
+    },
+    {
+      "id": "CARD.TACTICIAN",
+      "entry": "TACTICIAN",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "energy": 1
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "energy": 2
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tactician",
+      "title_zh": "战术大师",
+      "desc_en": "Gain {Energy:energyIcons()}.",
+      "desc_zh": "获得{Energy:energyIcons()}。",
+      "mechanic_tags": [
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.THE_HUNT",
+      "entry": "THE_HUNT",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Attack",
+      "rarity": "Rare",
+      "target_type": "AnyEnemy",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Exhaust"
+      ],
+      "vars": {
+        "damage": 10
+      },
+      "upgraded_cost": 1,
+      "upgraded_keywords": [
+        "Exhaust"
+      ],
+      "upgraded_vars": {
+        "damage": 15
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "The Hunt",
+      "title_zh": "狩猎",
+      "desc_en": "Deal {Damage:diff()} damage.\nIf Fatal, gain an additional card reward.",
+      "desc_zh": "造成{Damage:diff()}点伤害。\n斩杀时，额外获得一次卡牌奖励。",
+      "mechanic_tags": []
+    },
+    {
+      "id": "CARD.TOOLS_OF_THE_TRADE",
+      "entry": "TOOLS_OF_THE_TRADE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 1,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 0,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tools of the Trade",
+      "title_zh": "必备工具",
+      "desc_en": "At the start of your turn, draw 1 card and discard 1 card.",
+      "desc_zh": "在你的回合开始时，抽1张牌，丢弃1张牌。",
+      "mechanic_tags": [
+        "discard",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.TRACKING",
+      "entry": "TRACKING",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Tracking",
+      "title_zh": "跟踪",
+      "desc_en": "Weak enemies take 50% more damage from your Attacks.",
+      "desc_zh": "处于虚弱状态的敌人从你的攻击中受到的伤害增加50%。",
+      "mechanic_tags": [
+        "power",
+        "weak"
+      ]
+    },
+    {
+      "id": "CARD.UNTOUCHABLE",
+      "entry": "UNTOUCHABLE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Common",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [
+        "Sly"
+      ],
+      "vars": {
+        "block": 6
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [
+        "Sly"
+      ],
+      "upgraded_vars": {
+        "block": 9
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Untouchable",
+      "title_zh": "触不可及",
+      "desc_en": "Gain {Block:diff()} Block.",
+      "desc_zh": "获得{Block:diff()}点格挡。",
+      "mechanic_tags": [
+        "sly"
+      ]
+    },
+    {
+      "id": "CARD.UP_MY_SLEEVE",
+      "entry": "UP_MY_SLEEVE",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Skill",
+      "rarity": "Uncommon",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "cards": 3
+      },
+      "upgraded_cost": 2,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "cards": 4
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Up My Sleeve",
+      "title_zh": "袖里乾坤",
+      "desc_en": "Add {Cards:diff()} {Cards:plural:Shiv|Shivs} into your Hand.\nReduce this card's cost by 1.",
+      "desc_zh": "将{Cards:diff()}张小刀加入你的手牌。\n这张牌的耗能减少1。",
+      "mechanic_tags": [
+        "shiv"
+      ]
+    },
+    {
+      "id": "CARD.WELL_LAID_PLANS",
+      "entry": "WELL_LAID_PLANS",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Rare",
+      "target_type": "Self",
+      "cost": 2,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {},
+      "upgraded_cost": 1,
+      "upgraded_keywords": [],
+      "upgraded_vars": {},
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Well-Laid Plans",
+      "title_zh": "计划妥当",
+      "desc_en": "At the end of your turn, you no longer discard your Hand.",
+      "desc_zh": "在你的回合结束时，你不再丢弃你的手牌。",
+      "mechanic_tags": [
+        "discard",
+        "power"
+      ]
+    },
+    {
+      "id": "CARD.WRAITH_FORM",
+      "entry": "WRAITH_FORM",
+      "pool": "SILENT_CARD_POOL",
+      "type": "Power",
+      "rarity": "Ancient",
+      "target_type": "Self",
+      "cost": 3,
+      "is_x_cost": false,
+      "star_cost": -1,
+      "keywords": [],
+      "vars": {
+        "intangiblepower": 2,
+        "wraithformpower": 1
+      },
+      "upgraded_cost": 3,
+      "upgraded_keywords": [],
+      "upgraded_vars": {
+        "intangiblepower": 3,
+        "wraithformpower": 1
+      },
+      "is_allowed_in_blitz": true,
+      "multiplayer_constraint": "None",
+      "title_en": "Wraith Form",
+      "title_zh": "幽魂形态",
+      "desc_en": "Gain {IntangiblePower:diff()} Intangible.\nAt the start of your turn, lose {WraithFormPower:diff()} Dexterity.",
+      "desc_zh": "获得{IntangiblePower:diff()}无实体。\n在你的回合开始时，失去{WraithFormPower:diff()}点敏捷。",
+      "mechanic_tags": [
+        "power"
+      ]
+    }
+  ],
+  "character_relics": [
+    {
+      "id": "RELIC.HELICAL_DART",
+      "entry": "HELICAL_DART",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "dexteritypower": 1
+      },
+      "title_en": "Helical Dart",
+      "title_zh": "螺线飞镖",
+      "desc_en": "Whenever you play a Shiv, gain {DexterityPower} Dexterity this turn.",
+      "desc_zh": "你每打出一张小刀，就在本回合获得{DexterityPower}点敏捷。"
+    },
+    {
+      "id": "RELIC.NINJA_SCROLL",
+      "entry": "NINJA_SCROLL",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Shop",
+      "merchant_cost": 200,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "shivs": 3
+      },
+      "title_en": "Ninja Scroll",
+      "title_zh": "忍术卷轴",
+      "desc_en": "At the start of each combat, add {Shivs} {Shivs:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "每场战斗开始时，将{Shivs}张小刀加入你的手牌。"
+    },
+    {
+      "id": "RELIC.PAPER_KRANE",
+      "entry": "PAPER_KRANE",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {},
+      "title_en": "Paper Krane",
+      "title_zh": "纸鹤",
+      "desc_en": "Enemies with Weak deal 40% less damage to you rather than 25%.",
+      "desc_zh": "有虚弱状态的敌人造成的伤害降低40%而非25%。"
+    },
+    {
+      "id": "RELIC.RING_OF_THE_SNAKE",
+      "entry": "RING_OF_THE_SNAKE",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Starter",
+      "merchant_cost": 999999999,
+      "is_tradable": false,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "cards": 2
+      },
+      "title_en": "Ring of the Snake",
+      "title_zh": "蛇之戒指",
+      "desc_en": "At the start of each combat, draw {Cards} additional {Cards:plural:card|cards}.",
+      "desc_zh": "在每场战斗开始时，额外抽{Cards}张牌。"
+    },
+    {
+      "id": "RELIC.SNECKO_SKULL",
+      "entry": "SNECKO_SKULL",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Common",
+      "merchant_cost": 175,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "poisonpower": 1
+      },
+      "title_en": "Snecko Skull",
+      "title_zh": "异蛇头骨",
+      "desc_en": "Whenever you apply Poison, apply an additional {PoisonPower} Poison.",
+      "desc_zh": "每当你给予敌人中毒时，所给予的中毒层数增加{PoisonPower}层。"
+    },
+    {
+      "id": "RELIC.TINGSHA",
+      "entry": "TINGSHA",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "damage": 3
+      },
+      "title_en": "Tingsha",
+      "title_zh": "铜钹",
+      "desc_en": "Whenever you discard a card during your turn, deal {Damage} damage to a random enemy for each card discarded.",
+      "desc_zh": "你每在你的回合丢弃一张牌，就对一名随机敌人造成{Damage}点伤害。"
+    },
+    {
+      "id": "RELIC.TOUGH_BANDAGES",
+      "entry": "TOUGH_BANDAGES",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Rare",
+      "merchant_cost": 275,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "block": 3
+      },
+      "title_en": "Tough Bandages",
+      "title_zh": "结实绷带",
+      "desc_en": "Whenever you discard a card during your turn, gain {Block} Block.",
+      "desc_zh": "你每在你的回合丢弃一张牌，就获得{Block}点格挡。"
+    },
+    {
+      "id": "RELIC.TWISTED_FUNNEL",
+      "entry": "TWISTED_FUNNEL",
+      "pool": "SILENT_RELIC_POOL",
+      "rarity": "Uncommon",
+      "merchant_cost": 225,
+      "is_tradable": true,
+      "is_allowed_in_shops": true,
+      "has_upon_pickup": false,
+      "vars": {
+        "poisonpower": 4
+      },
+      "title_en": "Twisted Funnel",
+      "title_zh": "扭曲漏斗",
+      "desc_en": "At the start of each combat, apply {PoisonPower} Poison to ALL enemies.",
+      "desc_zh": "在每场战斗开始时，给予所有敌人{PoisonPower}层中毒。"
+    }
+  ],
+  "character_potions": [
+    {
+      "id": "POTION.CUNNING_POTION",
+      "entry": "CUNNING_POTION",
+      "pool": "SILENT_POTION_POOL",
+      "rarity": "Uncommon",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "cards": 3
+      },
+      "title_en": "Cunning Potion",
+      "title_zh": "狡诈药水",
+      "desc_en": "Add {Cards} Upgraded {Cards:plural:Shiv|Shivs} into your Hand.",
+      "desc_zh": "将{Cards}张小刀+加入你的手牌。"
+    },
+    {
+      "id": "POTION.GHOST_IN_A_JAR",
+      "entry": "GHOST_IN_A_JAR",
+      "pool": "SILENT_POTION_POOL",
+      "rarity": "Rare",
+      "usage": "CombatOnly",
+      "target_type": "AnyPlayer",
+      "vars": {
+        "intangiblepower": 1
+      },
+      "title_en": "Ghost in a Jar",
+      "title_zh": "罐装幽灵",
+      "desc_en": "Gain 1 Intangible.",
+      "desc_zh": "获得1层无实体。"
+    },
+    {
+      "id": "POTION.POISON_POTION",
+      "entry": "POISON_POTION",
+      "pool": "SILENT_POTION_POOL",
+      "rarity": "Common",
+      "usage": "CombatOnly",
+      "target_type": "AnyEnemy",
+      "vars": {
+        "poisonpower": 6
+      },
+      "title_en": "Poison Potion",
+      "title_zh": "毒药水",
+      "desc_en": "Apply {PoisonPower} Poison.",
+      "desc_zh": "给予{PoisonPower}层中毒。"
+    }
+  ]
+}
