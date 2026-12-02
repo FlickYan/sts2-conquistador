@@ -309,6 +309,12 @@ class VectorSts2Pool:
                         "steps": sl.steps,
                         "errors": sl.errors,
                     })
+                    if len(summaries) % 200 == 0:
+                        print(
+                            f"  [progress] {len(summaries)}/{len(jobs)} runs | "
+                            f"{len(transitions)} steps | avg_fl={sum(s['total_floor'] for s in summaries)/len(summaries):.2f}",
+                            flush=True,
+                        )
 
                 jb = next(job_iter, None)
                 if jb is not None:

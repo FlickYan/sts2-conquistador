@@ -488,38 +488,128 @@ def run_v4_colocated(
 
     # Keep ONE persistent 32-env training pool open across the entire sprint!
     with VectorSts2Pool(num_envs=num_envs, meta=meta, vocab=vocab, dll_path=Path(PREBUILT_DLL), allow_debug=True) as train_pool:
-        # ─── Stage 0: Brief Unified BC Bootstrap (only if not yet done) ───
-        if not bc_done:
-            print("\n================ V4-COLOC STAGE 0: SHORT UNIFIED BC BOOTSTRAP (100% A0) ================")
+        # ─── Stage 0: Ultra-Fast Rule Bootstrap (~10s, zero single-threaded beam search!) ───
+        if not bc_done and bc_games > 0:
+            print("\n================ V4-COLOC STAGE 0: FAST VECTORIZED BOOTSTRAP (100% A0) ================", flush=True)
             t_s0 = time.perf_counter()
-            expert = HeuristicNoSlAgent(meta)
 
-            def expert_batch_fn(obs_b: list[dict[str, Any]], raw_s: list[dict[str, Any]]) -> tuple[list[int], list[float], list[float]]:
+            def fast_rule_batch_fn(obs_b: list[dict[str, Any]], _raw_s: list[dict[str, Any]]) -> tuple[list[int], list[float], list[float]]:
+                # 0.05ms/env vectorized fast heuristic (NO beam search!) -> 300 games in ~10 seconds!
                 aids, lps, vs = [], [], []
-                for obs, st in zip(obs_b, raw_s):
-                    cmd, args = expert.act(st)
-                    aids.append(match_expert_candidate(cmd, args, obs["act_payloads"]))
+                for obs in obs_b:
+                    dec = obs["decision"]
+                    payloads = obs["act_payloads"]
+                    feats = obs["act_feats"]
+                    types = obs["act_types"]
+                    n = len(payloads)
+                    if n <= 1:
+                        aids.append(0)
+                    elif dec == "combat_play":
+                        # Pick best playable card (kill-shot > power > block if incoming > damage); end_turn only if none
+                        best_i = 0
+                        best_sc = -1e9
+                        need_blk = obs["g_num"][19] > 0.5  # incoming > block
+                        for i in range(1, n):
+                            cmd = payloads[i][0]
+                            af = feats[i]
+                            if cmd == "play_card":
+                                # af: [cost, dmg, kill, blk, draw, energy, is_pwr, is_aoe, vuln, weak, ...]
+                                sc = af[2] * 50.0 + af[6] * 12.0 + af[8] * 5.0 + af[9] * 4.0 + af[4] * 4.0 + af[5] * 6.0
+                                sc += af[3] * (16.0 if need_blk else 4.0) + af[1] * 12.0
+                                if sc > best_sc:
+                                    best_sc = sc
+                                    best_i = i
+                            elif cmd == "use_potion" and obs["g_num"][0] < 0.40:
+                                sc = 15.0 + af[1] * 10.0 + af[3] * 10.0
+                                if sc > best_sc:
+                                    best_sc = sc
+                                    best_i = i
+                        aids.append(best_i)
+                    elif dec == "card_reward":
+                        # Pick highest immediate stat card unless deck > 24
+                        best_i = n - 1  # skip
+                        best_sc = 0.25 if obs["g_num"][10] > 0.52 else 0.05
+                        for i in range(n):
+                            if payloads[i][0] == "select_card_reward":
+                                af = feats[i]
+                                sc = af[3] + af[4] + af[5] * 0.8 + af[6] * 1.2 + af[10] * 0.4 + af[14] * 0.6 - af[15] * 5.0
+                                if sc > best_sc:
+                                    best_sc = sc
+                                    best_i = i
+                        aids.append(best_i)
+                    elif dec == "rest_site":
+                        # Heal if hp < 60%, else Smith
+                        hp_r = obs["g_num"][0]
+                        chosen = 0
+                        for i in range(n):
+                            if hp_r < 0.60 and feats[i][0] > 0.5:
+                                chosen = i
+                                break
+                            if hp_r >= 0.60 and feats[i][1] > 0.5:
+                                chosen = i
+                                break
+                        aids.append(chosen)
+                    elif dec == "map_select":
+                        # Avoid early elites on low HP; prefer Rest on low HP, Monster/Treasure/Shop otherwise
+                        hp_r = obs["g_num"][0]
+                        best_i = 0
+                        best_sc = -1e9
+                        for i in range(n):
+                            af = feats[i]
+                            # af[0..6]: Monster, Elite, RestSite, Shop, Treasure, Unknown, Boss
+                            sc = af[0] * 2.0 + af[4] * 3.5 + af[5] * 1.5 + af[3] * (2.5 if obs["g_num"][3] > 0.35 else 0.3)
+                            sc += af[2] * (5.0 if hp_r < 0.60 else 2.0)
+                            sc += af[1] * (2.5 if hp_r > 0.72 and af[7] > 0.35 else -3.0)
+                            if sc > best_sc:
+                                best_sc = sc
+                                best_i = i
+                        aids.append(best_i)
+                    elif dec == "shop":
+                        # Buy affordable relic or cheap removal <= 100G, else leave
+                        chosen = 0  # leave_room
+                        for i in range(1, n):
+                            cmd = payloads[i][0]
+                            if cmd == "buy_relic" and feats[i][0] <= 0.80:
+                                chosen = i
+                                break
+                            if cmd == "remove_card" and feats[i][2] > 0.5:  # <= 100G
+                                chosen = i
+                                break
+                        aids.append(chosen)
+                    elif dec == "event_choice":
+                        # Avoid curse/hp-loss options
+                        best_i = 0
+                        best_sc = -1e9
+                        for i in range(n):
+                            af = feats[i]
+                            sc = af[2] * 4.0 + af[3] * 3.0 + af[5] * 3.0 + af[6] * 2.0 - af[1] * 10.0 - af[7] * 3.0
+                            if sc > best_sc:
+                                best_sc = sc
+                                best_i = i
+                        aids.append(best_i)
+                    else:
+                        aids.append(0)
                     lps.append(0.0)
                     vs.append(0.0)
                 return aids, lps, vs
 
             bc_jobs = [(f"v4c_bc_a0_{i:05d}", 0) for i in range(bc_games)]
             bc_res = train_pool.run_batch(
-                bc_jobs, expert_batch_fn, record_transitions=True, mode="bc", character=character,
+                bc_jobs, fast_rule_batch_fn, record_transitions=True, mode="bc", character=character,
             )
-            _summarize(bc_res["summaries"], "V4-COLOC BC Expert A0")
+            _summarize(bc_res["summaries"], "V4-COLOC Fast-Bootstrap A0")
             _store_fdr_saves(bc_res["new_failure_saves"], 0)
             tr_data = _pack_transitions_to_tensors(bc_res["transitions"])
             del bc_res
             gc.collect()
 
             bc_stats = _train_epoch_in_ram(
-                model, tr_data, device, algo="bc", epochs=4, batch_size=512,
+                model, tr_data, device, algo="bc", epochs=3, batch_size=512,
                 lr=8e-4, clip_eps=0.2, ent_coef=0.0, kl_coef=0.0,
             )
             del tr_data
             gc.collect()
-            print(f"[A10G V4-COLOC BC Train] {json.dumps(bc_stats)}")
+            print(f"[A10G V4-COLOC BC Train] {json.dumps(bc_stats)}", flush=True)
 
             sa0, sa10 = _run_strict_nosl_eval("V4-COLOC INIT")
             best_score = _eval_score(sa0, sa10)
