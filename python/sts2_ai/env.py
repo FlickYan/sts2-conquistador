@@ -82,10 +82,16 @@ class Sts2HeadlessEnv:
         if not allow_debug and not self.ready.get("nosl_enforced", False):
             raise RuntimeError("Strict No-SL must be enforced for evaluation/standard runs")
 
-    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def send(self, payload: dict[str, Any], timeout_s: float = 12.0) -> dict[str, Any]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
         self.proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
         self.proc.stdin.flush()
+        if platform.system() != "Windows":
+            import select
+
+            ready, _, _ = select.select([self.proc.stdout], [], [], timeout_s)
+            if not ready:
+                raise TimeoutError(f"Sts2Headless timed out after {timeout_s}s on {payload.get('cmd')}/{payload.get('action')}")
         line = self.proc.stdout.readline()
         if not line:
             raise RuntimeError("Sts2Headless process exited unexpectedly")

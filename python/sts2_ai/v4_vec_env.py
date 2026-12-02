@@ -43,7 +43,7 @@ class _SlotState:
         "env", "active", "seed", "ascension", "restarted_fdr", "state",
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_room_type",
         "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
-        "pending_obs",
+        "pending_obs", "noncombat_repeat_key", "noncombat_repeat_cnt",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, slot_id: int) -> None:
@@ -63,6 +63,8 @@ class _SlotState:
         self.latest_save_json: str | None = None
         self.tmp_save = Path(f"/tmp/sts2_v4_slot_{os.getpid()}_{slot_id}.json")
         self.pending_obs: dict[str, Any] | None = None
+        self.noncombat_repeat_key: tuple[int, str] = (-1, "")
+        self.noncombat_repeat_cnt = 0
 
 
 class VectorSts2Pool:
@@ -113,6 +115,22 @@ class VectorSts2Pool:
             self._io_pool.shutdown(wait=False)
             self._io_pool = None
 
+    def _respawn_slot(self, sl: _SlotState) -> None:
+        try:
+            sl.env.proc.kill()
+            sl.env.proc.wait(timeout=2)
+        except Exception:
+            pass
+        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": self.allow_debug}
+        if self.dll_path is not None:
+            kw["dll_path"] = self.dll_path
+        env = Sts2HeadlessEnv(**kw)
+        env.__enter__()
+        sl.env = env
+        sl.state = {"decision": "game_over", "victory": False, "act": 1, "floor": 0}
+        sl.pending_obs = None
+        sl.errors += 1
+
     def _start_job_on_slot(
         self,
         sl: _SlotState,
@@ -135,87 +153,121 @@ class VectorSts2Pool:
         sl.latest_save_json = None
         sl.restarted_fdr = False
         sl.pending_obs = None
+        sl.noncombat_repeat_key = (-1, "")
+        sl.noncombat_repeat_cnt = 0
 
-        if self.allow_debug and failure_saves and rng.random() < fdr_prob:
-            sv = rng.choice(failure_saves)
-            st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"})
-            if st.get("type") == "error":
-                st = sl.env.start_run(character, ascension, seed)
+        try:
+            if self.allow_debug and failure_saves and rng.random() < fdr_prob:
+                sv = rng.choice(failure_saves)
+                st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"})
+                if st.get("type") == "error":
+                    st = sl.env.start_run(character, ascension, seed)
+                else:
+                    sl.restarted_fdr = True
             else:
-                sl.restarted_fdr = True
-        else:
-            st = sl.env.start_run(character, ascension, seed)
+                st = sl.env.start_run(character, ascension, seed)
 
-        sl.state = st
-        sl.active = True
-        self._advance_until_decision(sl)
+            sl.state = st
+            sl.active = True
+            self._advance_until_decision(sl)
+        except Exception as ex:
+            print(f"  [WARN] slot start timeout/crash on {seed}: {ex}; respawning", flush=True)
+            self._respawn_slot(sl)
+            sl.active = True
 
     def _advance_until_decision(self, sl: _SlotState) -> None:
         """Fast-forward errors & strictly dominant trivial reward_screen clicks until a real decision or game_over."""
-        while sl.active and sl.state.get("decision") != "game_over" and sl.steps < 2200:
-            if sl.state.get("type") == "error":
-                sl.errors += 1
-                if sl.errors >= 5:
-                    sl.pending_obs = None
-                    return
-                sl.state = sl.env.step("proceed")
-                sl.steps += 1
-                continue
+        try:
+            while sl.active and sl.state.get("decision") != "game_over" and sl.steps < 1600:
+                if sl.state.get("type") == "error":
+                    sl.errors += 1
+                    if sl.errors >= 5:
+                        sl.pending_obs = None
+                        return
+                    sl.state = sl.env.step("proceed")
+                    sl.steps += 1
+                    continue
 
-            ctx = sl.state.get("context") or {}
-            cur_act = int(ctx.get("act", sl.state.get("act", 1)))
-            cur_fl = int(ctx.get("floor", sl.state.get("floor", 0)))
-            cur_total_fl = (cur_act - 1) * 17 + cur_fl
-            cur_room = str(ctx.get("room_type", "Monster"))
-            p = sl.state.get("player") or {}
-            cur_hp = int(p.get("hp", 50))
-            max_hp = max(1, int(p.get("max_hp", 80)))
-            dec = str(sl.state.get("decision") or "other")
+                ctx = sl.state.get("context") or {}
+                cur_act = int(ctx.get("act", sl.state.get("act", 1)))
+                cur_fl = int(ctx.get("floor", sl.state.get("floor", 0)))
+                cur_total_fl = (cur_act - 1) * 17 + cur_fl
+                cur_room = str(ctx.get("room_type", "Monster"))
+                p = sl.state.get("player") or {}
+                cur_hp = int(p.get("hp", 50))
+                max_hp = max(1, int(p.get("max_hp", 80)))
+                dec = str(sl.state.get("decision") or "other")
 
-            # Snapshot Act 1 Boss / Act 2 / Act 3 map points for Failure-Driven Restarts
-            if (
-                self.allow_debug
-                and dec == "map_select"
-                and cur_total_fl >= 15
-                and cur_total_fl != sl.last_saved_floor
-            ):
-                sl.last_saved_floor = cur_total_fl
-                sv = sl.env.send({"cmd": "write_continue_save", "path": str(sl.tmp_save)})
-                if sv.get("success") and sl.tmp_save.exists():
-                    try:
-                        sl.latest_save_json = sl.tmp_save.read_text(encoding="utf-8")
-                    except Exception:
-                        pass
+                # Anti-loop guard for repeatable STS2 events / shops (prevents 1,800-step single-slot stragglers!)
+                if dec in ("event_choice", "shop", "rest_site"):
+                    rkey = (cur_total_fl, dec)
+                    if rkey == sl.noncombat_repeat_key:
+                        sl.noncombat_repeat_cnt += 1
+                    else:
+                        sl.noncombat_repeat_key = rkey
+                        sl.noncombat_repeat_cnt = 1
+                    if sl.noncombat_repeat_cnt >= 10:
+                        if dec == "event_choice":
+                            opts = [o for o in (sl.state.get("options") or []) if not o.get("is_locked")]
+                            if opts:
+                                sl.state = sl.env.step("choose_option", {"option_index": int(opts[-1]["index"])})
+                            else:
+                                sl.state = sl.env.step("leave_room")
+                        else:
+                            sl.state = sl.env.step("leave_room")
+                        sl.steps += 1
+                        continue
+                else:
+                    sl.noncombat_repeat_key = (-1, "")
+                    sl.noncombat_repeat_cnt = 0
 
-            # Clean floor / act clear progress rewards
-            if cur_total_fl > sl.prev_total_fl and sl.ep_steps:
-                r_prog = 0.30 + (0.15 if sl.prev_room_type == "Elite" else 0.0)
-                prev_act = (sl.prev_total_fl // 17) + 1
-                if cur_act > prev_act:
-                    r_prog += 4.0 if cur_act == 2 else 6.0
-                sl.ep_steps[-1]["r"] += r_prog
-            sl.prev_total_fl = cur_total_fl
+                # Snapshot Act 1 Boss / Act 2 / Act 3 map points for Failure-Driven Restarts
+                if (
+                    self.allow_debug
+                    and dec == "map_select"
+                    and cur_total_fl >= 15
+                    and cur_total_fl != sl.last_saved_floor
+                ):
+                    sl.last_saved_floor = cur_total_fl
+                    sv = sl.env.send({"cmd": "write_continue_save", "path": str(sl.tmp_save)})
+                    if sv.get("success") and sl.tmp_save.exists():
+                        try:
+                            sl.latest_save_json = sl.tmp_save.read_text(encoding="utf-8")
+                        except Exception:
+                            pass
 
-            # End-of-combat clean HP preservation shaping (once per combat!)
-            if dec == "combat_play":
-                sl.in_combat_prev = True
-                sl.prev_room_type = cur_room
-            elif sl.in_combat_prev:
-                sl.in_combat_prev = False
-                if sl.ep_steps:
-                    sl.ep_steps[-1]["r"] += 0.45 * (cur_hp / max_hp)
+                # Clean floor / act clear progress rewards
+                if cur_total_fl > sl.prev_total_fl and sl.ep_steps:
+                    r_prog = 0.30 + (0.15 if sl.prev_room_type == "Elite" else 0.0)
+                    prev_act = (sl.prev_total_fl // 17) + 1
+                    if cur_act > prev_act:
+                        r_prog += 4.0 if cur_act == 2 else 6.0
+                    sl.ep_steps[-1]["r"] += r_prog
+                sl.prev_total_fl = cur_total_fl
 
-            # Fast-forward strictly dominant reward_screen actions (free Gold / free Relic / open Card Reward)
-            auto = maybe_auto_step_trivial_reward(sl.state, self.meta)
-            if auto is not None:
-                sl.state = sl.env.step(*auto)
-                sl.steps += 1
-                continue
+                # End-of-combat clean HP preservation shaping (once per combat!)
+                if dec == "combat_play":
+                    sl.in_combat_prev = True
+                    sl.prev_room_type = cur_room
+                elif sl.in_combat_prev:
+                    sl.in_combat_prev = False
+                    if sl.ep_steps:
+                        sl.ep_steps[-1]["r"] += 0.45 * (cur_hp / max_hp)
 
-            sl.pending_obs = encode_v4_obs(sl.state, self.meta, self.vocab)
-            return
+                # Fast-forward strictly dominant reward_screen actions (free Gold / free Relic / open Card Reward)
+                auto = maybe_auto_step_trivial_reward(sl.state, self.meta)
+                if auto is not None:
+                    sl.state = sl.env.step(*auto)
+                    sl.steps += 1
+                    continue
 
-        sl.pending_obs = None
+                sl.pending_obs = encode_v4_obs(sl.state, self.meta, self.vocab)
+                return
+
+            sl.pending_obs = None
+        except Exception as ex:
+            print(f"  [WARN] slot advance timeout/crash on {sl.seed} step {sl.steps}: {ex}; respawning", flush=True)
+            self._respawn_slot(sl)
 
     def run_batch(
         self,
@@ -309,7 +361,7 @@ class VectorSts2Pool:
                         "steps": sl.steps,
                         "errors": sl.errors,
                     })
-                    if len(summaries) % 200 == 0:
+                    if len(summaries) % 50 == 0:
                         print(
                             f"  [progress] {len(summaries)}/{len(jobs)} runs | "
                             f"{len(transitions)} steps | avg_fl={sum(s['total_floor'] for s in summaries)/len(summaries):.2f}",
@@ -351,9 +403,13 @@ class VectorSts2Pool:
 
             def _step_one(t: tuple[_SlotState, str, dict[str, Any] | None]) -> None:
                 sl, cmd, act_args = t
-                sl.state = sl.env.step(cmd, act_args)
-                sl.steps += 1
-                self._advance_until_decision(sl)
+                try:
+                    sl.state = sl.env.step(cmd, act_args)
+                    sl.steps += 1
+                    self._advance_until_decision(sl)
+                except Exception as ex:
+                    print(f"  [WARN] slot step timeout/crash on {sl.seed} ({cmd}): {ex}; respawning", flush=True)
+                    self._respawn_slot(sl)
 
             list(self._io_pool.map(_step_one, step_tasks))
 
