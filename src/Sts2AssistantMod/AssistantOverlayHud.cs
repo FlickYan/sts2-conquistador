@@ -8,8 +8,8 @@ namespace Sts2AssistantMod;
 
 /// <summary>
 /// Floating collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
-/// Provides interactive No-SL / SL mode switch, 6-dimension deck breakdown toggle,
-/// post-run review log toggle, live expected win rate, and community slang ratings.
+/// Supports Card Rewards, Shop (with STS2 steep removal-cost warning), Rest Site (Rest vs Top-3 Smith),
+/// Map Branch Recommendations, Combat Play Advice, No-SL / SL mode switch, and 6-dimension breakdown.
 /// </summary>
 public sealed class AssistantOverlayHud : CanvasLayer
 {
@@ -22,7 +22,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private readonly Label _headerLabel;
     private readonly RichTextLabel _contentLabel;
     private bool _collapsed;
-    private string _lastSectionText = "等待进入选牌或战斗...";
+    private string _lastSectionText = "等待进入选牌、商店、火堆或战斗...";
 
     public AssistantOverlayHud()
     {
@@ -31,16 +31,16 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _panel = new PanelContainer
         {
             Position = new Vector2(18, 86),
-            CustomMinimumSize = new Vector2(360, 48),
+            CustomMinimumSize = new Vector2(380, 48),
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
 
         var rootBox = new VBoxContainer();
         rootBox.AddThemeConstantOverride("separation", 6);
 
-        // Top bar: Title + Collapse button
         var topBar = new HBoxContainer();
-        _headerLabel = new Label { Text = "STS2 AI 爬塔助手" };
+        string engineTag = InGameEvaluator.NeuralEngine != null ? "Neural" : "解析式";
+        _headerLabel = new Label { Text = $"STS2 AI 爬塔助手 [{engineTag}]" };
         _collapseBtn = new Button { Text = "收起" };
         _collapseBtn.Pressed += ToggleCollapse;
         topBar.AddChild(_headerLabel);
@@ -50,7 +50,6 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _body = new VBoxContainer();
         _body.AddThemeConstantOverride("separation", 6);
 
-        // Toggle switches row: [No-SL / SL] [六维拆解] [复盘日志]
         var btnRow = new HBoxContainer();
         _modeBtn = new Button();
         _modeBtn.Pressed += ToggleAssistMode;
@@ -67,7 +66,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         {
             BbcodeEnabled = true,
             FitContent = true,
-            CustomMinimumSize = new Vector2(344, 120),
+            CustomMinimumSize = new Vector2(364, 130),
             ScrollActive = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
@@ -123,7 +122,8 @@ public sealed class AssistantOverlayHud : CanvasLayer
     public void ShowCardRewardRatings(DeckEvalResult baseEval, List<CardOptionRating> ratings)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]当前预期胜率:[/b] [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]  (跳过基准)");
+        string src = baseEval.IsNeural ? "神经网络" : "解析式";
+        sb.AppendLine($"[b]当前预期胜率 ({src}):[/b] [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]  (跳过基准)");
         sb.AppendLine("[b]动态选牌评级:[/b]");
 
         foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
@@ -143,6 +143,68 @@ public sealed class AssistantOverlayHud : CanvasLayer
             sb.AppendLine(FormatCurrentDimensions(baseEval));
         }
 
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    public void ShowShopRecommendations(DeckEvalResult baseEval, int gold, List<ShopRecommendation> items)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"[b]商店决策推荐[/b]  |  金币 [color=#FFD700]{gold}G[/color]  |  基准胜率 {baseEval.ExpectedWinRate * 100.0:F1}%");
+        if (items.Count == 0)
+        {
+            sb.AppendLine("[color=#B0BEC5]当前无推荐可购项，建议保留金币。[/color]");
+        }
+        else
+        {
+            foreach (var it in items)
+            {
+                sb.AppendLine($"• [b]{it.Label}[/b] → [color={it.ColorHex}][b]{it.Badge}[/b][/color]  [color=#B0BEC5]({it.Note})[/color]");
+            }
+        }
+
+        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
+        {
+            sb.AppendLine();
+            sb.AppendLine(FormatCurrentDimensions(baseEval));
+        }
+
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    public void ShowRestSiteRecommendations(DeckEvalResult baseEval, RestRecommendation rec)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"[b]火堆决策推荐[/b]  |  基准胜率 [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]");
+        string col = rec.PreferRest ? "#FF9800" : "#4CAF50";
+        sb.AppendLine($"[color={col}][b]{rec.Reason}[/b][/color]");
+        if (rec.TopUpgrades.Count > 0)
+        {
+            sb.AppendLine("[b]推荐升级排序:[/b]");
+            foreach (var u in rec.TopUpgrades)
+            {
+                sb.AppendLine($"• [b]{u.CardTitle}[/b] → [color={u.ColorHex}][b]{u.Badge}[/b][/color]");
+            }
+        }
+
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    public void ShowMapRecommendations(DeckEvalResult eval, List<MapBranchRecommendation> branches)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"[b]地图路线推荐[/b]  |  当前预期胜率 [color=#FFD700]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
+        foreach (var b in branches)
+        {
+            sb.AppendLine($"• [b]{b.PointType}[/b] {b.CoordText}  [color=#90CAF9]({b.Note})[/color]");
+        }
+        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
+        {
+            sb.AppendLine();
+            sb.AppendLine(FormatCurrentDimensions(eval));
+        }
         _lastSectionText = sb.ToString();
         RefreshDisplay();
     }
@@ -167,10 +229,15 @@ public sealed class AssistantOverlayHud : CanvasLayer
         var pcs = player.PlayerCombatState;
         if (CombatManager.Instance.IsInProgress && pcs?.DrawPile?.Cards != null)
         {
+            string playAdvice = InGameEvaluator.RecommendCombatTurn(player);
+            if (!string.IsNullOrEmpty(playAdvice))
+            {
+                sb.AppendLine($"[color=#A5D6A7]{playAdvice}[/color]");
+            }
+
             var drawCards = pcs.DrawPile.Cards.Where(c => c != null).ToList();
             if (AssistantModEntry.Settings.AssistMode == AssistMode.SL)
             {
-                // SL mode: reveals next 5 cards in actual draw order
                 var nextFive = drawCards.Take(5).Select(c =>
                 {
                     try { return string.IsNullOrWhiteSpace(c.Title) ? c.Id.Entry : c.Title; }
@@ -180,7 +247,6 @@ public sealed class AssistantOverlayHud : CanvasLayer
             }
             else
             {
-                // Strict No-SL mode: ONLY unordered counts (attack / skill / power), NEVER order!
                 int atk = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Attack);
                 int skl = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Skill);
                 int pwr = drawCards.Count(c => c.Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Power);

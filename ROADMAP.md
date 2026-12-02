@@ -102,14 +102,16 @@
 - [ ] 里程碑指标：Ironclad A10 严格 No-SL 胜率显著超越现有零搜索 SOTA（15.6%），持续向高胜率与高连胜迭代。
 - [ ] 版本热更新验证：模拟/实测官方平衡补丁更新后，基于元数据 Diff + 增量微调快速恢复胜率。
 
-### Phase 4：游戏内置辅助 Mod 与复盘系统（UI 叠加层原型已实机部署，待接入 Phase 3 神经网络权重）
+### Phase 4：游戏内置辅助 Mod 与复盘系统（纯 C# 神经网络推理器与多场景推荐已就绪）
 - [x] **辅助模式双档设置开关（No-SL / SL）**：已实现交互式 HUD 按钮实时切换并持久化至 `settings.json`（No-SL 仅展示无序抽牌堆统计，SL 档展示抽牌堆顶 5 张牌序）。
-- [x] **Godot 4.5 游戏内 UI 叠加层原型（已部署至本机 Mac Steam）**：
-  - 通过原生 `[ModInitializer]` 与 Harmony 挂载 `NRun._Ready` / `NCardRewardSelectionScreen.ShowScreen` / `NRun.ShowGameOverScreen`；
+- [x] **纯 C# 零依赖神经网络推理引擎（`NeuralValueEngine.cs`）**：完整实现与 PyTorch `Sts2EntityValueNet` 对齐的 Float32 前向计算（`LayerNorm` / `GELU` / Pre-LN `TransformerEncoder` / `MultiheadAttention` 池化），通过 `.sts2w` 二进制权重热加载（`scripts/export_weights_for_mod.py`）。
+- [x] **Godot 4.5 游戏内 UI 叠加层（已覆盖 5 大场景）**：
   - 选牌界面实时展示量化胜率变化 + SABC + 社区黑话（`神中神 / 夯 / 稳健 / 看情况 / 路边 / 基米`）；
-  - 面板内置 `[收起/展开]`、`[档位: No-SL/SL]`、`[六维: 关/开]`、`[复盘: 开/关]` 按钮，对局结束自动导出 Markdown 复盘报告至 `reviews/`；
-  - 配套跨平台（macOS / Windows）一键构建与部署脚本 `scripts/deploy_mod.py`。
-- [ ] 将 Phase 3 训练完成的高胜率神经网络权重导出为纯 C# 推理权重并热接入 `InGameEvaluator`，并扩展地图路线高亮与战斗出牌建议/托管模式。
+  - **商店场景**：评估买牌、遗物、药水与删牌，内置 **STS2 高价删牌规律**（非诅咒删牌 $\ge 175\text{G}/200\text{G}$ 自动提示优先买遗物/强牌/药水，避免盲目仿照 1 代强追无限流）；
+  - **火堆场景**：自动权衡睡觉回血 vs 锻造升级，按反事实 $\Delta WR$ 列出 Top-3 推荐升级牌；
+  - **地图与战斗场景**：切回地图展示下一层分支推荐，战斗回合展示出牌建议与 No-SL/SL 抽牌堆信息；
+  - 对局结束自动导出 Markdown 复盘报告至 `reviews/`，配套跨平台（macOS / Windows）一键部署脚本 `scripts/deploy_mod.py`。
+- [ ] 待云端 v2/v3 权重收敛后导出 `entity_value.sts2w` 部署实测，并在 Steam 客户端内微调 UI 布局与字号。
 
 ---
 
@@ -118,6 +120,18 @@
 ### Phase 5：全角色扩展（数据导入与无头验证已全部就绪，暂不启动训练）
 - [x] 已完成其余角色（**静默猎手 Silent、故障机器人 Defect、储君 Regent、亡灵契约师 Necrobinder**，以及 `v0.114.0` 中的第 6 角色 **愚者 Fool**）的全量数据导入、机制标签拆解与固定 200 局 A10 / 100 局 A0 评测种子清单生成（`data/characters/`，并已同步至 Modal `sts2-gamebin:/characters`）。
 - [x] 已在无头引擎中升级动态角色加载并全部通过严格 No-SL A10 冒烟验证（`tests/test_all_characters_nosl.py`，含 Defect 充能球、Regent 星辉、Necrobinder 傀儡 Osty 专属观测字段）。
+- [x] 死亡归因与决策诊断脚本（`scripts/analyze_run_diagnostics.py`）支持按角色分层统计致死怪物/精英/Boss、卡组膨胀度、STS2 高价删牌经济与事件损益。
+- [ ] 后续分角色独立训练与跨角色迁移：每个角色分别建立专属致死怪对策与最优卡组厚度策略。
+
+### Phase 6：新模式扩展（极速 Blitz / 恐惧 Dread）
+- [x] 协议已预留 `game_mode` 特征通道。
+- [ ] 适配 Blitz（快节奏规则）与 Dread（高风险诅咒规则）的专属宏观节奏评估。
+
+### Phase 7：多人联机（Co-op）辅助与教学
+- [x] 协议已预留 `players[]` 阵营状态数组及事件诊断 `coop_shared_vote_candidate` 字段。
+- [ ] 适配多人模式下怪物血量与特性差异；
+- [ ] **联机遗物分配/抢夺博弈**：对比遗物对各队友卡组的 $\Delta WR$ 边际收益给出最优归属推荐；
+- [ ] **多人共同决策事件（Shared-Vote Events）**：针对需要全队达成一致选择同一选项的事件，联合评估全队期望收益并给出团队最优共识选项。
 - [ ] 待 Ironclad A10 训练体系成熟后，逐个启动其余角色的独立 No-SL 训练。
 
 ### Phase 6：新游戏模式适配

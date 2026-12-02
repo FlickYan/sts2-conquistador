@@ -602,12 +602,35 @@ def train_macro_gpu(
 
     out_p = Path(out_ckpt)
     out_p.parent.mkdir(parents=True, exist_ok=True)
+    sd_cpu = best_sd or {k: v.detach().cpu() for k, v in model.state_dict().items()}
     payload = {
         "config": {"d_model": 128, "n_heads": 4, "n_layers": 2},
-        "state_dict": best_sd or {k: v.detach().cpu() for k, v in model.state_dict().items()},
+        "state_dict": sd_cpu,
     }
     torch.save(payload, out_p)
     torch.save(payload, out_p.parent / "entity_value_v2_latest.pt")
+
+    # Also auto-export pure-C# `.sts2w` binary weights for Sts2AssistantMod
+    try:
+        import struct
+
+        sts2w_path = out_p.parent / "entity_value_v2_latest.sts2w"
+        card_dim = int(sd_cpu["card_proj.0.weight"].shape[1])
+        global_dim = int(sd_cpu["global_proj.0.weight"].shape[1])
+        with sts2w_path.open("wb") as fh:
+            fh.write(b"S2VN")
+            fh.write(struct.pack("<7i", 1, card_dim, global_dim, 128, 4, 2, len(sd_cpu)))
+            for k, tensor in sd_cpu.items():
+                t = tensor.detach().cpu().contiguous().to(torch.float32)
+                kb = k.encode("utf-8")
+                fh.write(struct.pack("<i", len(kb)))
+                fh.write(kb)
+                fh.write(struct.pack("<i", len(t.shape)))
+                for dim in t.shape:
+                    fh.write(struct.pack("<i", int(dim)))
+                fh.write(t.numpy().tobytes())
+    except Exception:
+        pass
     runs_vol.commit()
     return {
         "status": "ok",

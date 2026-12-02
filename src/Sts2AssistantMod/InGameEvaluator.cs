@@ -1,5 +1,8 @@
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -7,6 +10,8 @@ namespace Sts2AssistantMod;
 
 public sealed record DeckEvalResult(
     double ExpectedWinRate,
+    double CompositeScore,
+    bool IsNeural,
     Dictionary<string, double> Dimensions
 );
 
@@ -21,14 +26,44 @@ public sealed record CardOptionRating(
     Dictionary<string, double> DimDeltas
 );
 
+public sealed record ShopRecommendation(
+    string Label,
+    int GoldCost,
+    double DeltaScore,
+    string Badge,
+    string ColorHex,
+    string Note
+);
+
+public sealed record RestRecommendation(
+    bool PreferRest,
+    string Reason,
+    List<CardOptionRating> TopUpgrades
+);
+
+public sealed record MapBranchRecommendation(
+    string CoordText,
+    string PointType,
+    double Score,
+    string Note
+);
+
 /// <summary>
-/// Pure C# version-adaptive Dynamic Deck Evaluator running directly on live STS2 models.
-/// Reads live DynamicVars, Keywords, Rarity, TargetType, and EnergyCost with zero hardcoded card tables.
-/// Ready to load exported Neural Value weights once Phase 3 checkpoints are exported.
+/// Pure C# version-adaptive Dynamic Deck & Scene Evaluator running directly on live STS2 models.
+/// Uses NeuralValueEngine (.sts2w) automatically when weights are present, while always computing
+/// the 6-dimension explainability breakdown and covering Card Rewards, Shop, Rest Site, Map, and Combat.
 /// </summary>
 public static class InGameEvaluator
 {
+    public static NeuralValueEngine? NeuralEngine { get; set; }
+
     private static double Sigmoid(double x) => x >= 0 ? 1.0 / (1.0 + Math.Exp(-x)) : Math.Exp(x) / (1.0 + Math.Exp(x));
+
+    private static string SafeTitle(CardModel c)
+    {
+        try { return string.IsNullOrWhiteSpace(c.Title) ? c.Id.Entry : c.Title; }
+        catch { return c.Id.Entry; }
+    }
 
     private static double GetVar(CardModel c, params string[] names)
     {
@@ -107,7 +142,7 @@ public static class InGameEvaluator
         };
     }
 
-    public static DeckEvalResult EvaluateDeck(RunState runState, Player player, IReadOnlyList<CardModel> deck)
+    public static DeckEvalResult EvaluateDeck(RunState runState, Player player, IReadOnlyList<CardModel> deck, int goldDelta = 0)
     {
         var act = runState.CurrentActIndex + 1;
         var floor = runState.ActFloor;
@@ -130,19 +165,33 @@ public static class InGameEvaluator
             foreach (var kv in contrib) sums[kv.Key] += kv.Value;
         }
 
-        var ideal = 16.0 + 4.0 * Math.Max(0, act - 1);
-        var bloat = Math.Max(0.0, (n - ideal) / 18.0);
-        var norm = Math.Sqrt(n / 12.0);
+        // STS2 decks naturally run slightly thicker than STS1 infinite decks
+        var ideal = 19.0 + 4.0 * Math.Max(0, act - 1);
+        var bloat = Math.Max(0.0, (n - ideal) / 20.0);
+        var norm = Math.Sqrt(n / 13.0);
 
         var dims = new Dictionary<string, double>
         {
-            ["frontload"] = Sigmoid((sums["frontload"] / norm) * 0.55 - 1.15 - 0.5 * bloat),
+            ["frontload"] = Sigmoid((sums["frontload"] / norm) * 0.55 - 1.15 - 0.45 * bloat),
             ["aoe"] = Sigmoid((sums["aoe"] / Math.Max(1.0, norm * 0.8)) * 0.9 - 0.85),
-            ["defense"] = Sigmoid((sums["defense"] / norm) * 0.60 - 1.15 - 0.5 * bloat),
-            ["cycle"] = Sigmoid((sums["cycle"] / norm) * 0.85 - 0.55 - 0.6 * bloat - 0.08 * Math.Max(0, highCost - 4)),
+            ["defense"] = Sigmoid((sums["defense"] / norm) * 0.60 - 1.15 - 0.45 * bloat),
+            ["cycle"] = Sigmoid((sums["cycle"] / norm) * 0.85 - 0.55 - 0.55 * bloat - 0.08 * Math.Max(0, highCost - 4)),
             ["scaling"] = Sigmoid((sums["scaling"] / Math.Max(1.0, norm * 0.85)) * 0.70 - 1.05),
             ["boss_tech"] = Sigmoid((sums["boss_tech"] / Math.Max(1.0, norm * 0.85)) * 0.60 - 1.10),
         };
+
+        if (NeuralEngine != null)
+        {
+            try
+            {
+                var ns = NeuralEngine.EvaluateLiveState(runState, player, deck, goldDelta);
+                return new DeckEvalResult(ns.WinProb, ns.Composite, true, dims);
+            }
+            catch
+            {
+                // Safe fallback to analytical model if any live field is unexpected
+            }
+        }
 
         var deckScore = act <= 1
             ? dims["frontload"] * 0.34 + dims["aoe"] * 0.14 + dims["defense"] * 0.24 + dims["cycle"] * 0.12 + dims["scaling"] * 0.10 + dims["boss_tech"] * 0.06
@@ -155,7 +204,7 @@ public static class InGameEvaluator
         var hpRatio = (double)hp / maxHp;
         var relicScore = Math.Min(0.28, (player.Relics?.Count ?? 0) * 0.028);
         var potScore = Math.Min(0.10, (player.Potions?.Count(p => p != null) ?? 0) * 0.04);
-        var goldScore = Math.Min(0.08, player.Gold / 2500.0);
+        var goldScore = Math.Min(0.08, Math.Max(0, player.Gold + goldDelta) / 2500.0);
         var progress = (act - 1) * 0.22 + (floor / 50.0) * 0.15;
 
         var logit =
@@ -169,7 +218,15 @@ public static class InGameEvaluator
             - Math.Max(0, basics - 5) * 0.03
             - 0.14 * asc;
 
-        return new DeckEvalResult(Sigmoid(logit), dims);
+        var wr = Sigmoid(logit);
+        return new DeckEvalResult(wr, wr, false, dims);
+    }
+
+    private static double EffectiveDelta(DeckEvalResult cand, DeckEvalResult baseline)
+    {
+        double dwr = cand.ExpectedWinRate - baseline.ExpectedWinRate;
+        if (!cand.IsNeural || Math.Abs(dwr) >= 0.002) return dwr;
+        return cand.CompositeScore - baseline.CompositeScore;
     }
 
     public static (DeckEvalResult BaseEval, List<CardOptionRating> Ratings) RateCardOptions(
@@ -188,21 +245,17 @@ public static class InGameEvaluator
             candDeck.AddRange(baseDeck);
             candDeck.Add(card);
             var ev = EvaluateDeck(runState, player, candDeck);
-            var dwr = ev.ExpectedWinRate - baseEval.ExpectedWinRate;
-            var tier = formatter.Classify(dwr);
-            var badge = formatter.FormatBadge(dwr);
+            var delta = EffectiveDelta(ev, baseEval);
+            var tier = formatter.Classify(delta);
+            var badge = formatter.FormatBadge(delta);
             var deltas = new Dictionary<string, double>();
             foreach (var kv in baseEval.Dimensions)
                 deltas[kv.Key] = ev.Dimensions[kv.Key] - kv.Value;
 
-            string title;
-            try { title = string.IsNullOrWhiteSpace(card.Title) ? card.Id.Entry : card.Title; }
-            catch { title = card.Id.Entry; }
-
             list.Add(new CardOptionRating(
                 card.Id.ToString(),
-                title,
-                dwr,
+                SafeTitle(card),
+                delta,
                 tier.Grade,
                 tier.Slang,
                 badge,
@@ -210,5 +263,330 @@ public static class InGameEvaluator
                 deltas));
         }
         return (baseEval, list);
+    }
+
+    /// <summary>Evaluate stocked shop cards, card removal (accounting for STS2 steep removal cost >= 175G), relics, and potions.</summary>
+    public static (DeckEvalResult BaseEval, List<ShopRecommendation> Items) RateShop(
+        RunState runState,
+        Player player,
+        MerchantInventory inv,
+        RatingFormatter formatter)
+    {
+        var baseDeck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
+        var baseEval = EvaluateDeck(runState, player, baseDeck);
+        var recs = new List<ShopRecommendation>();
+        int gold = player.Gold;
+
+        // 1. Stocked cards affordable right now
+        foreach (var entry in inv.CharacterCardEntries.Concat(inv.ColorlessCardEntries))
+        {
+            var card = entry.CreationResult?.Card;
+            if (!entry.IsStocked || card == null || entry.Cost > gold) continue;
+
+            CardModel evalCard = card;
+            try
+            {
+                var fresh = ModelDb.GetById<CardModel>(card.Id).ToMutable();
+                for (int u = 0; u < card.CurrentUpgradeLevel; u++)
+                {
+                    fresh.UpgradeInternal();
+                    fresh.FinalizeUpgradeInternal();
+                }
+                evalCard = fresh;
+            }
+            catch { }
+
+            var candDeck = new List<CardModel>(baseDeck.Count + 1);
+            candDeck.AddRange(baseDeck);
+            candDeck.Add(evalCard);
+            var ev = EvaluateDeck(runState, player, candDeck, goldDelta: -entry.Cost);
+            var delta = EffectiveDelta(ev, baseEval);
+            var tier = formatter.Classify(delta);
+            string saleTag = entry.IsOnSale ? "打折 " : "";
+            recs.Add(new ShopRecommendation(
+                $"[买牌] {SafeTitle(card)}",
+                entry.Cost,
+                delta,
+                formatter.FormatBadge(delta),
+                tier.ColorHex,
+                $"{saleTag}{entry.Cost}G"));
+        }
+
+        // 2. Card Removal — incorporates STS2 escalating removal cost economics!
+        var removal = inv.CardRemovalEntry;
+        if (removal != null && removal.IsStocked && removal.Cost <= gold && baseDeck.Count > 5)
+        {
+            CardModel? worstCard = null;
+            double bestRemDelta = -1e9;
+            for (int i = 0; i < baseDeck.Count; i++)
+            {
+                var cand = new List<CardModel>(baseDeck.Count - 1);
+                for (int j = 0; j < baseDeck.Count; j++) if (j != i) cand.Add(baseDeck[j]);
+                var ev = EvaluateDeck(runState, player, cand, goldDelta: -removal.Cost);
+                double d = EffectiveDelta(ev, baseEval);
+                if (d > bestRemDelta)
+                {
+                    bestRemDelta = d;
+                    worstCard = baseDeck[i];
+                }
+            }
+
+            if (worstCard != null)
+            {
+                bool isCurse = worstCard.Type is CardType.Curse or CardType.Status;
+                // STS2 domain rule: when removal >= 175G (especially >= 200G), penalize non-curse removal
+                // because relics/strong cards/potions give higher value per gold than thinning in STS2.
+                double costPenalty = 0.0;
+                string econNote = $"{removal.Cost}G";
+                if (!isCurse && removal.Cost >= 200)
+                {
+                    costPenalty = 0.025;
+                    econNote = $"{removal.Cost}G · 删牌过贵,优先买遗物/强牌/药水";
+                }
+                else if (!isCurse && removal.Cost >= 175)
+                {
+                    costPenalty = 0.015;
+                    econNote = $"{removal.Cost}G · 偏贵,权衡遗物与药水";
+                }
+                double adjDelta = bestRemDelta - costPenalty;
+                var tier = formatter.Classify(adjDelta);
+                recs.Add(new ShopRecommendation(
+                    $"[删牌] {SafeTitle(worstCard)}",
+                    removal.Cost,
+                    adjDelta,
+                    formatter.FormatBadge(adjDelta),
+                    tier.ColorHex,
+                    econNote));
+            }
+        }
+
+        // 3. Stocked Relics
+        foreach (var r in inv.RelicEntries)
+        {
+            if (!r.IsStocked || r.Model == null || r.Cost > gold) continue;
+            // Relics carry high long-term compounding value in STS2
+            double estDelta = 0.022 - (r.Cost / 12000.0);
+            var tier = formatter.Classify(estDelta);
+            recs.Add(new ShopRecommendation(
+                $"[遗物] {r.Model.Id.Entry}",
+                r.Cost,
+                estDelta,
+                formatter.FormatBadge(estDelta),
+                tier.ColorHex,
+                $"{r.Cost}G"));
+        }
+
+        // 4. Stocked Potions if open slot
+        int curPots = player.Potions?.Count(p => p != null) ?? 0;
+        int maxPots = Math.Max(2, player.MaxPotionCount);
+        if (curPots < maxPots)
+        {
+            foreach (var p in inv.PotionEntries)
+            {
+                if (!p.IsStocked || p.Model == null || p.Cost > gold) continue;
+                double estDelta = 0.012 - (p.Cost / 10000.0);
+                var tier = formatter.Classify(estDelta);
+                recs.Add(new ShopRecommendation(
+                    $"[药水] {p.Model.Id.Entry}",
+                    p.Cost,
+                    estDelta,
+                    formatter.FormatBadge(estDelta),
+                    tier.ColorHex,
+                    $"{p.Cost}G (有空槽)"));
+            }
+        }
+
+        return (baseEval, recs.OrderByDescending(x => x.DeltaScore).Take(6).ToList());
+    }
+
+    /// <summary>Evaluate Rest Site: Rest HP recovery vs Top-3 Smith upgrades by counterfactual ΔWR.</summary>
+    public static (DeckEvalResult BaseEval, RestRecommendation Rec) RateRestSite(
+        RunState runState,
+        Player player,
+        RatingFormatter formatter)
+    {
+        var baseDeck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
+        var baseEval = EvaluateDeck(runState, player, baseDeck);
+        var hp = player.Creature?.CurrentHp ?? 50;
+        var maxHp = Math.Max(1, player.Creature?.MaxHp ?? 80);
+        double hpRatio = (double)hp / maxHp;
+        int floor = runState.ActFloor;
+
+        bool preferRest = hpRatio < 0.45 || (floor >= 13 && hpRatio < 0.62);
+        string reason = preferRest
+            ? $"血量偏低 ({hp}/{maxHp}, {hpRatio * 100:F0}%) → 推荐先睡觉回血"
+            : $"血量健康 ({hp}/{maxHp}, {hpRatio * 100:F0}%) → 推荐锻造升级";
+
+        var seenIds = new HashSet<string>();
+        var upgrades = new List<CardOptionRating>();
+        for (int i = 0; i < baseDeck.Count; i++)
+        {
+            var c = baseDeck[i];
+            if (!c.IsUpgradable) continue;
+            string dedupKey = $"{c.Id}:{c.CurrentUpgradeLevel}";
+            if (!seenIds.Add(dedupKey)) continue;
+
+            try
+            {
+                var up = ModelDb.GetById<CardModel>(c.Id).ToMutable();
+                for (int u = 0; u <= c.CurrentUpgradeLevel; u++)
+                {
+                    up.UpgradeInternal();
+                    up.FinalizeUpgradeInternal();
+                }
+                var cand = new List<CardModel>(baseDeck);
+                cand[i] = up;
+                var ev = EvaluateDeck(runState, player, cand);
+                double delta = EffectiveDelta(ev, baseEval);
+                var tier = formatter.Classify(delta);
+                var dimDeltas = new Dictionary<string, double>();
+                foreach (var kv in baseEval.Dimensions)
+                    dimDeltas[kv.Key] = ev.Dimensions[kv.Key] - kv.Value;
+
+                upgrades.Add(new CardOptionRating(
+                    c.Id.ToString(),
+                    SafeTitle(c) + "+",
+                    delta,
+                    tier.Grade,
+                    tier.Slang,
+                    formatter.FormatBadge(delta),
+                    tier.ColorHex,
+                    dimDeltas));
+            }
+            catch { }
+        }
+
+        var topUpgrades = upgrades.OrderByDescending(u => u.DeltaWinRate).Take(3).ToList();
+        return (baseEval, new RestRecommendation(preferRest, reason, topUpgrades));
+    }
+
+    /// <summary>Score next reachable Map branches based on current HP, potions, gold, and deck strength.</summary>
+    public static List<MapBranchRecommendation> RateMapBranches(RunState runState, Player player)
+    {
+        var results = new List<MapBranchRecommendation>();
+        try
+        {
+            var map = runState.Map;
+            if (map == null) return results;
+
+            IEnumerable<MapPoint> nextPoints;
+            if (runState.CurrentMapCoord.HasValue)
+            {
+                var cur = map.GetPoint(runState.CurrentMapCoord.Value);
+                nextPoints = cur?.Children ?? Enumerable.Empty<MapPoint>();
+            }
+            else
+            {
+                nextPoints = map.GetPointsInRow(0);
+            }
+
+            var hp = player.Creature?.CurrentHp ?? 50;
+            var maxHp = Math.Max(1, player.Creature?.MaxHp ?? 80);
+            double hpRatio = (double)hp / maxHp;
+            int gold = player.Gold;
+            int pots = player.Potions?.Count(p => p != null) ?? 0;
+
+            foreach (var pt in nextPoints)
+            {
+                if (pt == null) continue;
+                var ptype = pt.PointType.ToString();
+                double score = 0.0;
+                string note = "";
+
+                switch (pt.PointType)
+                {
+                    case MapPointType.Elite:
+                        score = hpRatio >= 0.68 ? 1.8 + 0.3 * pots : (hpRatio >= 0.52 ? 0.6 : -1.5);
+                        note = hpRatio >= 0.68 ? "状态健康,打精英滚雪球" : "血量偏低,打精英风险大";
+                        break;
+                    case MapPointType.RestSite:
+                        score = hpRatio < 0.55 ? 2.1 : 1.15;
+                        note = hpRatio < 0.55 ? "急需回血保命" : "可锻造升级核心牌";
+                        break;
+                    case MapPointType.Shop:
+                        score = gold >= 240 ? 1.45 : (gold >= 150 ? 0.75 : -0.4);
+                        note = gold >= 240 ? $"金币充足({gold}G)" : $"金币偏少({gold}G)";
+                        break;
+                    case MapPointType.Treasure:
+                        score = 1.6;
+                        note = "免费遗物";
+                        break;
+                    case MapPointType.Unknown:
+                        score = 0.85;
+                        note = "事件/未知格";
+                        break;
+                    case MapPointType.Monster:
+                        score = 0.95;
+                        note = "常规战斗拿牌与金币";
+                        break;
+                    case MapPointType.Boss:
+                        score = 1.0;
+                        note = "关底 Boss 战";
+                        break;
+                    default:
+                        score = 0.5;
+                        note = ptype;
+                        break;
+                }
+
+                results.Add(new MapBranchRecommendation(
+                    $"({pt.coord.col},{pt.coord.row})",
+                    ptype,
+                    score,
+                    note));
+            }
+        }
+        catch { }
+        return results.OrderByDescending(r => r.Score).Take(4).ToList();
+    }
+
+    /// <summary>Generate concise real-time combat play advice for current hand and energy.</summary>
+    public static string RecommendCombatTurn(Player player)
+    {
+        try
+        {
+            var pcs = player.PlayerCombatState;
+            if (pcs == null) return "";
+
+            int energy = pcs.Energy;
+            int myBlock = player.Creature?.Block ?? 0;
+            var hand = pcs.Hand?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
+            var playable = hand.Where(c => (c.EnergyCost?.GetResolved() ?? 99) <= energy && c.Type is not (CardType.Curse or CardType.Status)).ToList();
+            if (playable.Count == 0) return "当前无可用手牌 → 建议结束回合";
+
+            // Rank playable cards by immediate utility (Power/Scaling -> Vuln/Weak -> Block/Damage efficiency)
+            CardModel? best = null;
+            double bestVal = -1e9;
+            foreach (var c in playable)
+            {
+                int cost = Math.Max(0, c.EnergyCost?.GetResolved() ?? 1);
+                double dmg = GetVar(c, "damage", "calculateddamage") * Math.Max(1.0, GetVar(c, "repeat", "hits"));
+                double blk = GetVar(c, "block", "calculatedblock");
+                double draw = GetVar(c, "cards", "carddraw", "draw");
+                double vuln = GetVar(c, "vulnerablepower", "vulnerable");
+                double weak = GetVar(c, "weakpower", "weak");
+                double str = GetVar(c, "strengthpower", "strength");
+
+                double val = 0.0;
+                if (c.Type == CardType.Power) val += 14.0;
+                val += str * 6.0 + vuln * 5.0 + weak * 4.5 + draw * 4.0;
+                val += dmg * 1.1 + blk * (myBlock < 12 ? 1.25 : 0.85);
+                val /= Math.Max(0.6, cost + 0.35);
+
+                if (val > bestVal)
+                {
+                    bestVal = val;
+                    best = c;
+                }
+            }
+
+            if (best == null) return "";
+            int bestCost = best.EnergyCost?.GetResolved() ?? 0;
+            return $"建议优先打出: [b]{SafeTitle(best)}[/b] ({bestCost}费) | 剩余能量 {energy}";
+        }
+        catch
+        {
+            return "";
+        }
     }
 }

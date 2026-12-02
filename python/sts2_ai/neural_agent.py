@@ -150,16 +150,17 @@ class NeuralMacroNoSlAgent(HeuristicNoSlAgent):
         p = state["player"]
         gold = int(p.get("gold", 0))
         deck = list(p.get("deck") or [])
+        potions = list(p.get("potions") or [])
+        max_pots = int(p.get("max_potions", 2))
 
-        # 1. Remove Strike / Curse if stocked and affordable
+        # 1. STS2 removal economics: cheap removal (<= 125G) is great for Strikes/Curses;
+        # once removal >= 175G, only pay to purge a real Curse (prefer relics/cards/potions over expensive thinning).
         rem_cost = state.get("card_removal_cost")
-        if rem_cost is not None and gold >= int(rem_cost) and int(rem_cost) <= 100 and len(deck) >= 12:
-            has_removable = any(
-                c.get("id") in ("CARD.STRIKE_IRONCLAD", "CARD.DEFEND_IRONCLAD") or c.get("type") == "Curse"
-                for c in deck
-                if c.get("id") != "CARD.ASCENDERS_BANE"
-            )
-            if has_removable:
+        if rem_cost is not None and gold >= int(rem_cost) and len(deck) >= 12:
+            rc = int(rem_cost)
+            has_curse = any(c.get("type") == "Curse" and c.get("id") != "CARD.ASCENDERS_BANE" for c in deck)
+            has_basic = any("STRIKE" in str(c.get("id", "")) or "DEFEND" in str(c.get("id", "")) for c in deck)
+            if (rc <= 125 and (has_curse or has_basic)) or (rc <= 175 and has_curse):
                 return "remove_card", None
 
         # 2. Evaluate stocked affordable cards using neural V_theta(s)
@@ -183,10 +184,29 @@ class NeuralMacroNoSlAgent(HeuristicNoSlAgent):
             if evals[best_i + 1]["composite"] - base_c > 0.012:
                 return "buy_card", {"card_index": stocked[best_i]["index"]}
 
-        # 3. Buy affordable relic
-        for r in state.get("relics") or []:
-            if r.get("is_stocked") and int(r.get("cost", 9999)) <= min(gold, 220):
+        # 3. Buy affordable relic (up to 320G — relics compound strongly across STS2)
+        for r in sorted(
+            [r for r in (state.get("relics") or []) if r.get("is_stocked")],
+            key=lambda x: int(x.get("cost", 9999)),
+        ):
+            if int(r.get("cost", 9999)) <= min(gold, 320):
                 return "buy_relic", {"relic_index": r["index"]}
+
+        # 4. Buy high-impact potion if open slot and affordable (<= 95G)
+        if len(potions) < max_pots:
+            from .potions import profile_potion
+
+            best_pot = None
+            best_val = 4.5
+            for pot in state.get("potions") or []:
+                if not pot.get("is_stocked") or int(pot.get("cost", 9999)) > min(gold, 95):
+                    continue
+                prof = profile_potion(str(pot.get("id") or ""), self.meta, pot)
+                if prof.tier_value > best_val:
+                    best_val = prof.tier_value
+                    best_pot = pot
+            if best_pot is not None:
+                return "buy_potion", {"potion_index": best_pot["index"]}
 
         return "leave_room", None
 

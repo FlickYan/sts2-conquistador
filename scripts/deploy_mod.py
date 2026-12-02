@@ -87,6 +87,13 @@ def main() -> int:
         shutil.copy2(src, dest / fname)
         print(f"  [DEPLOYED] {fname} -> {dest / fname}")
 
+    weights_src = REPO_ROOT / "checkpoints/entity_value.sts2w"
+    if weights_src.exists():
+        shutil.copy2(weights_src, dest / "entity_value.sts2w")
+        print(f"  [DEPLOYED] entity_value.sts2w -> {dest / 'entity_value.sts2w'}")
+    else:
+        print("  [INFO] No checkpoints/entity_value.sts2w found yet; Mod will use analytical evaluator until exported.")
+
     print(f"\nDone! Launch Slay the Spire 2 from Steam to see the STS2 AI Assistant overlay.")
     return 0
 
