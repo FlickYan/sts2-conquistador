@@ -1,0 +1,631 @@
+"""Platform-Agnostic v4 Pure-PPO Training Engine (Apple M5 MPS / Kaggle T4 / Modal A10G).
+
+Single source of truth shared by:
+  - `scripts/train_v4_universal.py` (Local Mac M5, Kaggle, any Linux GPU)
+  - `modal_app/train_v4_modal.py` (Modal serverless A10G)
+
+Features:
+  - Auto-selects CUDA (bf16 on Ampere+, fp32 on T4/P100), Apple Silicon MPS (fp32), or CPU.
+  - True GIL-free MultiProcSts2Pool rollout + coalesced GPU batched inference.
+  - Clean long-horizon rewards, Target-KL early stop, adaptive LR, adaptive FDR,
+    macro-decision gradient weighting + KL(Uniform || pi) anti-collapse regularizer.
+  - Graceful SIGINT/SIGTERM and `--max-minutes` wall-clock stop + automatic Hugging Face
+    Private Dataset Repo checkpoint relay so switching platforms takes <2 minutes.
+"""
+from __future__ import annotations
+
+import copy
+import gc
+import json
+import signal
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_state
+from .metadata import GameMetadata
+from .v4_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
+from .v4_mp_pool import MultiProcSts2Pool
+from .v4_vocab import EntityVocab
+
+
+FLOAT_KEYS = (
+    "g_num", "card_feats", "enemy_feats", "enemy_pw_amts",
+    "player_pw_amts", "relic_feats", "potion_feats", "act_feats",
+)
+LONG_KEYS = (
+    "char_id", "card_ids", "card_zones", "enemy_ids", "enemy_pw_ids",
+    "player_pw_ids", "relic_ids", "potion_ids",
+    "act_types", "act_ent_kinds", "act_ent_ids", "act_tgt_ids",
+)
+
+
+def detect_device(requested: str = "auto") -> tuple[Any, bool]:
+    """Return `(torch.device, use_bf16)` cleanly for CUDA, Apple Silicon MPS, or CPU."""
+    import torch
+
+    req = (requested or "auto").lower()
+    if req == "auto":
+        if torch.cuda.is_available():
+            dev = torch.device("cuda")
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            dev = torch.device("mps")
+        else:
+            dev = torch.device("cpu")
+    else:
+        dev = torch.device(req)
+
+    # Use bfloat16 ONLY on Ampere+ CUDA GPUs (A10G/L4/A100). T4/P100/MPS run clean fp32
+    # (our 1.92M model is tiny -> fp32 is super fast and 100% immune to fp16 attention overflow).
+    use_bf16 = bool(dev.type == "cuda" and torch.cuda.is_bf16_supported())
+    return dev, use_bf16
+
+
+def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any]:
+    n = max(1, len(summaries))
+    wins = sum(1 for s in summaries if s["victory"])
+    act2 = sum(1 for s in summaries if s["act"] >= 2)
+    act3 = sum(1 for s in summaries if s["act"] >= 3)
+    comp = sum(1 for s in summaries if s["completed"])
+    avg_fl = sum(s["total_floor"] for s in summaries) / n
+    max_fl = max((s["total_floor"] for s in summaries), default=0)
+    best_st = cur_st = 0
+    for s in sorted(summaries, key=lambda r: r["seed"]):
+        if s["victory"]:
+            cur_st += 1
+            best_st = max(best_st, cur_st)
+        else:
+            cur_st = 0
+    out = {
+        "label": label,
+        "runs": len(summaries),
+        "completed": comp,
+        "wins": wins,
+        "win_rate_pct": round(wins / n * 100.0, 2),
+        "longest_streak": best_st,
+        "act2_pct": round(act2 / n * 100.0, 2),
+        "act3_pct": round(act3 / n * 100.0, 2),
+        "avg_floor": round(avg_fl, 2),
+        "max_floor": max_fl,
+    }
+    print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
+    return out
+
+
+def packed_np_to_torch_obs(packed: dict[str, Any], device: Any) -> dict[str, Any]:
+    import torch
+
+    batch: dict[str, Any] = {}
+    for k in FLOAT_KEYS:
+        batch[k] = torch.as_tensor(packed[k], device=device, dtype=torch.float32)
+    for k in LONG_KEYS:
+        batch[k] = torch.as_tensor(packed[k], device=device, dtype=torch.long)
+    batch["act_mask"] = torch.as_tensor(packed["act_mask"], device=device, dtype=torch.bool)
+    return batch
+
+
+def train_ppo_with_kl_stop(
+    model: Any,
+    packed_tr: dict[str, Any],
+    device: Any,
+    use_bf16: bool,
+    epochs: int = 3,
+    batch_size: int = 1024,
+    lr: float = 1.2e-4,
+    clip_eps: float = 0.2,
+    ent_coef: float = 0.015,
+    kl_coef: float = 0.02,
+    target_kl: float = 0.015,
+) -> dict[str, Any]:
+    """PPO update with Target-KL early stopping, macro-step reweighting & anti-collapse KL(Uniform||pi)."""
+    import torch
+    import torch.nn as nn
+    from torch.distributions import Categorical
+
+    t0 = time.perf_counter()
+    data = {k: torch.from_numpy(v) for k, v in packed_tr.items()}
+    n = data["g_num"].shape[0]
+    adv = data["adv"].float()
+    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+    data["adv"] = adv
+
+    ref_model = None
+    if kl_coef > 0.0:
+        ref_model = copy.deepcopy(model).eval()
+        for param in ref_model.parameters():
+            param.requires_grad_(False)
+
+    model.train()
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    huber = nn.SmoothL1Loss()
+    bce_none = nn.BCEWithLogitsLoss(reduction="none")
+    mse_none = nn.MSELoss(reduction="none")
+
+    last_pi = last_v = last_aux = last_ent = last_kl = 0.0
+    ep_done = 0
+    kl_stopped = False
+    non_block = device.type == "cuda"
+
+    for ep in range(epochs):
+        perm = torch.randperm(n)
+        pi_s = v_s = aux_s = ent_s = kl_s = approx_kl_s = 0.0
+        nb = 0
+        for i in range(0, n, batch_size):
+            idx = perm[i : i + batch_size]
+            batch: dict[str, Any] = {}
+            for k in FLOAT_KEYS:
+                batch[k] = data[k][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+            for k in LONG_KEYS:
+                batch[k] = data[k][idx].to(device, dtype=torch.long, non_blocking=non_block)
+            batch["act_mask"] = data["act_mask"][idx].to(device, dtype=torch.bool, non_blocking=non_block)
+
+            ba = data["a"][idx].to(device, dtype=torch.long, non_blocking=non_block)
+            bold = data["logp"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+            badv = data["adv"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+            bret = data["ret"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+            by_aux = data["y_aux"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                logits, val, aux_logits = model(batch)
+                logits_f = logits.float()
+                val_f = val.float()
+                aux_f = aux_logits.float()
+
+                dist = Categorical(logits=logits_f)
+                ent_per = dist.entropy()
+                new_logp = dist.log_prob(ba)
+
+                # Decision-type masks from g_num[29..37]:
+                # 29=combat, 30=card_reward, 31=map, 32=rest_site, 33=shop, 34=event, 35=card_select
+                g = batch["g_num"]
+                is_rest_shop = ((g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
+                is_other_macro = ((g[:, 30] > 0.5) | (g[:, 31] > 0.5) | (g[:, 34] > 0.5) | (g[:, 35] > 0.5)).float()
+                step_w = 1.0 + 3.0 * is_rest_shop + 1.0 * is_other_macro
+                step_w = step_w / step_w.mean().clamp(min=1e-6)
+
+                log_ratio = (new_logp - bold).clamp(-8.0, 8.0)
+                ratio = torch.exp(log_ratio)
+                approx_kl = ((ratio - 1.0) - log_ratio).mean()
+
+                surr1 = ratio * badv
+                surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
+                pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
+
+                ent = (ent_per * (1.0 + 2.0 * is_rest_shop + 0.5 * is_other_macro)).mean()
+                log_p_all = torch.log_softmax(logits_f, dim=-1)
+                mask_f = batch["act_mask"].float()
+                n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
+                kl_uni_per = (
+                    -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
+                    - torch.log(n_legal)
+                ).clamp(min=0.0)
+                has_choice = (n_legal > 1.5).float()
+                rs_cnt = (is_rest_shop * has_choice).sum()
+                macro_anti_collapse = (
+                    ((kl_uni_per * is_rest_shop * has_choice).sum() / rs_cnt.clamp(min=1.0)).clamp(max=6.0)
+                    if float(rs_cnt.item()) > 0.5
+                    else torch.tensor(0.0, device=device)
+                )
+
+                v_loss = huber(val_f, bret)
+
+                w_aux = 1.0 + 1.5 * by_aux[:, 2] + 5.0 * by_aux[:, 0]
+                w_aux = w_aux / w_aux.mean().clamp(min=1e-6)
+                aux_loss = (
+                    (
+                        1.5 * bce_none(aux_f[:, 0], by_aux[:, 0])
+                        + bce_none(aux_f[:, 1:4], by_aux[:, 1:4]).mean(dim=-1)
+                        + 0.8 * mse_none(torch.sigmoid(aux_f[:, 4]), by_aux[:, 4])
+                    )
+                    * w_aux
+                ).mean()
+
+                kl_pen = torch.tensor(0.0, device=device)
+                if ref_model is not None:
+                    with torch.no_grad():
+                        ref_logits, _, _ = ref_model(batch)
+                    ref_f = ref_logits.float()
+                    ref_p = torch.softmax(ref_f, dim=-1)
+                    kl_pen = (
+                        ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))
+                    ).sum(dim=-1).mean()
+
+                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.025 * macro_anti_collapse + kl_coef * kl_pen
+
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+            opt.step()
+
+            pi_s += float(pi_loss.item())
+            v_s += float(v_loss.item())
+            aux_s += float(aux_loss.item())
+            ent_s += float(ent.item())
+            kl_s += float(kl_pen.item())
+            approx_kl_s += float(approx_kl.item())
+            nb += 1
+
+            if nb >= 12 and (approx_kl_s / nb) > 1.5 * target_kl:
+                kl_stopped = True
+                break
+
+        ep_done = ep + 1
+        last_pi = pi_s / max(1, nb)
+        last_v = v_s / max(1, nb)
+        last_aux = aux_s / max(1, nb)
+        last_ent = ent_s / max(1, nb)
+        last_kl = approx_kl_s / max(1, nb)
+        if kl_stopped or last_kl > 1.2 * target_kl:
+            kl_stopped = True
+            break
+
+    model.eval()
+    return {
+        "steps": n,
+        "epochs_done": ep_done,
+        "kl_stopped": kl_stopped,
+        "pi_loss": round(last_pi, 4),
+        "v_loss": round(last_v, 4),
+        "aux_loss": round(last_aux, 4),
+        "entropy": round(last_ent, 4),
+        "approx_kl": round(last_kl, 4),
+        "lr": round(lr, 7),
+        "gpu_s": round(time.perf_counter() - t0, 2),
+    }
+
+
+def run_v4_training(
+    meta_path: Path,
+    out_dir: Path,
+    fdr_dir: Path,
+    dll_path: Path | None = None,
+    stage: str = "a0",
+    init_ckpt: str | None = None,
+    character: str = "Ironclad",
+    iters: int = 16,
+    games_per_iter: int = 800,
+    eval_games: int = 200,
+    eval_every: int = 4,
+    num_workers: int = 6,
+    envs_per_worker: int = 3,
+    batch_size: int = 1024,
+    device_str: str = "auto",
+    reset_critic: bool = False,
+    run_tag: str = "v43",
+    hf_repo: str | None = None,
+    hf_token: str | None = None,
+    hf_push_every: int = 2,
+    max_minutes: float = 0.0,
+    on_iter_done: Callable[[int, float, bool, dict[str, Any]], bool] | None = None,
+) -> dict[str, Any]:
+    """Run portable v4 Pure-PPO training with automatic resume & optional HF Private Repo sync."""
+    import torch
+    from torch.distributions import Categorical
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fdr_dir.mkdir(parents=True, exist_ok=True)
+    state_p = out_dir / f"{run_tag}_state.json"
+    hist_p = out_dir / f"sprint_{run_tag}_history.jsonl"
+    latest_ckpt = out_dir / f"{run_tag}_latest.pt"
+    best_ckpt = out_dir / f"{run_tag}_best.pt"
+
+    # Pull latest remote state from HF Private Repo before loading (seamless cross-platform resume!)
+    if hf_repo:
+        sync_pull_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, token=hf_token)
+
+    meta = GameMetadata(meta_path)
+    vocab = EntityVocab.from_metadata(meta)
+    device, use_bf16 = detect_device(device_str)
+
+    # Graceful SIGINT / SIGTERM handling so Ctrl+C or Kaggle/Mac sleep saves & syncs cleanly!
+    stop_flag = {"requested": False}
+
+    def _handle_stop(signum: int, _frame: Any) -> None:
+        if not stop_flag["requested"]:
+            print(f"\n[STOP] Received signal {signum}; will finish current iter, save & sync cleanly!", flush=True)
+            stop_flag["requested"] = True
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_stop)
+        signal.signal(signal.SIGINT, _handle_stop)
+    except Exception:
+        pass
+
+    start_iter = 1
+    best_score = -1e9
+    cur_lr = 1.2e-4
+    fdr_enabled = False
+
+    if state_p.exists() and latest_ckpt.exists():
+        st = json.loads(state_p.read_text(encoding="utf-8"))
+        start_iter = int(st.get("last_iter", 0)) + 1
+        best_score = float(st.get("best_score", -1e9))
+        cur_lr = float(st.get("cur_lr", 1.2e-4))
+        fdr_enabled = bool(st.get("fdr_enabled", False))
+        payload = torch.load(latest_ckpt, map_location=device, weights_only=True)
+        cfg = payload["config"]
+        if "vocab" in payload:
+            vocab = EntityVocab.from_dict(payload["vocab"])
+        model = Sts2UnifiedEntityAgent(
+            vocab_sizes=cfg["vocab_sizes"],
+            d_model=int(cfg.get("d_model", 192)),
+            n_heads=int(cfg.get("n_heads", 6)),
+            n_layers=int(cfg.get("n_layers", 4)),
+            ff_dim=int(cfg.get("ff_dim", 512)),
+        ).to(device)
+        load_v4_state_dict_compat(model, payload["state_dict"])
+        model.eval()
+        print(
+            f"[AUTO-RESUME] Resumed {run_tag}_{stage} from iter {start_iter - 1} "
+            f"(best={best_score:.2f}, lr={cur_lr:.6f}, fdr={fdr_enabled})",
+            flush=True,
+        )
+    elif init_ckpt:
+        init_p = Path(init_ckpt)
+        if not init_p.exists() and hf_repo:
+            init_p = sync_pull_init_ckpt(hf_repo, init_ckpt, out_dir / "init_downloaded.pt", token=hf_token)
+        if not init_p.exists():
+            raise FileNotFoundError(f"init_ckpt not found: {init_ckpt}")
+        payload = torch.load(init_p, map_location=device, weights_only=True)
+        cfg = payload["config"]
+        if "vocab" in payload:
+            vocab = EntityVocab.from_dict(payload["vocab"])
+        model = Sts2UnifiedEntityAgent(
+            vocab_sizes=cfg["vocab_sizes"],
+            d_model=int(cfg.get("d_model", 192)),
+            n_heads=int(cfg.get("n_heads", 6)),
+            n_layers=int(cfg.get("n_layers", 4)),
+            ff_dim=int(cfg.get("ff_dim", 512)),
+        ).to(device)
+        load_v4_state_dict_compat(model, payload["state_dict"])
+        if reset_critic:
+            torch.nn.init.zeros_(model.value_head.weight)
+            torch.nn.init.zeros_(model.value_head.bias)
+            print("[INIT] Reset value_head for new reward scale!", flush=True)
+        model.eval()
+        print(f"[INIT] Loaded init_ckpt={init_p}", flush=True)
+    else:
+        model = Sts2UnifiedEntityAgent(
+            vocab_sizes=vocab.sizes(),
+            d_model=192,
+            n_heads=6,
+            n_layers=4,
+            ff_dim=512,
+        ).to(device)
+        model.eval()
+        print("[INIT] Fresh Pure-PPO from scratch", flush=True)
+
+    n_params = sum(p.numel() for p in model.parameters())
+    print(
+        f"[MODEL] Sts2UnifiedEntityAgent ({n_params:,} params) on {device} (bf16={use_bf16}) "
+        f"| {num_workers}x{envs_per_worker}={num_workers * envs_per_worker} envs | run_tag={run_tag}",
+        flush=True,
+    )
+
+    def make_gpu_fn(deterministic: bool):
+        def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
+            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                batch = packed_np_to_torch_obs(packed_obs, device)
+                logits, vals, _ = model(batch)
+                logits_f = logits.float()
+                dist = Categorical(logits=logits_f)
+                aids_t = logits_f.argmax(dim=-1) if deterministic else dist.sample()
+                logps_t = dist.log_prob(aids_t)
+            return aids_t.cpu().tolist(), logps_t.cpu().tolist(), vals.float().cpu().tolist()
+        return _fn
+
+    def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> float:
+        if stage == "a0":
+            return sa0["win_rate_pct"] * 100.0 + sa0["act3_pct"] * 8.0 + sa0["act2_pct"] * 1.5 + sa0["avg_floor"] * 2.0
+        return (
+            sa10["win_rate_pct"] * 120.0 + sa10["act3_pct"] * 15.0 + sa10["act2_pct"] * 3.0 + sa10["avg_floor"] * 2.0
+            + 0.25 * (sa0["win_rate_pct"] * 100.0 + sa0["avg_floor"])
+        )
+
+    def _load_fdr_saves(limit: int = 160) -> list[str]:
+        out: list[str] = []
+        for f in sorted(fdr_dir.glob("*.json"))[:limit]:
+            try:
+                out.append(f.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        return out
+
+    def _store_fdr_saves(saves: list[str], offset: int) -> None:
+        for i, sv in enumerate(saves[:80]):
+            slot = (offset + i) % 320
+            (fdr_dir / f"fdr_{slot:04d}.json").write_text(sv, encoding="utf-8")
+
+    eval_jobs = (
+        [(f"heldout_a0_{i + 1:04d}", 0) for i in range(eval_games)]
+        + [(f"heldout_a10_{i + 1:04d}", 10) for i in range(min(100, eval_games))]
+    )
+
+    session_t0 = time.perf_counter()
+    last_iter_done = start_iter - 1
+    dirty_since_hf_push = False
+
+    with MultiProcSts2Pool(
+        num_workers=num_workers,
+        envs_per_worker=envs_per_worker,
+        meta=meta,
+        vocab=vocab,
+        dll_path=dll_path,
+        allow_debug=True,
+    ) as train_pool:
+        for it in range(start_iter, iters + 1):
+            if stop_flag["requested"]:
+                break
+            if max_minutes > 0.0 and (time.perf_counter() - session_t0) / 60.0 >= max_minutes:
+                print(f"[TIME-LIMIT] Reached max_minutes={max_minutes:.1f}; stopping cleanly before iter {it}.", flush=True)
+                break
+
+            iter_t0 = time.perf_counter()
+            print(
+                f"\n================ V4-PPO ({run_tag}/{stage.upper()}) ITER {it}/{iters} "
+                f"(lr={cur_lr:.6f}, fdr={fdr_enabled}) ================",
+                flush=True,
+            )
+
+            f_saves = _load_fdr_saves(160) if fdr_enabled else []
+            fdr_prob = 0.25 if (fdr_enabled and len(f_saves) >= 24) else 0.0
+
+            if stage == "a0":
+                tr_jobs = [(f"v4_{run_tag}_a0_it{it:02d}_{i:04d}", 0) for i in range(games_per_iter)]
+            else:
+                n_a10 = int(games_per_iter * 0.80)
+                n_a0 = games_per_iter - n_a10
+                tr_jobs = (
+                    [(f"v4_{run_tag}_a10_it{it:02d}_{i:04d}", 10) for i in range(n_a10)]
+                    + [(f"v4_{run_tag}_a0_it{it:02d}_{i:04d}", 0) for i in range(n_a0)]
+                )
+
+            t_r = time.perf_counter()
+            res = train_pool.run_batch(
+                jobs=tr_jobs,
+                gpu_batch_fn=make_gpu_fn(deterministic=False),
+                record_transitions=True,
+                mode="ppo_train",
+                character=character,
+                failure_saves=f_saves,
+                fdr_prob=fdr_prob,
+                seed_rng=2000 + it * 97,
+            )
+            r_s = time.perf_counter() - t_r
+            packed_tr = res["packed_transitions"]
+            n_steps = int(packed_tr["g_num"].shape[0]) if packed_tr else 0
+            print(
+                f"[Rollout Iter {it}] {len(res['summaries'])} fresh runs | {n_steps} steps in {r_s:.1f}s "
+                f"({n_steps / max(1.0, r_s):.0f} steps/s) | +{len(res['new_failure_saves'])} FDR",
+                flush=True,
+            )
+            summarize_runs(res["summaries"], f"{run_tag.upper()}-IT{it} TRAIN {stage.upper()}")
+            if res["new_failure_saves"]:
+                _store_fdr_saves(res["new_failure_saves"], it * 80)
+
+            metrics = train_ppo_with_kl_stop(
+                model=model,
+                packed_tr=packed_tr,
+                device=device,
+                use_bf16=use_bf16,
+                epochs=3,
+                batch_size=batch_size,
+                lr=cur_lr,
+                clip_eps=0.2,
+                ent_coef=0.015,
+                kl_coef=0.02,
+                target_kl=0.015,
+            )
+            print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
+            del packed_tr, res
+            gc.collect()
+
+            # Adaptive LR from Schulman approx_kl
+            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.018:
+                cur_lr = max(4.0e-5, cur_lr * 0.80)
+            elif metrics["approx_kl"] < 0.005:
+                cur_lr = min(1.8e-4, cur_lr * 1.08)
+
+            save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
+            dirty_since_hf_push = True
+
+            # Strict No-SL Held-Out Eval
+            do_eval = (it % eval_every == 0) or (it == iters)
+            eval_rec: dict[str, Any] = {"iter": it, "stage": stage, "metrics": metrics}
+            if do_eval:
+                t_e = time.perf_counter()
+                eval_workers = max(2, min(4, num_workers))
+                with MultiProcSts2Pool(
+                    num_workers=eval_workers,
+                    envs_per_worker=envs_per_worker,
+                    meta=meta,
+                    vocab=vocab,
+                    dll_path=dll_path,
+                    allow_debug=False,
+                ) as eval_pool:
+                    e_res = eval_pool.run_batch(
+                        jobs=eval_jobs,
+                        gpu_batch_fn=make_gpu_fn(deterministic=True),
+                        record_transitions=False,
+                        mode="eval",
+                        character=character,
+                        seed_rng=9000 + it,
+                    )
+                e_s = time.perf_counter() - t_e
+                print(f"[V4 PPO{it} Eval] {len(e_res['summaries'])} held-out runs in {e_s:.1f}s", flush=True)
+                sa0 = summarize_runs([s for s in e_res["summaries"] if s["ascension"] == 0], f"{run_tag.upper()} PPO{it} HELD-OUT A0 (Strict No-SL)")
+                sa10 = summarize_runs([s for s in e_res["summaries"] if s["ascension"] == 10], f"{run_tag.upper()} PPO{it} HELD-OUT A10 (Strict No-SL)")
+
+                if not fdr_enabled and sa0["act2_pct"] >= 15.0:
+                    fdr_enabled = True
+                    print(f"[FDR] Unlocked Adaptive FDR (Held-Out A0 Act2={sa0['act2_pct']}% >= 15%)!", flush=True)
+
+                sc = _eval_score(sa0, sa10)
+                if sc >= best_score:
+                    best_score = sc
+                    save_v4_checkpoint(best_ckpt, model, vocab, extra={"stage": stage, "iter": it, "score": sc, "a0": sa0, "a10": sa10})
+                    gated = "new_best"
+                else:
+                    gated = "kept"
+                print(f"[V4 Gating Iter {it}] score={sc:.2f} (best={best_score:.2f}) -> {gated}", flush=True)
+                eval_rec.update({"gated": gated, "score": round(sc, 2), "a0": sa0, "a10": sa10})
+                with hist_p.open("a", encoding="utf-8") as hf:
+                    hf.write(json.dumps(eval_rec, ensure_ascii=False) + "\n")
+
+            state_p.write_text(
+                json.dumps(
+                    {
+                        "last_iter": it,
+                        "best_score": round(best_score, 4),
+                        "cur_lr": cur_lr,
+                        "fdr_enabled": fdr_enabled,
+                        "stage": stage,
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            last_iter_done = it
+            iter_s = time.perf_counter() - iter_t0
+
+            # Push to HF Private Repo on evals or every hf_push_every iters
+            if hf_repo and (do_eval or (hf_push_every > 0 and it % hf_push_every == 0)):
+                ok = sync_push_run_state(
+                    hf_repo,
+                    run_tag,
+                    stage,
+                    out_dir,
+                    fdr_dir=fdr_dir,
+                    include_fdr=do_eval,
+                    token=hf_token,
+                    commit_msg=f"{run_tag}_{stage} iter {it} (best={best_score:.2f})",
+                )
+                if ok:
+                    dirty_since_hf_push = False
+
+            if on_iter_done is not None:
+                keep_going = on_iter_done(it, iter_s, do_eval, eval_rec)
+                if not keep_going:
+                    break
+
+    # Final HF sync on graceful exit (Ctrl+C / max_minutes / completion)
+    if hf_repo and dirty_since_hf_push:
+        sync_push_run_state(
+            hf_repo,
+            run_tag,
+            stage,
+            out_dir,
+            fdr_dir=fdr_dir,
+            include_fdr=True,
+            token=hf_token,
+            commit_msg=f"{run_tag}_{stage} final iter {last_iter_done} (best={best_score:.2f})",
+        )
+
+    return {
+        "stage": stage,
+        "run_tag": run_tag,
+        "last_iter": last_iter_done,
+        "best_score": round(best_score, 2),
+        "best_ckpt": str(best_ckpt),
+        "latest_ckpt": str(latest_ckpt),
+    }
