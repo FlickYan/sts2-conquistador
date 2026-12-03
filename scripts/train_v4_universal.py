@@ -25,14 +25,14 @@ from sts2_ai.v4_trainer import run_v4_training  # noqa: E402
 
 
 PROFILES: dict[str, dict[str, int | float]] = {
-    # Apple M5 (10 cores, 16GB unified): overnight high throughput
+    # Apple M5 (10 cores, 16GB unified): overnight high throughput (~5 iters/hr, ~40 iters/night, $0!)
     "m5_night": {
         "num_workers": 6,
         "envs_per_worker": 3,
-        "games_per_iter": 600,
-        "eval_games": 200,
+        "games_per_iter": 400,
+        "eval_games": 150,
         "eval_every": 4,
-        "batch_size": 1024,
+        "batch_size": 256,
         "hf_push_every": 2,
         "max_minutes": 480.0,
     },
@@ -40,10 +40,10 @@ PROFILES: dict[str, dict[str, int | float]] = {
     "m5_day": {
         "num_workers": 3,
         "envs_per_worker": 2,
-        "games_per_iter": 400,
+        "games_per_iter": 300,
         "eval_games": 100,
         "eval_every": 4,
-        "batch_size": 512,
+        "batch_size": 128,
         "hf_push_every": 2,
         "max_minutes": 0.0,
     },
@@ -54,7 +54,7 @@ PROFILES: dict[str, dict[str, int | float]] = {
         "games_per_iter": 480,
         "eval_games": 200,
         "eval_every": 4,
-        "batch_size": 1024,
+        "batch_size": 512,
         "hf_push_every": 2,
         "max_minutes": 660.0,
     },
