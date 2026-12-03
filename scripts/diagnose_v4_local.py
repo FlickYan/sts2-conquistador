@@ -224,7 +224,9 @@ def _aggregate(asc: int, rows: list[dict[str, Any]]) -> dict[str, Any]:
     unused_pots: list[int] = []
     unspent_gold: list[int] = []
     deck_death: list[dict[str, float]] = []
+    deck_win: list[dict[str, float]] = []
     deck_act2: list[dict[str, float]] = []
+    win_details: list[dict[str, Any]] = []
     uncompleted: list[dict[str, Any]] = []
     wasted_et = total_et = 0
 
@@ -243,7 +245,17 @@ def _aggregate(asc: int, rows: list[dict[str, Any]]) -> dict[str, Any]:
             deck_act2.append(r["deck"])
         if not r["completed"]:
             uncompleted.append({k: r[k] for k in ("seed", "act", "floor", "total_floor", "steps", "errors", "decision", "last_cmd", "last_room", "last_enemies", "last_err")})
-        if not r["victory"]:
+        if r["victory"]:
+            deck_win.append(r["deck"])
+            win_details.append({
+                "seed": r["seed"],
+                "steps": r["steps"],
+                "boss": r["last_enemies"],
+                "rest_acts": r["rest_acts"],
+                "shop_acts": r["shop_acts"],
+                "deck": r["deck"],
+            })
+        else:
             killers[r["act"]][f"[{r['last_room']}] {r['last_enemies']}"] += 1
             room_deaths[r["last_room"]] += 1
             unused_pots.append(r["unused_pots"])
@@ -281,6 +293,8 @@ def _aggregate(asc: int, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "pct_died_holding_potion": round(sum(1 for x in unused_pots if x > 0) / max(1, len(unused_pots)) * 100, 1),
         "avg_unused_potions_on_death": round(sum(unused_pots) / max(1, len(unused_pots)), 2),
         "avg_unspent_gold_on_death": round(sum(unspent_gold) / max(1, len(unspent_gold)), 1),
+        "deck_on_win": _avg(deck_win),
+        "win_details": win_details[:10],
         "deck_on_death": _avg(deck_death),
         "deck_act2plus": _avg(deck_act2),
     }

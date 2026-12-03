@@ -243,9 +243,8 @@ def _train_ppo_with_kl_stop(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
                 pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
 
-                # Entropy + gentle KL(Uniform || pi) anti-collapse on rare rest_site/shop steps ONLY.
-                # Revives dead logits (like SMITH / remove_card from v4.1) cleanly without heuristics!
-                ent = (ent_per * (1.0 + 2.0 * is_rest_shop + 0.5 * is_other_macro)).mean()
+                # v4.5 Split Entropy: sharpen combat (ent_coef=0.004) while keeping macro exploration alive
+                ent = (ent_per * (1.0 + 2.5 * is_rest_shop + 1.0 * is_other_macro)).mean()
                 log_p_all = torch.log_softmax(logits_f, dim=-1)
                 mask_f = batch["act_mask"].float()
                 n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
@@ -282,7 +281,7 @@ def _train_ppo_with_kl_stop(
                     ref_p = torch.softmax(ref_f, dim=-1)
                     kl_pen = (ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))).sum(dim=-1).mean()
 
-                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.025 * macro_anti_collapse + kl_coef * kl_pen
+                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.020 * macro_anti_collapse + kl_coef * kl_pen
 
             opt.zero_grad()
             loss.backward()
@@ -539,22 +538,22 @@ def run_v41_mp_ppo(
             _store_fdr_saves(roll["new_failure_saves"], it * 80)
             del roll
 
-            # Keep slightly higher entropy early when switching to clean reward so policy discovers SMITH/Relics/Powers
-            ent_cur = max(0.006, 0.018 - 0.0005 * (it - 1)) if reset_critic else max(0.004, 0.014 - 0.0005 * (it - 1))
+            # v4.5: low combat entropy (0.004) closes the Combat Entropy Gap so training rollouts flood PPO with +5.0 wins!
+            ent_cur = 0.004
             stats = _train_ppo_with_kl_stop(
                 model, tr_packed, device,
                 epochs=3, batch_size=1024, lr=cur_lr,
-                clip_eps=0.2, ent_coef=ent_cur, kl_coef=0.02, target_kl=0.015,
+                clip_eps=0.2, ent_coef=ent_cur, kl_coef=0.02, target_kl=0.012,
             )
             del tr_packed
             gc.collect()
             print(f"[A10G V4.1 PPO Iter {it}] {json.dumps(stats)}", flush=True)
 
             # Adaptive LR controller driven by actual approx_kl
-            if stats["kl_stopped"] or stats["approx_kl"] > 0.018:
+            if stats["kl_stopped"] or stats["approx_kl"] > 0.014:
                 cur_lr = max(2.5e-5, cur_lr * 0.80)
             elif stats["approx_kl"] < 0.004:
-                cur_lr = min(1.8e-4, cur_lr * 1.08)
+                cur_lr = min(1.0e-4, cur_lr * 1.08)
 
             gated = "no_eval"
             sa0 = sa10 = None

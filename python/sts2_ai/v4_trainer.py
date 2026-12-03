@@ -191,7 +191,9 @@ def train_ppo_with_kl_stop(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
                 pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
 
-                ent = (ent_per * (1.0 + 2.0 * is_rest_shop + 0.5 * is_other_macro)).mean()
+                # v4.5 Split Entropy: sharpen combat (ent_coef=0.004 -> drops 1.04 -> ~0.45 so training rollouts
+                # actually reach Act 3 & feed +5.0 win trajectories into PPO!), while keeping macro exploration alive.
+                ent = (ent_per * (1.0 + 2.5 * is_rest_shop + 1.0 * is_other_macro)).mean()
                 log_p_all = torch.log_softmax(logits_f, dim=-1)
                 mask_f = batch["act_mask"].float()
                 n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
@@ -230,7 +232,7 @@ def train_ppo_with_kl_stop(
                         ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))
                     ).sum(dim=-1).mean()
 
-                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.025 * macro_anti_collapse + kl_coef * kl_pen
+                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.020 * macro_anti_collapse + kl_coef * kl_pen
 
             opt.zero_grad()
             loss.backward()
@@ -333,8 +335,8 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    cur_lr = 1.2e-4
-    fdr_enabled = False
+    cur_lr = 7.0e-5 if init_ckpt else 1.2e-4
+    fdr_enabled = bool(init_ckpt)
 
     if state_p.exists() and latest_ckpt.exists():
         st = json.loads(state_p.read_text(encoding="utf-8"))
@@ -512,19 +514,19 @@ def run_v4_training(
                 batch_size=batch_size,
                 lr=cur_lr,
                 clip_eps=0.2,
-                ent_coef=0.015,
+                ent_coef=0.004,
                 kl_coef=0.02,
-                target_kl=0.015,
+                target_kl=0.012,
             )
             print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl
-            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.018:
-                cur_lr = max(4.0e-5, cur_lr * 0.80)
-            elif metrics["approx_kl"] < 0.005:
-                cur_lr = min(1.8e-4, cur_lr * 1.08)
+            # Adaptive LR from Schulman approx_kl (precision fine-tune band [3e-5, 1.0e-4])
+            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.014:
+                cur_lr = max(3.0e-5, cur_lr * 0.80)
+            elif metrics["approx_kl"] < 0.004:
+                cur_lr = min(1.0e-4, cur_lr * 1.08)
 
             save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
             dirty_since_hf_push = True
