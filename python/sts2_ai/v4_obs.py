@@ -201,7 +201,9 @@ def build_candidate_actions(
             dbt = {int(r["target_index"]): float(r.get("total_damage", r.get("damage", 0))) for r in (c.get("damage_by_target") or [])}
             ttype = str(c.get("target_type", "Self"))
 
-            if ttype == "AnyEnemy" and enemies:
+            if ttype == "AnyEnemy":
+                if not enemies:
+                    continue
                 for e in enemies[:MAX_ENEMIES]:
                     eidx = int(e["index"])
                     ehp = float(e.get("hp", 1))
@@ -270,7 +272,9 @@ def build_candidate_actions(
                 min(float(prof.draw), 5.0) / 5.0,
                 min(prof.utility_combat_value, 85.0) / 85.0,
             ]
-            if prof.target_type == "AnyEnemy" and enemies:
+            if prof.target_type == "AnyEnemy":
+                if not enemies:
+                    continue
                 for e in enemies[:MAX_ENEMIES]:
                     ehp = float(e.get("hp", 1))
                     eblk = float(e.get("block", 0))
