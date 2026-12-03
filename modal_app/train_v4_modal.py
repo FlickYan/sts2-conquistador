@@ -223,8 +223,16 @@ def _train_ppo_with_kl_stop(
                 aux_f = aux_logits.float()
 
                 dist = Categorical(logits=logits_f)
-                ent = dist.entropy().mean()
+                ent_per = dist.entropy()
                 new_logp = dist.log_prob(ba)
+
+                # Decision-type masks from g_num[29..37]:
+                # 29=combat, 30=card_reward, 31=map, 32=rest_site, 33=shop, 34=event, 35=card_select
+                g = batch["g_num"]
+                is_rest_shop = ((g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
+                is_other_macro = ((g[:, 30] > 0.5) | (g[:, 31] > 0.5) | (g[:, 34] > 0.5) | (g[:, 35] > 0.5)).float()
+                step_w = 1.0 + 3.0 * is_rest_shop + 1.0 * is_other_macro
+                step_w = step_w / step_w.mean().clamp(min=1e-6)
 
                 log_ratio = (new_logp - bold).clamp(-8.0, 8.0)
                 ratio = torch.exp(log_ratio)
@@ -233,7 +241,24 @@ def _train_ppo_with_kl_stop(
 
                 surr1 = ratio * badv
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
-                pi_loss = -torch.min(surr1, surr2).mean()
+                pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
+
+                # Entropy + gentle KL(Uniform || pi) anti-collapse on rare rest_site/shop steps ONLY.
+                # Revives dead logits (like SMITH / remove_card from v4.1) cleanly without heuristics!
+                ent = (ent_per * (1.0 + 2.0 * is_rest_shop + 0.5 * is_other_macro)).mean()
+                log_p_all = torch.log_softmax(logits_f, dim=-1)
+                mask_f = batch["act_mask"].float()
+                n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
+                # -mean_{a in legal} log pi(a|s) - log(|A_legal|) >= 0, grad = pi_k - 1/|A| even for dead logits!
+                kl_uni_per = (-(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal) - torch.log(n_legal)).clamp(min=0.0)
+                has_choice = (n_legal > 1.5).float()
+                # Normalized over rest_site/shop steps present in minibatch (capped so it never overwhelms pi_loss)
+                rs_cnt = (is_rest_shop * has_choice).sum()
+                macro_anti_collapse = (
+                    ((kl_uni_per * is_rest_shop * has_choice).sum() / rs_cnt.clamp(min=1.0)).clamp(max=6.0)
+                    if float(rs_cnt.item()) > 0.5
+                    else torch.tensor(0.0, device=device)
+                )
 
                 # Unclipped Huber loss on normalized returns (prevents ±1.0 clipping choke in Act 2/3!)
                 v_loss = huber(val_f, bret)
@@ -257,7 +282,7 @@ def _train_ppo_with_kl_stop(
                     ref_p = torch.softmax(ref_f, dim=-1)
                     kl_pen = (ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))).sum(dim=-1).mean()
 
-                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + kl_coef * kl_pen
+                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.025 * macro_anti_collapse + kl_coef * kl_pen
 
             opt.zero_grad()
             loss.backward()
@@ -342,14 +367,6 @@ def run_v41_mp_ppo(
     _link_gamebin()
     runs_vol.reload()
 
-    ledger_p = Path(LEDGER_REMOTE)
-    if reconcile_usd > 0.0:
-        cost_guard.reconcile_actual_spend(ledger_p, reconcile_usd, "Modal billing sync")
-        runs_vol.commit()
-
-    ledger = cost_guard.check_budget_before_run(ledger_p, allow_over_limit=False)
-    print(f"=== V4.1-MP-PPO ({stage.upper()}) Budget Start: ${ledger['total_estimated_usd']:.4f} / $30.00 ===", flush=True)
-
     out_dir = Path(f"/vol/runs/ckpts_{run_tag}_{stage}")
     out_dir.mkdir(parents=True, exist_ok=True)
     state_p = out_dir / f"{run_tag}_state.json"
@@ -358,6 +375,15 @@ def run_v41_mp_ppo(
     best_ckpt = out_dir / f"{run_tag}_best.pt"
     fdr_dir = Path(FAILURE_POOL_V41_DIR)
     fdr_dir.mkdir(parents=True, exist_ok=True)
+
+    ledger_p = Path(LEDGER_REMOTE)
+    # Only reconcile on initial launch (NOT on Modal preemption auto-resume!)
+    if reconcile_usd > 0.0 and not state_p.exists():
+        cost_guard.reconcile_actual_spend(ledger_p, reconcile_usd, "Modal billing sync")
+        runs_vol.commit()
+
+    ledger = cost_guard.check_budget_before_run(ledger_p, allow_over_limit=False)
+    print(f"=== V4.1-MP-PPO ({stage.upper()}) Budget Start: ${ledger['total_estimated_usd']:.4f} / $30.00 ===", flush=True)
 
     meta = GameMetadata(Path("/vol/gamebin/meta/latest.json"))
     vocab = EntityVocab.from_metadata(meta)
@@ -369,7 +395,7 @@ def run_v41_mp_ppo(
     fdr_enabled = False
 
     if reset_state and state_p.exists():
-        state_p.unlink()
+        print("[WARN] Ignoring --reset-state on existing run_tag to protect against Modal preemption wipe! Use a new --run-tag instead.", flush=True)
 
     if state_p.exists() and latest_ckpt.exists():
         st = json.loads(state_p.read_text(encoding="utf-8"))
@@ -662,22 +688,33 @@ def diagnose_v41_modal(
         deck_death: list[dict[str, float]] = []
         deck_act2: list[dict[str, float]] = []
         floors: list[int] = []
-        act2_cnt = act3_cnt = wins = 0
+        act2_cnt = act3_cnt = wins = completed_cnt = 0
+        uncompleted_details: list[dict[str, Any]] = []
+        error_msgs: Counter[str] = Counter()
 
         with Sts2HeadlessEnv(dll_path=Path(PREBUILT_DLL), quiet=True, lang="en", allow_debug=False) as env:
             for i in range(n_games):
                 seed = f"diag_v41_a{asc}_{i + 1:04d}"
                 st = env.start_run(character, asc, seed)
                 steps = 0
+                errs = 0
+                last_err = ""
+                last_cmd = ""
                 last_enemies = "Unknown"
                 last_room = "Monster"
                 last_p: dict[str, Any] = {}
                 repeat_key = (-1, "")
                 repeat_cnt = 0
 
-                while st.get("decision") != "game_over" and steps < 1600:
+                while st.get("decision") != "game_over" and steps < 2200 and errs < 5:
                     if st.get("type") == "error":
-                        st = env.step("proceed")
+                        errs += 1
+                        last_err = str(st.get("message") or st.get("error") or str(st)[:140])
+                        error_msgs[f"{last_cmd} -> {last_err[:80]}"] += 1
+                        if errs >= 5:
+                            break
+                        err_cmd = "leave_room" if (last_cmd.startswith(("event_choice:", "shop:", "rest_site:")) or errs >= 2) else "proceed"
+                        st = env.step(err_cmd)
                         steps += 1
                         continue
                     ctx = st.get("context") or {}
@@ -693,7 +730,11 @@ def diagnose_v41_modal(
                         repeat_cnt = repeat_cnt + 1 if rk == repeat_key else 1
                         repeat_key = rk
                         if repeat_cnt >= 10:
-                            st = env.step("leave_room")
+                            if dec == "event_choice":
+                                opts = [o for o in (st.get("options") or []) if not o.get("is_locked")]
+                                st = env.step("choose_option", {"option_index": int(opts[-1]["index"])}) if opts else env.step("leave_room")
+                            else:
+                                st = env.step("leave_room")
                             steps += 1
                             continue
                     else:
@@ -701,6 +742,7 @@ def diagnose_v41_modal(
 
                     auto = maybe_auto_step_trivial_reward(st, meta)
                     if auto is not None:
+                        last_cmd = f"auto:{auto[0]}"
                         st = env.step(*auto)
                         steps += 1
                         continue
@@ -711,6 +753,7 @@ def diagnose_v41_modal(
                         logits, _, _ = model(batch)
                         aid = int(logits[0].argmax().item())
                     cmd, args = obs["act_payloads"][aid]
+                    last_cmd = f"{dec}:{cmd}"
 
                     if dec == "combat_play":
                         last_room = str(ctx.get("room_type", "Monster"))
@@ -749,7 +792,24 @@ def diagnose_v41_modal(
                 fl = int(ctx.get("floor", st.get("floor", 0)))
                 tot_fl = (act - 1) * 17 + fl
                 vic = bool(st.get("victory", False))
+                comp = st.get("decision") == "game_over"
                 floors.append(tot_fl)
+                if comp:
+                    completed_cnt += 1
+                else:
+                    uncompleted_details.append({
+                        "seed": seed,
+                        "act": act,
+                        "floor": fl,
+                        "total_floor": tot_fl,
+                        "steps": steps,
+                        "errors": errs,
+                        "decision": str(st.get("decision") or st.get("type") or "?"),
+                        "last_cmd": last_cmd,
+                        "last_room": last_room,
+                        "last_enemies": last_enemies,
+                        "last_err": last_err[:120],
+                    })
                 if vic:
                     wins += 1
                 if act >= 2:
@@ -781,11 +841,15 @@ def diagnose_v41_modal(
         return {
             "ascension": asc,
             "games": n_games,
+            "completed": completed_cnt,
+            "uncompleted": len(uncompleted_details),
             "wins": wins,
             "act2_pct": round(act2_cnt / n_games * 100, 1),
             "act3_pct": round(act3_cnt / n_games * 100, 1),
             "avg_floor": round(sum(floors) / n_games, 2),
             "max_floor": max(floors, default=0),
+            "uncompleted_sample": uncompleted_details[:15],
+            "top_errors": error_msgs.most_common(10),
             "deaths_by_room": dict(room_deaths),
             "top_killers_by_act": {f"Act {a}": c.most_common(6) for a, c in sorted(killers.items())},
             "combat_actions": dict(combat_acts),
@@ -834,7 +898,7 @@ def main(
 ):
     if diagnose_only:
         rep = diagnose_v41_modal.remote(ckpt_path=diagnose_ckpt, reconcile_usd=reconcile_usd)
-        out_p = REPO_ROOT / "logs/diagnostics_v41_best.json"
+        out_p = REPO_ROOT / f"logs/diagnostics_{run_tag}_best.json"
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"[Saved X-ray diagnostic -> {out_p}]")

@@ -448,6 +448,24 @@ def build_candidate_actions(
         if state.get("can_skip") or not rows:
             add(_make_action_row("skip_select", "none", PAD_ID, PAD_ID, []), "skip_select", None)
 
+    elif dec == "bundle_select":
+        bundles = state.get("bundles") or []
+        for idx, b in enumerate(bundles):
+            bcards = b.get("cards") or []
+            cid = str(bcards[0].get("id") or "") if bcards else ""
+            if bcards:
+                vecs = [encode_card(c, meta)[:15] for c in bcards]
+                avg_v = [sum(v[k] for v in vecs) / len(vecs) for k in range(15)]
+            else:
+                avg_v = [0.0] * 15
+            feats = [min(len(bcards), 5) / 5.0] + avg_v
+            b_idx = int(b.get("index", idx))
+            add(
+                _make_action_row("select_card", "card", vocab.card_id(cid), PAD_ID, feats),
+                "select_bundle",
+                {"bundle_index": b_idx},
+            )
+
     elif dec == "reward_screen":
         rewards = state.get("rewards") or []
         potions = p.get("potions") or []

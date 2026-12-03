@@ -1016,6 +1016,12 @@ public class RunSimulator
         return DetectDecisionPoint();
     }
 
+    private static List<Creature> GetHittableEnemies(MegaCrit.Sts2.Core.Combat.CombatState? state)
+    {
+        if (state?.Enemies == null) return new();
+        return state.Enemies.Where(e => e != null && e.IsAlive && e.IsHittable).ToList();
+    }
+
     private Dictionary<string, object?> DoPlayCard(Player player, Dictionary<string, object?>? args)
     {
         if (args == null || !args.ContainsKey("card_index"))
@@ -1044,20 +1050,17 @@ public class RunSimulator
             {
                 var targetIndex = Convert.ToInt32(targetObj);
                 var state = CombatManager.Instance.DebugOnlyGetState();
-                if (state != null)
-                {
-                    var enemies = state.Enemies.Where(e => e != null && e.IsAlive).ToList();
-                    if (targetIndex >= 0 && targetIndex < enemies.Count)
-                        target = enemies[targetIndex];
-                }
+                var enemies = GetHittableEnemies(state);
+                if (targetIndex >= 0 && targetIndex < enemies.Count)
+                    target = enemies[targetIndex];
             }
             // No target_index given: only auto-target when the choice is unambiguous
-            // (a single alive enemy). With multiple enemies, picking one is a real game
+            // (a single hittable enemy). With multiple enemies, picking one is a real game
             // decision — return an error instead of silently targeting enemy 0 (#79).
             if (target == null)
             {
                 var state = CombatManager.Instance.DebugOnlyGetState();
-                var alive = state?.Enemies?.Where(e => e != null && e.IsAlive).ToList() ?? new();
+                var alive = GetHittableEnemies(state);
                 if (alive.Count == 1)
                     target = alive[0];
                 else if (alive.Count > 1)
@@ -1577,18 +1580,15 @@ public class RunSimulator
             {
                 var targetIdx = Convert.ToInt32(tObj);
                 var combatState = CombatManager.Instance.DebugOnlyGetState();
-                if (combatState != null)
-                {
-                    var enemies = combatState.Enemies.Where(e => e != null && e.IsAlive).ToList();
-                    if (targetIdx >= 0 && targetIdx < enemies.Count)
-                        target = enemies[targetIdx];
-                }
+                var enemies = GetHittableEnemies(combatState);
+                if (targetIdx >= 0 && targetIdx < enemies.Count)
+                    target = enemies[targetIdx];
             }
             // Same single-enemy rule as play_card: only auto-target when unambiguous (#79).
             if (target == null && CombatManager.Instance.IsInProgress)
             {
                 var combatState = CombatManager.Instance.DebugOnlyGetState();
-                var alive = combatState?.Enemies?.Where(e => e != null && e.IsAlive).ToList() ?? new();
+                var alive = GetHittableEnemies(combatState);
                 if (alive.Count == 1)
                     target = alive[0];
                 else if (alive.Count > 1)
@@ -2158,10 +2158,10 @@ public class RunSimulator
         if (player.Creature != null && player.Creature.CurrentHp > 0)
             _lastKnownHp = player.Creature.CurrentHp;
 
-        // Alive enemies in the same order play_card's AnyEnemy targeting uses, so
-        // damage_by_target[i].target_index aligns with the target_index clients pass.
-        var aliveEnemiesForTargeting = combatState?.Enemies?
-            .Where(e => e != null && e.IsAlive).ToList() ?? new();
+        // Hittable enemies in the same order play_card's AnyEnemy targeting uses, so
+        // damage_by_target[i].target_index aligns with the target_index clients pass
+        // (excludes detached/unhittable Decimillipede segments where IsAlive=true, IsHittable=false).
+        var aliveEnemiesForTargeting = GetHittableEnemies(combatState);
 
         var hand = pcs?.Hand?.Cards?.Select((c, i) =>
         {
@@ -2288,8 +2288,7 @@ public class RunSimulator
 
         var playerCreatures = combatState?.PlayerCreatures?.ToList();
 
-        var enemies = combatState?.Enemies?
-            .Where(e => e != null && e.IsAlive)
+        var enemies = aliveEnemiesForTargeting
             .Select((e, i) =>
             {
                 // Extract detailed intent info
@@ -3139,8 +3138,15 @@ public class RunSimulator
         }
 
         _pendingEventOptionTask = null;
-        // Surface failed continuations instead of silently re-exporting old options.
-        task.GetAwaiter().GetResult();
+        try
+        {
+            task.GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Log($"Event option failed headlessly ({ex.GetType().Name}: {ex.Message}); leaving event cleanly to map");
+            try { ForceToMap(); } catch { }
+        }
         _syncCtx.Pump();
     }
 

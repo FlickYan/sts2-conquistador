@@ -164,13 +164,15 @@ def _worker_main(
 
     def _advance(sl: _WorkerSlot) -> None:
         try:
-            while sl.active and sl.state.get("decision") != "game_over" and sl.steps < 1600:
+            while sl.active and sl.state.get("decision") != "game_over" and sl.steps < 2200:
                 if sl.state.get("type") == "error":
                     sl.errors += 1
                     if sl.errors >= 5:
                         sl.pending_obs = None
                         return
-                    sl.state = sl.env.step("proceed")
+                    # If stuck in an event/shop/rest error, leave_room escapes cleanly instead of looping proceed
+                    err_cmd = "leave_room" if (sl.repeat_key[1] in ("event_choice", "shop", "rest_site") or sl.errors >= 2) else "proceed"
+                    sl.state = sl.env.step(err_cmd)
                     sl.steps += 1
                     continue
 

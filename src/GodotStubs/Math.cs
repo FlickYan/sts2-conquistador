@@ -49,6 +49,26 @@ public struct Vector2I
     public int Y;
     public Vector2I(int x, int y) { X = x; Y = y; }
     public static Vector2I Zero { get; } = new(0, 0);
+    public static Vector2I One { get; } = new(1, 1);
+    public static Vector2I Up { get; } = new(0, -1);
+    public static Vector2I Down { get; } = new(0, 1);
+    public static Vector2I Left { get; } = new(-1, 0);
+    public static Vector2I Right { get; } = new(1, 0);
+    public static Vector2I MinValue { get; } = new(int.MinValue, int.MinValue);
+    public static Vector2I MaxValue { get; } = new(int.MaxValue, int.MaxValue);
+
+    public static Vector2I operator +(Vector2I a, Vector2I b) => new(a.X + b.X, a.Y + b.Y);
+    public static Vector2I operator -(Vector2I a, Vector2I b) => new(a.X - b.X, a.Y - b.Y);
+    public static Vector2I operator *(Vector2I a, int b) => new(a.X * b, a.Y * b);
+    public static Vector2I operator *(int a, Vector2I b) => new(a * b.X, a * b.Y);
+    public static Vector2I operator *(Vector2I a, Vector2I b) => new(a.X * b.X, a.Y * b.Y);
+    public static Vector2I operator /(Vector2I a, int b) => new(a.X / b, a.Y / b);
+    public static Vector2I operator -(Vector2I v) => new(-v.X, -v.Y);
+    public static bool operator ==(Vector2I a, Vector2I b) => a.X == b.X && a.Y == b.Y;
+    public static bool operator !=(Vector2I a, Vector2I b) => !(a == b);
+    public override bool Equals(object? obj) => obj is Vector2I v && this == v;
+    public override int GetHashCode() => HashCode.Combine(X, Y);
+    public override string ToString() => $"({X}, {Y})";
     public static implicit operator Vector2(Vector2I v) => new(v.X, v.Y);
 }
 
@@ -56,6 +76,7 @@ public struct Vector3
 {
     public float X, Y, Z;
     public static Vector3 Zero { get; } = new(0, 0, 0);
+    public static Vector3 One { get; } = new(1, 1, 1);
     public Vector3(float x, float y, float z) { X = x; Y = y; Z = z; }
 }
 
