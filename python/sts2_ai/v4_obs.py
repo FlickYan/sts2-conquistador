@@ -614,8 +614,14 @@ def build_candidate_actions(
 
 
 def maybe_auto_step_trivial_reward(state: dict[str, Any], meta: GameMetadata) -> tuple[str, dict[str, Any] | None] | None:
-    """Full human-parity post-combat reward handler (uses exact Sts2Headless `reward_type` & `can_claim` keys!).
-    Always claims free Gold/Relics, opens Card Rewards (where RL chooses card vs skip!), and swaps potions smartly."""
+    """Grandmaster-order post-combat reward handler (uses exact Sts2Headless `reward_type` & `can_claim` keys!).
+    Strict priority order avoids every relic-trigger loss:
+      1. Relics FIRST (so Bowler Hat, Dragon Fruit, Lucky Fysh, Fresnel Lens, Potion Belt, Eggs all apply!)
+      2. Beneficial AnyTime potions (after relics, e.g. Toy Ornithopter / Potion Belt)
+      3. Gold (after relics so Bowler Hat +20% gold & Dragon Fruit +MaxHP trigger on this fight's gold!)
+      4. Potions (after relics so Potion Belt slots apply; respects Belt Buckle 0-potion Dexterity!)
+      5. Open Card rewards (after relics so Lucky Fysh / Fresnel Lens / Bing Bong trigger; RL chooses card vs skip!)
+    """
     if state.get("decision") != "reward_screen":
         return None
     rewards = state.get("rewards") or []
@@ -625,37 +631,45 @@ def maybe_auto_step_trivial_reward(state: dict[str, Any], meta: GameMetadata) ->
     p = state.get("player") or {}
     hp, max_hp = int(p.get("hp", 50)), max(1, int(p.get("max_hp", 80)))
     potions = p.get("potions") or []
+    held_relic_ids = {str(r.get("id") or "").upper() for r in (p.get("relics") or [])}
+    has_belt_buckle = "RELIC.BELT_BUCKLE" in held_relic_ids
     has_open_slot = bool(state.get("has_open_potion_slots", len(potions) < int(p.get("max_potions", 2))))
 
-    # 1. Drink strictly beneficial AnyTime potions (e.g. Fruit Juice / Blood Potion) immediately
+    # 1. ALWAYS claim Relics strictly BEFORE Gold / Potions / Cards!
+    for rw in rewards:
+        if str(rw.get("reward_type") or "").lower() == "relic" and rw.get("can_claim", True):
+            return "claim_reward", {"reward_index": int(rw["index"])}
+
+    # 2. Drink strictly beneficial AnyTime potions (e.g. Fruit Juice / Blood Potion) after relics
     for pot in potions:
         prof = profile_potion(str(pot.get("id") or ""), meta, pot)
         if should_drink_out_of_combat(prof, hp, max_hp, slots_full=not has_open_slot):
             return "use_potion", {"potion_index": int(pot["index"])}
 
-    # 2. Always claim Relics & Gold first
+    # 3. Claim Gold AFTER Relics (triggers Bowler Hat / Dragon Fruit on this fight's gold!)
     for rw in rewards:
-        rt = str(rw.get("reward_type") or "").lower()
-        if rt in ("relic", "gold") and rw.get("can_claim", True):
+        if str(rw.get("reward_type") or "").lower() == "gold" and rw.get("can_claim", True):
             return "claim_reward", {"reward_index": int(rw["index"])}
 
-    # 3. Claim Potion if slot available, or swap weakest held potion if strictly better
+    # 4. Claim Potion if slot available (unless Belt Buckle wants empty belt for low-tier potion), or swap strictly better
     for rw in rewards:
         if str(rw.get("reward_type") or "").lower() == "potion":
+            new_prof = profile_potion(str(rw.get("id") or ""), meta, rw)
+            if has_belt_buckle and not potions and new_prof.tier_value < 8.0:
+                continue
             if rw.get("can_claim", False) or has_open_slot:
                 return "claim_reward", {"reward_index": int(rw["index"])}
             if potions:
-                new_prof = profile_potion(str(rw.get("id") or ""), meta, rw)
                 worst = min(potions, key=lambda pt: profile_potion(str(pt.get("id") or ""), meta, pt).tier_value)
                 if new_prof.tier_value >= profile_potion(str(worst.get("id") or ""), meta, worst).tier_value + 1.0:
                     return "discard_potion", {"potion_index": int(worst["index"])}
 
-    # 4. Always open Card rewards (RL decides card vs skip on the card_reward screen!)
+    # 5. Open Card rewards AFTER Relics (triggers Lucky Fysh / Fresnel Lens / Bing Bong; RL picks card vs skip!)
     for rw in rewards:
         if str(rw.get("reward_type") or "").lower() == "card" and rw.get("can_claim", True):
             return "claim_reward", {"reward_index": int(rw["index"])}
 
-    # 5. Any remaining generic claimable non-potion reward
+    # 6. Any remaining generic claimable non-potion reward
     for rw in rewards:
         if str(rw.get("reward_type") or "").lower() != "potion" and rw.get("can_claim", True):
             return "claim_reward", {"reward_index": int(rw["index"])}
