@@ -235,8 +235,8 @@ def _train_ppo_with_kl_stop(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
                 pi_loss = -torch.min(surr1, surr2).mean()
 
-                v_clipped = bv_old + torch.clamp(val_f - bv_old, -1.0, 1.0)
-                v_loss = torch.max(huber(val_f, bret), huber(v_clipped, bret))
+                # Unclipped Huber loss on normalized returns (prevents ±1.0 clipping choke in Act 2/3!)
+                v_loss = huber(val_f, bret)
 
                 w_aux = 1.0 + 1.5 * by_aux[:, 2] + 5.0 * by_aux[:, 0]
                 w_aux = w_aux / w_aux.mean().clamp(min=1e-6)
@@ -323,6 +323,8 @@ def run_v41_mp_ppo(
     envs_per_worker: int = 4,
     reconcile_usd: float = 0.0,
     reset_state: bool = False,
+    reset_critic: bool = False,
+    run_tag: str = "v41",
 ) -> dict[str, Any]:
     """Single-Container GIL-Free Multi-Process Batched Pure-PPO Orchestrator."""
     import sys
@@ -348,12 +350,12 @@ def run_v41_mp_ppo(
     ledger = cost_guard.check_budget_before_run(ledger_p, allow_over_limit=False)
     print(f"=== V4.1-MP-PPO ({stage.upper()}) Budget Start: ${ledger['total_estimated_usd']:.4f} / $30.00 ===", flush=True)
 
-    out_dir = Path(f"/vol/runs/ckpts_v41_{stage}")
+    out_dir = Path(f"/vol/runs/ckpts_{run_tag}_{stage}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    state_p = out_dir / "v41_state.json"
-    hist_p = out_dir / "sprint_v41_history.jsonl"
-    latest_ckpt = out_dir / "v41_latest.pt"
-    best_ckpt = out_dir / "v41_best.pt"
+    state_p = out_dir / f"{run_tag}_state.json"
+    hist_p = out_dir / f"sprint_{run_tag}_history.jsonl"
+    latest_ckpt = out_dir / f"{run_tag}_latest.pt"
+    best_ckpt = out_dir / f"{run_tag}_best.pt"
     fdr_dir = Path(FAILURE_POOL_V41_DIR)
     fdr_dir.mkdir(parents=True, exist_ok=True)
 
@@ -402,6 +404,10 @@ def run_v41_mp_ppo(
             ff_dim=int(cfg.get("ff_dim", 512)),
         ).to(device)
         model.load_state_dict(payload["state_dict"])
+        if reset_critic:
+            torch.nn.init.zeros_(model.value_head.weight)
+            torch.nn.init.zeros_(model.value_head.bias)
+            print("[INIT] Reset value_head for new clean normalized reward scale!", flush=True)
         model.eval()
         print(f"[INIT] Loaded init_ckpt={init_ckpt}", flush=True)
     else:
@@ -507,7 +513,8 @@ def run_v41_mp_ppo(
             _store_fdr_saves(roll["new_failure_saves"], it * 80)
             del roll
 
-            ent_cur = max(0.004, 0.014 - 0.0005 * (it - 1))
+            # Keep slightly higher entropy early when switching to clean reward so policy discovers SMITH/Relics/Powers
+            ent_cur = max(0.006, 0.018 - 0.0005 * (it - 1)) if reset_critic else max(0.004, 0.014 - 0.0005 * (it - 1))
             stats = _train_ppo_with_kl_stop(
                 model, tr_packed, device,
                 epochs=3, batch_size=1024, lr=cur_lr,
@@ -586,6 +593,227 @@ def run_v41_mp_ppo(
     }
 
 
+@app.function(
+    image=sts2_image,
+    cpu=4.0,
+    memory=8192,
+    timeout=600,
+    scaledown_window=5,
+    volumes={"/vol/gamebin": gamebin_vol, "/vol/runs": runs_vol},
+)
+def diagnose_v41_modal(
+    ckpt_path: str = "/vol/runs/ckpts_v41_a0/v41_best.pt",
+    a0_games: int = 60,
+    a10_games: int = 30,
+    character: str = "Ironclad",
+    reconcile_usd: float = 0.0,
+) -> dict[str, Any]:
+    """X-ray behavioral + decision + death attribution on a trained v4.1 checkpoint (strict No-SL)."""
+    import sys
+    from collections import Counter, defaultdict
+    import torch
+
+    sys.path.insert(0, "/workspace")
+    sys.path.insert(0, "/workspace/python")
+    import cost_guard
+    from sts2_ai.env import Sts2HeadlessEnv
+    from sts2_ai.metadata import GameMetadata
+    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs
+    from sts2_ai.v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
+    from sts2_ai.v4_vocab import EntityVocab
+
+    _link_gamebin()
+    runs_vol.reload()
+    ledger_p = Path(LEDGER_REMOTE)
+    if reconcile_usd > 0.0:
+        cost_guard.reconcile_actual_spend(ledger_p, reconcile_usd, "user Modal billing sync")
+        runs_vol.commit()
+
+    torch.set_num_threads(4)
+    meta = GameMetadata(Path("/vol/gamebin/meta/latest.json"))
+    device = torch.device("cpu")
+    payload = torch.load(ckpt_path, map_location=device, weights_only=True)
+    cfg = payload["config"]
+    vocab = EntityVocab.from_dict(payload["vocab"])
+    model = Sts2UnifiedEntityAgent(
+        vocab_sizes=cfg["vocab_sizes"],
+        d_model=int(cfg.get("d_model", 192)),
+        n_heads=int(cfg.get("n_heads", 6)),
+        n_layers=int(cfg.get("n_layers", 4)),
+        ff_dim=int(cfg.get("ff_dim", 512)),
+    ).to(device)
+    model.load_state_dict(payload["state_dict"])
+    model.eval()
+
+    def _run_suite(asc: int, n_games: int) -> dict[str, Any]:
+        killers: dict[int, Counter[str]] = defaultdict(Counter)
+        room_deaths: Counter[str] = Counter()
+        combat_acts: Counter[str] = Counter()
+        wasted_end_turns = 0
+        total_end_turns = 0
+        card_rw_acts: Counter[str] = Counter()
+        rest_acts: Counter[str] = Counter()
+        rest_hp_heal: list[float] = []
+        rest_hp_smith: list[float] = []
+        shop_acts: Counter[str] = Counter()
+        map_acts: Counter[str] = Counter()
+        unused_pots: list[int] = []
+        unspent_gold: list[int] = []
+        deck_death: list[dict[str, float]] = []
+        deck_act2: list[dict[str, float]] = []
+        floors: list[int] = []
+        act2_cnt = act3_cnt = wins = 0
+
+        with Sts2HeadlessEnv(dll_path=Path(PREBUILT_DLL), quiet=True, lang="en", allow_debug=False) as env:
+            for i in range(n_games):
+                seed = f"diag_v41_a{asc}_{i + 1:04d}"
+                st = env.start_run(character, asc, seed)
+                steps = 0
+                last_enemies = "Unknown"
+                last_room = "Monster"
+                last_p: dict[str, Any] = {}
+                repeat_key = (-1, "")
+                repeat_cnt = 0
+
+                while st.get("decision") != "game_over" and steps < 1600:
+                    if st.get("type") == "error":
+                        st = env.step("proceed")
+                        steps += 1
+                        continue
+                    ctx = st.get("context") or {}
+                    cur_act = int(ctx.get("act", st.get("act", 1)))
+                    cur_fl = int(ctx.get("floor", st.get("floor", 0)))
+                    cur_tot = (cur_act - 1) * 17 + cur_fl
+                    dec = str(st.get("decision") or "other")
+                    p = st.get("player") or {}
+                    last_p = p
+
+                    if dec in ("event_choice", "shop", "rest_site"):
+                        rk = (cur_tot, dec)
+                        repeat_cnt = repeat_cnt + 1 if rk == repeat_key else 1
+                        repeat_key = rk
+                        if repeat_cnt >= 10:
+                            st = env.step("leave_room")
+                            steps += 1
+                            continue
+                    else:
+                        repeat_cnt = 0
+
+                    auto = maybe_auto_step_trivial_reward(st, meta)
+                    if auto is not None:
+                        st = env.step(*auto)
+                        steps += 1
+                        continue
+
+                    obs = encode_v4_obs(st, meta, vocab)
+                    with torch.no_grad():
+                        batch = collate_v4_obs([obs], device)
+                        logits, _, _ = model(batch)
+                        aid = int(logits[0].argmax().item())
+                    cmd, args = obs["act_payloads"][aid]
+
+                    if dec == "combat_play":
+                        last_room = str(ctx.get("room_type", "Monster"))
+                        alive = [str(e.get("name") or e.get("id") or "?") for e in (st.get("enemies") or []) if int(e.get("hp", 0)) > 0]
+                        if alive:
+                            last_enemies = " + ".join(sorted(alive))
+                        combat_acts[cmd] += 1
+                        if cmd == "end_turn":
+                            total_end_turns += 1
+                            if int(st.get("energy", 0)) > 0 and any(pl[0] == "play_card" for pl in obs["act_payloads"]):
+                                wasted_end_turns += 1
+                    elif dec == "card_reward":
+                        card_rw_acts[cmd] += 1
+                    elif dec == "rest_site":
+                        hp_r = float(p.get("hp", 50)) / max(1.0, float(p.get("max_hp", 80)))
+                        opts = st.get("options") or []
+                        chosen_opt = next((o for o in opts if args and int(o["index"]) == int(args.get("option_index", -1))), None)
+                        oid = str((chosen_opt or {}).get("option_id", cmd)).upper()
+                        rest_acts[oid] += 1
+                        if oid == "HEAL":
+                            rest_hp_heal.append(hp_r)
+                        elif oid == "SMITH":
+                            rest_hp_smith.append(hp_r)
+                    elif dec == "shop":
+                        shop_acts[cmd] += 1
+                    elif dec == "map_select":
+                        chs = st.get("choices") or []
+                        ch = next((c for c in chs if args and int(c["col"]) == args.get("col") and int(c["row"]) == args.get("row")), None)
+                        map_acts[str((ch or {}).get("type", "?"))] += 1
+
+                    st = env.step(cmd, args)
+                    steps += 1
+
+                ctx = st.get("context") or {}
+                act = int(ctx.get("act", st.get("act", 1)))
+                fl = int(ctx.get("floor", st.get("floor", 0)))
+                tot_fl = (act - 1) * 17 + fl
+                vic = bool(st.get("victory", False))
+                floors.append(tot_fl)
+                if vic:
+                    wins += 1
+                if act >= 2:
+                    act2_cnt += 1
+                if act >= 3:
+                    act3_cnt += 1
+
+                deck = last_p.get("deck") or []
+                n_d = max(1, len(deck))
+                pwrs = sum(1 for c in deck if (meta.get_card(str(c.get("id") or "")) and meta.get_card(str(c.get("id") or "")).card_type == "Power"))  # type: ignore
+                drws = sum(1 for c in deck if (meta.get_card(str(c.get("id") or "")) and meta.get_card(str(c.get("id") or "")).draw > 0))  # type: ignore
+                basc = sum(1 for c in deck if (meta.get_card(str(c.get("id") or "")) and meta.get_card(str(c.get("id") or "")).rarity == "Basic"))  # type: ignore
+                upgr = sum(1 for c in deck if c.get("upgraded"))
+                dp = {"size": float(len(deck)), "pwr": float(pwrs), "draw": float(drws), "basic": float(basc), "upgraded": float(upgr)}
+                if act >= 2:
+                    deck_act2.append(dp)
+                if not vic:
+                    killers[act][f"[{last_room}] {last_enemies}"] += 1
+                    room_deaths[last_room] += 1
+                    unused_pots.append(len(last_p.get("potions") or []))
+                    unspent_gold.append(int(last_p.get("gold", 0)))
+                    deck_death.append(dp)
+
+        def _avg(lst: list[dict[str, float]]) -> dict[str, float]:
+            if not lst:
+                return {}
+            return {k: round(sum(x[k] for x in lst) / len(lst), 2) for k in lst[0]}
+
+        return {
+            "ascension": asc,
+            "games": n_games,
+            "wins": wins,
+            "act2_pct": round(act2_cnt / n_games * 100, 1),
+            "act3_pct": round(act3_cnt / n_games * 100, 1),
+            "avg_floor": round(sum(floors) / n_games, 2),
+            "max_floor": max(floors, default=0),
+            "deaths_by_room": dict(room_deaths),
+            "top_killers_by_act": {f"Act {a}": c.most_common(6) for a, c in sorted(killers.items())},
+            "combat_actions": dict(combat_acts),
+            "wasted_end_turn_pct": round(wasted_end_turns / max(1, total_end_turns) * 100, 1),
+            "card_reward_actions": dict(card_rw_acts),
+            "rest_actions": dict(rest_acts),
+            "avg_hp_pct_on_heal": round(sum(rest_hp_heal) / max(1, len(rest_hp_heal)) * 100, 1),
+            "avg_hp_pct_on_smith": round(sum(rest_hp_smith) / max(1, len(rest_hp_smith)) * 100, 1),
+            "shop_actions": dict(shop_acts),
+            "map_node_choices": dict(map_acts),
+            "pct_died_holding_potion": round(sum(1 for x in unused_pots if x > 0) / max(1, len(unused_pots)) * 100, 1),
+            "avg_unused_potions_on_death": round(sum(unused_pots) / max(1, len(unused_pots)), 2),
+            "avg_unspent_gold_on_death": round(sum(unspent_gold) / max(1, len(unspent_gold)), 1),
+            "deck_on_death": _avg(deck_death),
+            "deck_act2plus": _avg(deck_act2),
+        }
+
+    t0 = time.perf_counter()
+    rep = {
+        "ckpt": ckpt_path,
+        "a0": _run_suite(0, a0_games),
+        "a10": _run_suite(10, a10_games),
+        "elapsed_s": round(time.perf_counter() - t0, 2),
+    }
+    print(json.dumps(rep, ensure_ascii=False, indent=2), flush=True)
+    return rep
+
+
 @app.local_entrypoint()
 def main(
     stage: str = "a0",
@@ -599,7 +827,19 @@ def main(
     envs_per_worker: int = 4,
     reconcile_usd: float = 0.0,
     reset_state: bool = False,
+    reset_critic: bool = False,
+    run_tag: str = "v41",
+    diagnose_only: bool = False,
+    diagnose_ckpt: str = "/vol/runs/ckpts_v41_a0/v41_best.pt",
 ):
+    if diagnose_only:
+        rep = diagnose_v41_modal.remote(ckpt_path=diagnose_ckpt, reconcile_usd=reconcile_usd)
+        out_p = REPO_ROOT / "logs/diagnostics_v41_best.json"
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[Saved X-ray diagnostic -> {out_p}]")
+        return
+
     res = run_v41_mp_ppo.remote(
         stage=stage,
         init_ckpt=init_ckpt,
@@ -612,5 +852,7 @@ def main(
         envs_per_worker=envs_per_worker,
         reconcile_usd=reconcile_usd,
         reset_state=reset_state,
+        reset_critic=reset_critic,
+        run_tag=run_tag,
     )
     print(f"[V4.1 Finished] {json.dumps(res, ensure_ascii=False)}")

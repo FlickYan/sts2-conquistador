@@ -217,23 +217,21 @@ def _worker_main(
                         except Exception:
                             pass
 
-                # Clean long-horizon floor & act clear rewards
+                # Clean scale-normalized long-horizon run-progression rewards (NO per-combat HP-ratio bribe!)
+                # Keeps V(s) cleanly in [-0.5, +8.0] and eliminates campfire over-healing / hallway potion spamming.
                 if cur_total_fl > sl.prev_total_fl and sl.ep_steps:
-                    r_prog = 0.40 + (0.20 if sl.prev_room_type == "Elite" else 0.0)
+                    r_prog = 0.06 + (0.08 if sl.prev_room_type == "Elite" else 0.0)
                     prev_act = (sl.prev_total_fl // 17) + 1
                     if cur_act > prev_act:
-                        r_prog += 5.0 if cur_act == 2 else 8.0
+                        r_prog += 1.20 if cur_act == 2 else 1.80
                     sl.ep_steps[-1]["r"] += r_prog
                 sl.prev_total_fl = cur_total_fl
 
-                # Clean end-of-combat reward (combat win + HP preservation; NO per-damage noise!)
                 if dec == "combat_play":
                     sl.in_combat_prev = True
                     sl.prev_room_type = cur_room
                 elif sl.in_combat_prev:
                     sl.in_combat_prev = False
-                    if sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 0.60 + 0.50 * (cur_hp / max_hp)
 
                 auto = maybe_auto_step_trivial_reward(sl.state, meta)
                 if auto is not None:
@@ -325,7 +323,7 @@ def _worker_main(
                     total_fl = (act - 1) * 17 + floor
 
                     if record_transitions and sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 30.0 if victory else -2.0
+                        sl.ep_steps[-1]["r"] += 5.0 if victory else -0.50
                         y_aux = [
                             1.0 if victory else 0.0,
                             1.0 if (act >= 2 or victory) else 0.0,
@@ -336,7 +334,7 @@ def _worker_main(
                         if mode == "ppo_train":
                             advs, rets = compute_gae(
                                 [t["r"] for t in sl.ep_steps], [t["v"] for t in sl.ep_steps],
-                                gamma=0.997, lam=0.96,
+                                gamma=0.9985, lam=0.97,
                             )
                             for t, adv, ret in zip(sl.ep_steps, advs, rets):
                                 t["adv"] = adv
@@ -345,7 +343,7 @@ def _worker_main(
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
-                                ret = t["r"] + 0.997 * ret
+                                ret = t["r"] + 0.9985 * ret
                                 t["ret"] = ret
                                 t["adv"] = 0.0
                                 t["y_aux"] = y_aux
