@@ -243,7 +243,9 @@ def encode_card(card: dict[str, Any], meta: GameMetadata) -> list[float]:
     if cf is None:
         return [0.0] * CARD_FEAT_DIM
 
-    cost = float(card.get("cost", cf.upgraded_cost if upgraded else cf.cost))
+    # Shop cards use `card_cost` for energy cost and `cost` for gold price!
+    raw_cost = card.get("card_cost") if card.get("card_cost") is not None else card.get("cost")
+    cost = float(raw_cost if raw_cost is not None else (cf.upgraded_cost if upgraded else cf.cost))
     dmg = (cf.upgraded_damage if upgraded else cf.damage) * cf.hits
     blk = cf.upgraded_block if upgraded else cf.block
 

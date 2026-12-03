@@ -9,6 +9,7 @@ Strictly No-SL:
 """
 from __future__ import annotations
 
+from itertools import combinations
 from typing import Any
 
 from .features import CARD_FEAT_DIM, encode_card
@@ -23,16 +24,16 @@ from .v4_vocab import (
     EntityVocab,
 )
 
-MAX_CARDS = 48
+MAX_CARDS = 56
 MAX_ENEMIES = 5
 MAX_ENEMY_POWERS = 4
 MAX_PLAYER_POWERS = 12
-MAX_RELICS = 16
+MAX_RELICS = 24
 MAX_POTIONS = 5
 MAX_ACTIONS = 64
 
 GLOBAL_NUM_DIM = 44
-CARD_NUM_DIM = CARD_FEAT_DIM + 4  # 32
+CARD_NUM_DIM = CARD_FEAT_DIM + 6  # 34 (+can_play, live_cost, live_dmg, live_blk, has_enchant, ench_amt)
 ENEMY_NUM_DIM = 12
 RELIC_NUM_DIM = 4
 POTION_NUM_DIM = 8
@@ -40,6 +41,22 @@ ACTION_NUM_DIM = 16
 
 MAP_NODE_TYPES = ("Monster", "Elite", "RestSite", "Shop", "Treasure", "Unknown", "Boss")
 MAP_NODE_TO_IDX = {t: i for i, t in enumerate(MAP_NODE_TYPES)}
+
+# Multi-unit Boss Encounter -> Monster IDs (all single-unit bosses auto-map via MONSTER.<KEY>)
+BOSS_ENCOUNTER_MONSTERS: dict[str, tuple[str, ...]] = {
+    "THE_KIN_BOSS": ("MONSTER.KIN_PRIEST", "MONSTER.KIN_FOLLOWER"),
+    "KAISER_CRAB_BOSS": ("MONSTER.CRUSHER", "MONSTER.ROCKET"),
+}
+
+
+def _boss_encounter_monster_ids(boss_entry: str | None) -> list[str]:
+    if not boss_entry:
+        return []
+    key = str(boss_entry).upper().replace("ENCOUNTER.", "")
+    if key in BOSS_ENCOUNTER_MONSTERS:
+        return list(BOSS_ENCOUNTER_MONSTERS[key])
+    mkey = key[:-5] if key.endswith("_BOSS") else key
+    return [f"MONSTER.{mkey}"] if mkey else []
 
 
 def _enemy_intent_vals(enemy: dict[str, Any]) -> tuple[float, float, float]:
@@ -108,11 +125,15 @@ def _encode_card_slot(c: dict[str, Any], meta: GameMetadata, energy: int, in_han
     live_dmg = float(stats.get("calculateddamage") or stats.get("damage") or 0)
     live_blk = float(stats.get("calculatedblock") or stats.get("block") or 0)
     can_play = 1.0 if (in_hand and c.get("can_play") and int(c.get("cost", 0)) <= energy) else 0.0
+    has_ench = 1.0 if c.get("enchantment") else 0.0
+    ench_amt = min(float(c.get("enchantment_amount", 0) or 0), 10.0) / 10.0 if has_ench > 0.5 else 0.0
     return base_f + [
         can_play,
         min(max(live_cost, 0.0), 5.0) / 5.0,
         min(live_dmg, 40.0) / 40.0,
         min(live_blk, 40.0) / 40.0,
+        has_ench,
+        ench_amt,
     ]
 
 
@@ -303,6 +324,17 @@ def build_candidate_actions(
                 "select_map_node",
                 {"col": col, "row": row_i},
             )
+        # Allow drinking beneficial AnyTime potions (e.g. Blood Potion / Fruit Juice) before entering rooms
+        for pot in (p.get("potions") or [])[:MAX_POTIONS]:
+            pid_str = str(pot.get("id") or "")
+            prof = profile_potion(pid_str, meta, pot)
+            if prof.usage == "AnyTime" and not prof.is_revive and (prof.max_hp > 0 or (prof.heal > 0 and hp < max_hp)):
+                p_feats = [min(prof.tier_value, 12.0) / 12.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, min(prof.utility_combat_value, 85.0) / 85.0, hp_ratio]
+                add(
+                    _make_action_row("use_potion", "potion", vocab.potion_id(pid_str), PAD_ID, p_feats),
+                    "use_potion",
+                    {"potion_index": int(pot["index"])},
+                )
 
     elif dec == "rest_site":
         opts = [o for o in (state.get("options") or []) if o.get("is_enabled", True)]
@@ -320,6 +352,17 @@ def build_candidate_actions(
                 "choose_option",
                 {"option_index": int(o["index"])},
             )
+        # Allow drinking Blood Potion / Fruit Juice at campfire before choosing SMITH vs HEAL
+        for pot in (p.get("potions") or [])[:MAX_POTIONS]:
+            pid_str = str(pot.get("id") or "")
+            prof = profile_potion(pid_str, meta, pot)
+            if prof.usage == "AnyTime" and not prof.is_revive and (prof.max_hp > 0 or (prof.heal > 0 and hp < max_hp)):
+                p_feats = [min(prof.tier_value, 12.0) / 12.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, min(prof.utility_combat_value, 85.0) / 85.0, hp_ratio]
+                add(
+                    _make_action_row("use_potion", "potion", vocab.potion_id(pid_str), PAD_ID, p_feats),
+                    "use_potion",
+                    {"potion_index": int(pot["index"])},
+                )
         if not rows:
             add(_make_action_row("leave_room", "none", PAD_ID, PAD_ID, []), "leave_room", None)
 
@@ -399,6 +442,10 @@ def build_candidate_actions(
                 1.0 if ("potion" in desc or "药水" in desc) else 0.0,
                 hp_ratio,
                 min(gold, 500) / 500.0,
+                1.0 if ("max hp" in desc or "最大生命" in desc) else 0.0,
+                1.0 if ("transform" in desc or "变化" in desc) else 0.0,
+                1.0 if ("enchant" in desc or "附魔" in desc) else 0.0,
+                1.0 if ("duplicate" in desc or "copy" in desc or "复制" in desc) else 0.0,
             ]
             add(
                 _make_action_row("event_option", "event", ev_id, PAD_ID, feats),
@@ -410,10 +457,12 @@ def build_candidate_actions(
 
     elif dec == "card_select":
         cards = state.get("cards") or []
-        min_sel = max(1, int(state.get("min_select", 1)))
+        raw_min = int(state.get("min_select", 1))
+        min_sel = max(1, raw_min)
+        ctx_rt = str((state.get("context") or {}).get("room_type") or "")
         prompt = (str(state.get("prompt") or "") + " " + str(state.get("reason") or "")).lower()
-        is_up = 1.0 if any(w in prompt for w in ("upgrade", "升级", "smith", "锻造")) else 0.0
-        is_rem = 1.0 if any(w in prompt for w in ("remove", "移除", "transform", "变化")) else 0.0
+        is_up = 1.0 if (ctx_rt == "RestSite" or any(w in prompt for w in ("upgrade", "升级", "smith", "锻造", "enchant", "附魔"))) else 0.0
+        is_rem = 1.0 if (ctx_rt == "Shop" or any(w in prompt for w in ("remove", "移除", "transform", "变化"))) else 0.0
         is_exh = 1.0 if any(w in prompt for w in ("exhaust", "消耗")) else 0.0
         is_dis = 1.0 if any(w in prompt for w in ("discard", "弃")) else 0.0
 
@@ -436,16 +485,78 @@ def build_candidate_actions(
                     {"indices": str(c["index"])},
                 )
         else:
-            # Multi-card selection: present top candidate bundles cleanly
-            idxs = [str(c["index"]) for c in cards[:min_sel]]
-            if idxs:
+            # Multi-card selection (min_sel >= 2): generate up to 16 distinct strategic combinations
+            def _card_prio(c: dict[str, Any]) -> float:
+                cid_c = str(c.get("id") or "")
+                cf_c = meta.get_card(cid_c)
+                if cf_c is None:
+                    return 0.0
+                if is_up > 0.5:
+                    ug = (
+                        (cf_c.upgraded_damage - cf_c.damage) * cf_c.hits * 0.05
+                        + (cf_c.upgraded_block - cf_c.block) * 0.05
+                        + max(0.0, cf_c.cost - cf_c.upgraded_cost) * 0.5
+                    )
+                    rar = 0.6 if cf_c.rarity == "Rare" else (0.3 if cf_c.rarity == "Uncommon" else 0.0)
+                    pwr = 0.5 if cf_c.card_type == "Power" else 0.0
+                    return ug + rar + pwr
+                if is_rem > 0.5 or is_exh > 0.5 or is_dis > 0.5:
+                    # Prefer removing/discarding Curses, Statuses, then unupgraded Basics
+                    if cf_c.card_type in ("Curse", "Status"):
+                        return 3.0
+                    if cf_c.rarity == "Basic":
+                        return 2.0 if not c.get("upgraded") else 1.2
+                    return 0.5 - (0.3 if cf_c.card_type == "Power" else 0.0)
+                return (1.0 if cf_c.card_type == "Power" else 0.0) + (0.5 if cf_c.rarity == "Rare" else 0.0)
+
+            ranked = sorted(cards, key=_card_prio, reverse=True)
+            # Keep up to min_sel copies of identical (id, upgraded, enchantment) so e.g. removing 2 Strikes is offered!
+            pool_c: list[dict[str, Any]] = []
+            seen_sig: dict[tuple[Any, ...], int] = {}
+            for c in ranked:
+                sig = (c.get("id"), bool(c.get("upgraded")), bool(c.get("enchantment")))
+                if seen_sig.get(sig, 0) < min_sel:
+                    pool_c.append(c)
+                    seen_sig[sig] = seen_sig.get(sig, 0) + 1
+                if len(pool_c) >= max(7, min_sel + 4):
+                    break
+
+            seen_combo_sigs: set[tuple[Any, ...]] = set()
+            combos: list[tuple[dict[str, Any], ...]] = []
+            if len(pool_c) >= min_sel:
+                for comb in combinations(pool_c, min_sel):
+                    csig = tuple(sorted((str(c.get("id") or ""), bool(c.get("upgraded"))) for c in comb))
+                    if csig in seen_combo_sigs:
+                        continue
+                    seen_combo_sigs.add(csig)
+                    combos.append(comb)
+                    if len(combos) >= 16:
+                        break
+            if not combos and len(cards) >= min_sel:
+                combos.append(tuple(cards[:min_sel]))
+
+            for comb in combos:
+                vecs = [encode_card(c, meta)[:11] for c in comb]
+                avg_v = [sum(v[k] for v in vecs) / len(vecs) for k in range(11)]
+                avg_ug = 0.0
+                for c in comb:
+                    cf_c = meta.get_card(str(c.get("id") or ""))
+                    if cf_c:
+                        avg_ug += (
+                            (cf_c.upgraded_damage - cf_c.damage) * cf_c.hits * 0.05
+                            + (cf_c.upgraded_block - cf_c.block) * 0.05
+                            + max(0.0, cf_c.cost - cf_c.upgraded_cost) * 0.4
+                        )
+                avg_ug /= max(1, len(comb))
+                idxs = [str(c["index"]) for c in comb]
+                feats = [is_up, is_rem, is_exh, is_dis, min(avg_ug, 1.5)] + avg_v
                 add(
-                    _make_action_row("select_card", "card", vocab.card_id(cards[0].get("id")), PAD_ID, [is_up, is_rem, is_exh, is_dis]),
+                    _make_action_row("select_card", "card", vocab.card_id(comb[0].get("id")), PAD_ID, feats),
                     "select_cards",
                     {"indices": ",".join(idxs)},
                 )
 
-        if state.get("can_skip") or not rows:
+        if state.get("can_skip") or raw_min == 0 or not rows:
             add(_make_action_row("skip_select", "none", PAD_ID, PAD_ID, []), "skip_select", None)
 
     elif dec == "bundle_select":
@@ -623,7 +734,7 @@ def encode_v4_obs(
     ] + dec_oh + room_oh
     assert len(g_num) == GLOBAL_NUM_DIM, f"got {len(g_num)}"
 
-    # Cards: Hand (zone=1) + Draw (zone=2, unordered!) + Discard (zone=3) in combat; Deck (zone=4) outside combat
+    # Cards: Hand (1) + Draw (2, unordered!) + Discard (3) + Exhaust (4) in combat; Deck (4) outside combat
     card_ids = [PAD_ID] * MAX_CARDS
     card_zones = [0] * MAX_CARDS
     card_feats = [[0.0] * CARD_NUM_DIM for _ in range(MAX_CARDS)]
@@ -648,6 +759,13 @@ def encode_v4_obs(
             card_zones[slot] = 3
             card_feats[slot] = _encode_card_slot(c, meta, energy, in_hand=False)
             slot += 1
+        for c in (state.get("exhaust_pile") or [])[:8]:
+            if slot >= MAX_CARDS:
+                break
+            card_ids[slot] = vocab.card_id(c.get("id"))
+            card_zones[slot] = 4
+            card_feats[slot] = _encode_card_slot(c, meta, energy, in_hand=False)
+            slot += 1
     else:
         for c in (p.get("deck") or [])[:MAX_CARDS]:
             card_ids[slot] = vocab.card_id(c.get("id"))
@@ -655,35 +773,43 @@ def encode_v4_obs(
             card_feats[slot] = _encode_card_slot(c, meta, 3, in_hand=False)
             slot += 1
 
-    # Enemies with Monster ID + top-4 Power IDs
+    # Enemies with Monster ID + top-4 Power IDs (outside combat: preview upcoming Act Boss ID!)
     enemy_ids = [PAD_ID] * MAX_ENEMIES
     enemy_feats = [[0.0] * ENEMY_NUM_DIM for _ in range(MAX_ENEMIES)]
     enemy_pw_ids = [[PAD_ID] * MAX_ENEMY_POWERS for _ in range(MAX_ENEMIES)]
     enemy_pw_amts = [[0.0] * MAX_ENEMY_POWERS for _ in range(MAX_ENEMIES)]
-    for ei, e in enumerate(enemies[:MAX_ENEMIES]):
-        enemy_ids[ei] = vocab.monster_id(e.get("id"))
-        ehp = float(e.get("hp", 0))
-        emax = max(1.0, float(e.get("max_hp", ehp or 1)))
-        eblk = float(e.get("block", 0))
-        dmg, hits, non_atk = _enemy_intent_vals(e)
-        epws = e.get("powers") or []
-        enemy_feats[ei] = [
-            1.0,
-            min(ehp, 300.0) / 300.0,
-            ehp / emax,
-            min(eblk, 60.0) / 60.0,
-            min(dmg, 60.0) / 60.0,
-            min(hits, 6.0) / 6.0,
-            1.0 if e.get("intends_attack") else 0.0,
-            non_atk,
-            min(_power_amt(epws, "VULNERABLE"), 5.0) / 5.0,
-            min(_power_amt(epws, "WEAK"), 5.0) / 5.0,
-            max(-1.0, min(_power_amt(epws, "STRENGTH"), 15.0) / 15.0),
-            1.0 if len(enemies) == 1 else 0.0,
-        ]
-        for pi, pw in enumerate(epws[:MAX_ENEMY_POWERS]):
-            enemy_pw_ids[ei][pi] = vocab.power_id(pw.get("id"))
-            enemy_pw_amts[ei][pi] = max(-2.0, min(float(pw.get("amount", 0)) / 15.0, 2.0))
+    if in_combat:
+        for ei, e in enumerate(enemies[:MAX_ENEMIES]):
+            enemy_ids[ei] = vocab.monster_id(e.get("id"))
+            ehp = float(e.get("hp", 0))
+            emax = max(1.0, float(e.get("max_hp", ehp or 1)))
+            eblk = float(e.get("block", 0))
+            dmg, hits, non_atk = _enemy_intent_vals(e)
+            epws = e.get("powers") or []
+            enemy_feats[ei] = [
+                1.0,
+                min(ehp, 300.0) / 300.0,
+                ehp / emax,
+                min(eblk, 60.0) / 60.0,
+                min(dmg, 60.0) / 60.0,
+                min(hits, 6.0) / 6.0,
+                1.0 if e.get("intends_attack") else 0.0,
+                non_atk,
+                min(_power_amt(epws, "VULNERABLE"), 5.0) / 5.0,
+                min(_power_amt(epws, "WEAK"), 5.0) / 5.0,
+                max(-1.0, min(_power_amt(epws, "STRENGTH"), 15.0) / 15.0),
+                1.0 if len(enemies) == 1 else 0.0,
+            ]
+            for pi, pw in enumerate(epws[:MAX_ENEMY_POWERS]):
+                enemy_pw_ids[ei][pi] = vocab.power_id(pw.get("id"))
+                enemy_pw_amts[ei][pi] = max(-2.0, min(float(pw.get("amount", 0)) / 15.0, 2.0))
+    else:
+        boss_info = ctx.get("boss") or (state.get("map") or {}).get("boss") or {}
+        boss_mids = _boss_encounter_monster_ids(boss_info.get("id"))
+        for ei, mid_str in enumerate(boss_mids[:MAX_ENEMIES]):
+            enemy_ids[ei] = vocab.monster_id(mid_str)
+            # present=1.0, full HP preview, non_atk=1.0; g_num[22]=0.0 (in_combat=False) marks this as Act Boss preview
+            enemy_feats[ei] = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 if len(boss_mids) == 1 else 0.0]
 
     # Player Powers
     player_pw_ids = [PAD_ID] * MAX_PLAYER_POWERS

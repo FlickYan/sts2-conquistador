@@ -220,6 +220,7 @@ public class RunSimulator
     // Event choices run outside ActionExecutor and may pause for external selections.
     // Keep their task until the whole continuation finishes, not just the first prompt.
     private Task? _pendingEventOptionTask;
+    private string _lastCardSelectReason = "";
     private bool _combatTurnTimedOut;
 
     // Pending rewards for card selection (populated after combat, before proceeding)
@@ -1079,6 +1080,7 @@ public class RunSimulator
         Log($"Playing card {card.GetType().Name} (index {cardIndex}) targeting {(target != null ? target.Monster?.GetType().Name ?? "creature" : "none")}");
 
         var handCountBefore = hand.Count;
+        _lastCardSelectReason = $"card:{card.Id.Entry} {_loc.Bilingual("cards", card.Id.Entry + ".description")}";
 
         var playAction = new PlayCardAction(card, target);
         RunManager.Instance.ActionQueueSet.EnqueueWithoutSynchronizing(playAction);
@@ -1378,6 +1380,7 @@ public class RunSimulator
         {
             var relicName = entry.Model?.GetType().Name ?? "?";
             var relicCost = entry.Cost;
+            _lastCardSelectReason = $"relic:{relicName} {_loc.Bilingual("relics", (entry.Model?.Id.Entry ?? "") + ".description")}";
             // The pickup effect can open a card_select (e.g. KIFUDA → enchant up to 3 with
             // Adroit, #80). Run the purchase on a background task and yield as soon as a
             // pending selection appears so the caller can resolve it; the background task
@@ -1451,6 +1454,7 @@ public class RunSimulator
 
         try
         {
+            _lastCardSelectReason = "shop_remove";
             // Run on background thread so card selection can pause (same pattern as event options)
             var task = Task.Run(() => RunManager.Instance.MerchantSynchronizer!.PurchaseLocalEntry(removal));
             for (int i = 0; i < 100; i++)
@@ -1658,6 +1662,9 @@ public class RunSimulator
         if (_runState?.CurrentRoom is RestSiteRoom restSiteRoom)
         {
             Log($"Rest site: choosing option {optionIndex}");
+            var optId = (optionIndex >= 0 && restSiteRoom.Options != null && optionIndex < restSiteRoom.Options.Count)
+                ? restSiteRoom.Options[optionIndex].OptionId : "SMITH";
+            _lastCardSelectReason = $"rest_site:{optId} upgrade smith";
             try
             {
                 // Run on background thread so Smith card selection can pause
@@ -1713,9 +1720,13 @@ public class RunSimulator
                 var options = localEvent.CurrentOptions;
                 if (options != null && optionIndex >= 0 && optionIndex < options.Count)
                 {
+                    var chosenOpt = options[optionIndex];
+                    var evTitle = chosenOpt.Title?.GetFormattedText() ?? chosenOpt.TextKey ?? "";
+                    var evDesc = chosenOpt.Description?.GetFormattedText() ?? "";
+                    _lastCardSelectReason = $"event:{evTitle} {evDesc}";
                     // DetectDecisionPoint waits for completion or the next external prompt.
                     // The task remains tracked across select_cards / rewards / bundles.
-                    _pendingEventOptionTask = Task.Run(() => options[optionIndex].Chosen());
+                    _pendingEventOptionTask = Task.Run(() => chosenOpt.Chosen());
                 }
 
                 // Note: do NOT force-finish on `optCountAfter == optCountBefore`. Events can
@@ -1953,6 +1964,8 @@ public class RunSimulator
                 ["cards"] = opts,
                 ["min_select"] = _cardSelector.PendingMinSelect,
                 ["max_select"] = _cardSelector.PendingMaxSelect,
+                ["can_skip"] = _cardSelector.PendingMinSelect == 0,
+                ["reason"] = _lastCardSelectReason,
                 ["player"] = PlayerSummary(player),
             };
         }

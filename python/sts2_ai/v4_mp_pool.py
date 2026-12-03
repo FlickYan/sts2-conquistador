@@ -96,7 +96,7 @@ def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
 class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "restarted_fdr", "state",
-        "steps", "errors", "ep_steps", "prev_total_fl", "prev_room_type",
+        "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
         "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt",
     )
@@ -112,6 +112,7 @@ class _WorkerSlot:
         self.errors = 0
         self.ep_steps: list[dict[str, Any]] = []
         self.prev_total_fl = 0
+        self.prev_act = 0
         self.prev_room_type = "Monster"
         self.in_combat_prev = False
         self.last_saved_floor = -1
@@ -221,13 +222,16 @@ def _worker_main(
 
                 # Clean scale-normalized long-horizon run-progression rewards (NO per-combat HP-ratio bribe!)
                 # Keeps V(s) cleanly in [-0.5, +8.0] and eliminates campfire over-healing / hallway potion spamming.
-                if cur_total_fl > sl.prev_total_fl and sl.ep_steps:
+                if sl.prev_act == 0:
+                    sl.prev_act = cur_act
+                    sl.prev_total_fl = cur_total_fl
+                elif (cur_total_fl > sl.prev_total_fl or cur_act > sl.prev_act) and sl.ep_steps:
                     r_prog = 0.06 + (0.08 if sl.prev_room_type == "Elite" else 0.0)
-                    prev_act = (sl.prev_total_fl // 17) + 1
-                    if cur_act > prev_act:
+                    if cur_act > sl.prev_act:
                         r_prog += 1.20 if cur_act == 2 else 1.80
                     sl.ep_steps[-1]["r"] += r_prog
-                sl.prev_total_fl = cur_total_fl
+                sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
+                sl.prev_act = max(sl.prev_act, cur_act)
 
                 if dec == "combat_play":
                     sl.in_combat_prev = True
@@ -255,6 +259,7 @@ def _worker_main(
         sl.errors = 0
         sl.ep_steps = []
         sl.prev_total_fl = 0
+        sl.prev_act = 0
         sl.prev_room_type = "Monster"
         sl.in_combat_prev = False
         sl.last_saved_floor = -1

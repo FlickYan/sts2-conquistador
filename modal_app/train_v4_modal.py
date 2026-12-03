@@ -360,7 +360,7 @@ def run_v41_mp_ppo(
     sys.path.insert(0, "/workspace/python")
     import cost_guard
     from sts2_ai.metadata import GameMetadata
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, save_v4_checkpoint
+    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
     from sts2_ai.v4_mp_pool import MultiProcSts2Pool
     from sts2_ai.v4_vocab import EntityVocab
 
@@ -414,7 +414,7 @@ def run_v41_mp_ppo(
             n_layers=int(cfg.get("n_layers", 4)),
             ff_dim=int(cfg.get("ff_dim", 512)),
         ).to(device)
-        model.load_state_dict(payload["state_dict"])
+        load_v4_state_dict_compat(model, payload["state_dict"])
         model.eval()
         print(f"[AUTO-RESUME] Resumed from iter {start_iter - 1} (best={best_score:.2f}, lr={cur_lr:.6f}, fdr={fdr_enabled})", flush=True)
     elif init_ckpt and Path(init_ckpt).exists():
@@ -429,7 +429,7 @@ def run_v41_mp_ppo(
             n_layers=int(cfg.get("n_layers", 4)),
             ff_dim=int(cfg.get("ff_dim", 512)),
         ).to(device)
-        model.load_state_dict(payload["state_dict"])
+        load_v4_state_dict_compat(model, payload["state_dict"])
         if reset_critic:
             torch.nn.init.zeros_(model.value_head.weight)
             torch.nn.init.zeros_(model.value_head.bias)
@@ -644,7 +644,7 @@ def diagnose_v41_modal(
     import cost_guard
     from sts2_ai.env import Sts2HeadlessEnv
     from sts2_ai.metadata import GameMetadata
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs
+    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat
     from sts2_ai.v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
     from sts2_ai.v4_vocab import EntityVocab
 
@@ -668,7 +668,7 @@ def diagnose_v41_modal(
         n_layers=int(cfg.get("n_layers", 4)),
         ff_dim=int(cfg.get("ff_dim", 512)),
     ).to(device)
-    model.load_state_dict(payload["state_dict"])
+    load_v4_state_dict_compat(model, payload["state_dict"])
     model.eval()
 
     def _run_suite(asc: int, n_games: int) -> dict[str, Any]:

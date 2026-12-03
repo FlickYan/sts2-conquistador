@@ -205,18 +205,18 @@ if nn is not None:
             g_tok = g_tok + self.seg_emb(torch.zeros((bsz, 1), dtype=torch.long, device=dev))
             g_pad = torch.zeros((bsz, 1), dtype=torch.bool, device=dev)
 
-            # 2. Card tokens [B, 48, D]
+            # 2. Card tokens [B, N_c, D]
             c_in = torch.cat([
                 self.card_emb(card_ids.clamp(0, self.vocab_sizes["cards"] - 1)),
                 self.zone_emb(card_zones.clamp(0, 4)),
                 card_feats,
             ], dim=-1)
-            c_tok = self.card_proj(c_in) + self.seg_emb(torch.full((bsz, MAX_CARDS), 1, dtype=torch.long, device=dev))
+            c_tok = self.card_proj(c_in) + self.seg_emb(torch.full((bsz, card_ids.shape[1]), 1, dtype=torch.long, device=dev))
             c_pad = card_zones == 0
 
-            # 3. Enemy tokens [B, 5, D] (with pooled top-4 enemy power embeddings!)
-            epw_e = self.power_emb(enemy_pw_ids.clamp(0, self.vocab_sizes["powers"] - 1))  # [B, 5, 4, 32]
-            epw_valid = (enemy_pw_ids > 0).unsqueeze(-1).float()                           # [B, 5, 4, 1]
+            # 3. Enemy tokens [B, N_e, D] (with pooled top-4 enemy power embeddings!)
+            epw_e = self.power_emb(enemy_pw_ids.clamp(0, self.vocab_sizes["powers"] - 1))  # [B, N_e, 4, 32]
+            epw_valid = (enemy_pw_ids > 0).unsqueeze(-1).float()                           # [B, N_e, 4, 1]
             epw_pool = (epw_e * epw_valid).sum(dim=2) / epw_valid.sum(dim=2).clamp(min=1.0)
             epw_amt_pool = (enemy_pw_amts.unsqueeze(-1) * epw_valid).sum(dim=2) / epw_valid.sum(dim=2).clamp(min=1.0)
             e_in = torch.cat([
@@ -225,31 +225,31 @@ if nn is not None:
                 epw_pool,
                 epw_amt_pool,
             ], dim=-1)
-            e_tok = self.enemy_proj(e_in) + self.seg_emb(torch.full((bsz, MAX_ENEMIES), 2, dtype=torch.long, device=dev))
+            e_tok = self.enemy_proj(e_in) + self.seg_emb(torch.full((bsz, enemy_ids.shape[1]), 2, dtype=torch.long, device=dev))
             e_pad = enemy_feats[:, :, 0] < 0.5
 
-            # 4. Player power tokens [B, 12, D]
+            # 4. Player power tokens [B, N_pw, D]
             ppw_in = torch.cat([
                 self.power_emb(p_pw_ids.clamp(0, self.vocab_sizes["powers"] - 1)),
                 p_pw_amts.unsqueeze(-1),
             ], dim=-1)
-            ppw_tok = self.player_pw_proj(ppw_in) + self.seg_emb(torch.full((bsz, MAX_PLAYER_POWERS), 3, dtype=torch.long, device=dev))
+            ppw_tok = self.player_pw_proj(ppw_in) + self.seg_emb(torch.full((bsz, p_pw_ids.shape[1]), 3, dtype=torch.long, device=dev))
             ppw_pad = p_pw_ids == 0
 
-            # 5. Relic tokens [B, 16, D]
+            # 5. Relic tokens [B, N_r, D]
             r_in = torch.cat([
                 self.relic_emb(relic_ids.clamp(0, self.vocab_sizes["relics"] - 1)),
                 relic_feats,
             ], dim=-1)
-            r_tok = self.relic_proj(r_in) + self.seg_emb(torch.full((bsz, MAX_RELICS), 4, dtype=torch.long, device=dev))
+            r_tok = self.relic_proj(r_in) + self.seg_emb(torch.full((bsz, relic_ids.shape[1]), 4, dtype=torch.long, device=dev))
             r_pad = relic_feats[:, :, 0] < 0.5
 
-            # 6. Potion tokens [B, 5, D]
+            # 6. Potion tokens [B, N_pot, D]
             p_in = torch.cat([
                 self.potion_emb(pot_ids.clamp(0, self.vocab_sizes["potions"] - 1)),
                 pot_feats,
             ], dim=-1)
-            p_tok = self.potion_proj(p_in) + self.seg_emb(torch.full((bsz, MAX_POTIONS), 5, dtype=torch.long, device=dev))
+            p_tok = self.potion_proj(p_in) + self.seg_emb(torch.full((bsz, pot_ids.shape[1]), 5, dtype=torch.long, device=dev))
             p_pad = pot_feats[:, :, 0] < 0.5
 
             # Concatenate all 87 entity tokens & run 4-layer Entity Transformer
@@ -337,6 +337,26 @@ def collate_v4_obs(obs_list: list[dict[str, Any]], device: Any) -> dict[str, Any
         "act_feats": torch.tensor([o["act_feats"] for o in obs_list], dtype=torch.float32, device=device),
         "act_mask": torch.tensor([o["act_mask"] for o in obs_list], dtype=torch.bool, device=device),
     }
+
+
+def load_v4_state_dict_compat(model: Any, state_dict: dict[str, Any]) -> None:
+    """Load a v4 state_dict cleanly even when input feature dims grow (zero-padding new columns)."""
+    cur = model.state_dict()
+    patched: dict[str, Any] = {}
+    for k, target_t in cur.items():
+        if k not in state_dict:
+            patched[k] = target_t
+            continue
+        src_t = state_dict[k]
+        if src_t.shape == target_t.shape:
+            patched[k] = src_t
+        elif src_t.ndim == 2 and target_t.ndim == 2 and src_t.shape[0] == target_t.shape[0] and src_t.shape[1] < target_t.shape[1]:
+            new_t = torch.zeros_like(target_t)
+            new_t[:, : src_t.shape[1]] = src_t.to(new_t.dtype)
+            patched[k] = new_t
+        else:
+            raise RuntimeError(f"Incompatible shape for {k}: ckpt={tuple(src_t.shape)} vs model={tuple(target_t.shape)}")
+    model.load_state_dict(patched)
 
 
 def save_v4_checkpoint(
