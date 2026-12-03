@@ -162,6 +162,8 @@ def _train_ppo_with_kl_stop(
     ent_coef: float,
     kl_coef: float,
     target_kl: float = 0.015,
+    combat_target_ent: float = 0.45,
+    combat_ent_weight: float = 0.015,
 ) -> dict[str, Any]:
     """PPO update with strict Target-KL early stopping & Value Clipping."""
     import torch
@@ -191,14 +193,14 @@ def _train_ppo_with_kl_stop(
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
     mse_none = nn.MSELoss(reduction="none")
 
-    last_pi = last_v = last_aux = last_ent = last_kl = 0.0
+    last_pi = last_v = last_aux = last_ent = last_c_ent = last_m_ent = last_kl = 0.0
     ep_done = 0
     kl_stopped = False
     use_bf16 = device.type == "cuda"
 
     for ep in range(epochs):
         perm = torch.randperm(n)
-        pi_s = v_s = aux_s = ent_s = kl_s = approx_kl_s = 0.0
+        pi_s = v_s = aux_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = 0.0
         nb = 0
         for i in range(0, n, batch_size):
             idx = perm[i : i + batch_size]
@@ -229,6 +231,7 @@ def _train_ppo_with_kl_stop(
                 # Decision-type masks from g_num[29..37]:
                 # 29=combat, 30=card_reward, 31=map, 32=rest_site, 33=shop, 34=event, 35=card_select
                 g = batch["g_num"]
+                is_combat = (g[:, 29] > 0.5).float()
                 is_rest_shop = ((g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
                 is_other_macro = ((g[:, 30] > 0.5) | (g[:, 31] > 0.5) | (g[:, 34] > 0.5) | (g[:, 35] > 0.5)).float()
                 step_w = 1.0 + 3.0 * is_rest_shop + 1.0 * is_other_macro
@@ -243,14 +246,32 @@ def _train_ppo_with_kl_stop(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
                 pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
 
-                # v4.5 Split Entropy: sharpen combat (ent_coef=0.004) while keeping macro exploration alive
-                ent = (ent_per * (1.0 + 2.5 * is_rest_shop + 1.0 * is_other_macro)).mean()
+                # v4.6 Combat Target-Entropy Quadratic Pull + Macro Anti-Collapse
                 log_p_all = torch.log_softmax(logits_f, dim=-1)
                 mask_f = batch["act_mask"].float()
                 n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
+                has_choice = (n_legal > 1.5).float()
+
+                c_mask = is_combat * has_choice
+                c_cnt = c_mask.sum()
+                combat_ent = (
+                    (ent_per * c_mask).sum() / c_cnt.clamp(min=1.0)
+                    if float(c_cnt.item()) > 0.5
+                    else torch.tensor(combat_target_ent, device=device)
+                )
+                combat_ent_pen = combat_ent_weight * ((combat_ent - combat_target_ent) ** 2)
+
+                m_mask = (is_rest_shop + is_other_macro).clamp(max=1.0) * has_choice
+                m_cnt = m_mask.sum()
+                macro_ent = (
+                    (ent_per * m_mask).sum() / m_cnt.clamp(min=1.0)
+                    if float(m_cnt.item()) > 0.5
+                    else torch.tensor(0.0, device=device)
+                )
+                ent = ent_per.mean()
+
                 # -mean_{a in legal} log pi(a|s) - log(|A_legal|) >= 0, grad = pi_k - 1/|A| even for dead logits!
                 kl_uni_per = (-(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal) - torch.log(n_legal)).clamp(min=0.0)
-                has_choice = (n_legal > 1.5).float()
                 # Normalized over rest_site/shop steps present in minibatch (capped so it never overwhelms pi_loss)
                 rs_cnt = (is_rest_shop * has_choice).sum()
                 macro_anti_collapse = (
@@ -281,7 +302,15 @@ def _train_ppo_with_kl_stop(
                     ref_p = torch.softmax(ref_f, dim=-1)
                     kl_pen = (ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))).sum(dim=-1).mean()
 
-                loss = pi_loss + 0.5 * v_loss + 0.35 * aux_loss - ent_coef * ent + 0.020 * macro_anti_collapse + kl_coef * kl_pen
+                loss = (
+                    pi_loss
+                    + 0.5 * v_loss
+                    + 0.35 * aux_loss
+                    + combat_ent_pen
+                    - ent_coef * macro_ent
+                    + 0.018 * macro_anti_collapse
+                    + kl_coef * kl_pen
+                )
 
             opt.zero_grad()
             loss.backward()
@@ -292,6 +321,8 @@ def _train_ppo_with_kl_stop(
             v_s += float(v_loss.item())
             aux_s += float(aux_loss.item())
             ent_s += float(ent.item())
+            c_ent_s += float(combat_ent.item())
+            m_ent_s += float(macro_ent.item())
             kl_s += float(kl_pen.item())
             approx_kl_s += float(approx_kl.item())
             nb += 1
@@ -306,6 +337,8 @@ def _train_ppo_with_kl_stop(
         last_v = v_s / max(1, nb)
         last_aux = aux_s / max(1, nb)
         last_ent = ent_s / max(1, nb)
+        last_c_ent = c_ent_s / max(1, nb)
+        last_m_ent = m_ent_s / max(1, nb)
         last_kl = approx_kl_s / max(1, nb)
         if kl_stopped or last_kl > 1.2 * target_kl:
             kl_stopped = True
@@ -320,6 +353,8 @@ def _train_ppo_with_kl_stop(
         "v_loss": round(last_v, 4),
         "aux_loss": round(last_aux, 4),
         "entropy": round(last_ent, 4),
+        "combat_ent": round(last_c_ent, 4),
+        "macro_ent": round(last_m_ent, 4),
         "approx_kl": round(last_kl, 4),
         "lr": round(lr, 7),
         "gpu_s": round(time.perf_counter() - t0, 2),
@@ -538,22 +573,22 @@ def run_v41_mp_ppo(
             _store_fdr_saves(roll["new_failure_saves"], it * 80)
             del roll
 
-            # v4.5: low combat entropy (0.004) closes the Combat Entropy Gap so training rollouts flood PPO with +5.0 wins!
-            ent_cur = 0.004
+            # v4.6: Target-Entropy pull (0.45) closes the Combat Entropy Gap so training rollouts flood PPO with +5.0 wins!
             stats = _train_ppo_with_kl_stop(
                 model, tr_packed, device,
                 epochs=3, batch_size=1024, lr=cur_lr,
-                clip_eps=0.2, ent_coef=ent_cur, kl_coef=0.02, target_kl=0.012,
+                clip_eps=0.2, ent_coef=0.008, kl_coef=0.01, target_kl=0.015,
+                combat_target_ent=0.45, combat_ent_weight=0.015,
             )
             del tr_packed
             gc.collect()
             print(f"[A10G V4.1 PPO Iter {it}] {json.dumps(stats)}", flush=True)
 
             # Adaptive LR controller driven by actual approx_kl
-            if stats["kl_stopped"] or stats["approx_kl"] > 0.014:
+            if stats["kl_stopped"] or stats["approx_kl"] > 0.018:
                 cur_lr = max(2.5e-5, cur_lr * 0.80)
-            elif stats["approx_kl"] < 0.004:
-                cur_lr = min(1.0e-4, cur_lr * 1.08)
+            elif stats["approx_kl"] < 0.005:
+                cur_lr = min(8.0e-5, cur_lr * 1.08)
 
             gated = "no_eval"
             sa0 = sa10 = None

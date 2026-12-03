@@ -301,7 +301,7 @@ def _worker_main(
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
-            new_fdr: list[str] = []
+            new_fdr_scored: list[tuple[int, str]] = []
 
             init_tasks = []
             for sl in slots:
@@ -356,8 +356,8 @@ def _worker_main(
                                 t["y_aux"] = y_aux
                         transitions.extend(sl.ep_steps)
 
-                    if not victory and sl.latest_save_json and total_fl >= 15 and len(new_fdr) < 24:
-                        new_fdr.append(sl.latest_save_json)
+                    if not victory and sl.latest_save_json and total_fl >= 15:
+                        new_fdr_scored.append((total_fl, sl.latest_save_json))
 
                     if not sl.restarted_fdr:
                         summaries.append({
@@ -417,6 +417,9 @@ def _worker_main(
 
                 list(io_pool.map(_step_one, step_tasks))
 
+            # Prioritize deepest Act 2/3 failures (bosses & late elites) for FDR replay!
+            new_fdr_scored.sort(key=lambda x: x[0], reverse=True)
+            new_fdr = [sv for _, sv in new_fdr_scored[:24]]
             conn.send(("done", worker_id, summaries, _pack_transitions(transitions), new_fdr))
     finally:
         for sl in slots:

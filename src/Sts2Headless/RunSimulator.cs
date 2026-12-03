@@ -3584,16 +3584,63 @@ public class RunSimulator
                     harmony.Patch(instGetter, new HarmonyMethod(instPrefix));
             }
 
-            // Headless safety: Rocket.BeforeDeath (Kaiser Crab Boss) accesses NCombatRoom visual node and NREs headlessly
-            var rocketType = typeof(CombatManager).Assembly.GetType("MegaCrit.Sts2.Core.Models.Monsters.Rocket");
-            var rocketBeforeDeath = rocketType?.GetMethod("BeforeDeath", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            // Headless safety: Some MonsterModel.BeforeDeath / AfterDeath hooks (e.g. Kaiser Crab Rocket/Crusher,
+            // SoulNexus) access NCombatRoom / NCreature visual nodes and throw NullReferenceException headlessly,
+            // which otherwise kills the combat turn loop permanently. Wrap all declared MonsterModel BeforeDeath/AfterDeath
+            // methods so gameplay logic runs normally while headless NREs are safely swallowed.
             var safeTaskFinalizer = typeof(YieldPatches).GetMethod(nameof(YieldPatches.SwallowHeadlessNreTaskFinalizer),
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
             var safeTaskPostfix = typeof(YieldPatches).GetMethod(nameof(YieldPatches.SwallowHeadlessNreTaskPostfix),
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
-            if (rocketBeforeDeath != null && safeTaskFinalizer != null && safeTaskPostfix != null)
+            var safeVoidFinalizer = typeof(YieldPatches).GetMethod(nameof(YieldPatches.SwallowHeadlessNreVoidFinalizer),
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+            if (safeTaskFinalizer != null && safeTaskPostfix != null && safeVoidFinalizer != null)
             {
-                harmony.Patch(rocketBeforeDeath, postfix: new HarmonyMethod(safeTaskPostfix), finalizer: new HarmonyMethod(safeTaskFinalizer));
+                var monsterBase = typeof(MonsterModel);
+                var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+                Type[] allTypes;
+                try
+                {
+                    allTypes = monsterBase.Assembly.GetTypes();
+                }
+                catch (System.Reflection.ReflectionTypeLoadException rtle)
+                {
+                    allTypes = rtle.Types.Where(t => t != null).Cast<Type>().ToArray();
+                }
+                int deathPatched = 0;
+                foreach (var t in allTypes)
+                {
+                    if (t.IsAbstract) continue;
+                    bool isMonster;
+                    try { isMonster = monsterBase.IsAssignableFrom(t); } catch { continue; }
+                    if (!isMonster) continue;
+                    MethodInfo[] methods;
+                    try { methods = t.GetMethods(flags); } catch { continue; }
+                    foreach (var m in methods)
+                    {
+                        if (m.Name != "BeforeDeath" && m.Name != "AfterDeath") continue;
+                        if (m.IsGenericMethod || m.IsAbstract) continue;
+                        try
+                        {
+                            if (m.ReturnType == typeof(Task))
+                            {
+                                harmony.Patch(m, postfix: new HarmonyMethod(safeTaskPostfix), finalizer: new HarmonyMethod(safeTaskFinalizer));
+                                deathPatched++;
+                            }
+                            else if (m.ReturnType == typeof(void))
+                            {
+                                harmony.Patch(m, finalizer: new HarmonyMethod(safeVoidFinalizer));
+                                deathPatched++;
+                            }
+                        }
+                        catch (Exception pmEx)
+                        {
+                            Console.Error.WriteLine($"[WARN] Could not patch {t.Name}.{m.Name}: {pmEx.Message}");
+                        }
+                    }
+                }
+                Console.Error.WriteLine($"[INFO] Patched {deathPatched} MonsterModel BeforeDeath/AfterDeath headless guards");
             }
         }
         catch (Exception ex)
@@ -3794,6 +3841,13 @@ public class RunSimulator
             return false;
         }
 
+        public static Exception? SwallowHeadlessNreVoidFinalizer(Exception? __exception)
+        {
+            if (__exception is NullReferenceException)
+                return null;
+            return __exception;
+        }
+
         public static Exception? SwallowHeadlessNreTaskFinalizer(Exception? __exception, ref Task __result)
         {
             if (__exception is NullReferenceException)
@@ -3810,7 +3864,8 @@ public class RunSimulator
             var orig = __result;
             __result = orig.ContinueWith(t =>
             {
-                if (t.IsFaulted && t.Exception?.InnerException is NullReferenceException)
+                if (t.IsFaulted && t.Exception != null &&
+                    t.Exception.Flatten().InnerExceptions.All(e => e is NullReferenceException))
                     return;
                 t.GetAwaiter().GetResult();
             }, TaskContinuationOptions.ExecuteSynchronously);
