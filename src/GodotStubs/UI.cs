@@ -6,6 +6,14 @@ public class CanvasItem : Node
     public Color Modulate { get; set; } = Color.White;
     public Color SelfModulate { get; set; } = Color.White;
     public bool Visible { get; set; } = true;
+    public Color GetModulate() => Modulate;
+    public void SetModulate(Color value) => Modulate = value;
+    public Color GetSelfModulate() => SelfModulate;
+    public void SetSelfModulate(Color value) => SelfModulate = value;
+    public bool IsVisible() => Visible;
+    public void SetVisible(bool value) => Visible = value;
+    public int ZIndex { get; set; }
+    public void SetZIndex(int value) => ZIndex = value;
     public virtual void Show() => Visible = true;
     public virtual void Hide() => Visible = false;
     public bool IsVisibleInTree() => Visible;
