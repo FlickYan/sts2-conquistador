@@ -3583,6 +3583,18 @@ public class RunSimulator
                 if (instGetter != null && instPrefix != null)
                     harmony.Patch(instGetter, new HarmonyMethod(instPrefix));
             }
+
+            // Headless safety: Rocket.BeforeDeath (Kaiser Crab Boss) accesses NCombatRoom visual node and NREs headlessly
+            var rocketType = typeof(CombatManager).Assembly.GetType("MegaCrit.Sts2.Core.Models.Monsters.Rocket");
+            var rocketBeforeDeath = rocketType?.GetMethod("BeforeDeath", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            var safeTaskFinalizer = typeof(YieldPatches).GetMethod(nameof(YieldPatches.SwallowHeadlessNreTaskFinalizer),
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+            var safeTaskPostfix = typeof(YieldPatches).GetMethod(nameof(YieldPatches.SwallowHeadlessNreTaskPostfix),
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+            if (rocketBeforeDeath != null && safeTaskFinalizer != null && safeTaskPostfix != null)
+            {
+                harmony.Patch(rocketBeforeDeath, postfix: new HarmonyMethod(safeTaskPostfix), finalizer: new HarmonyMethod(safeTaskFinalizer));
+            }
         }
         catch (Exception ex)
         {
@@ -3780,6 +3792,28 @@ public class RunSimulator
         {
             __result = 0;
             return false;
+        }
+
+        public static Exception? SwallowHeadlessNreTaskFinalizer(Exception? __exception, ref Task __result)
+        {
+            if (__exception is NullReferenceException)
+            {
+                __result = Task.CompletedTask;
+                return null;
+            }
+            return __exception;
+        }
+
+        public static void SwallowHeadlessNreTaskPostfix(ref Task __result)
+        {
+            if (__result == null || __result.IsCompletedSuccessfully) return;
+            var orig = __result;
+            __result = orig.ContinueWith(t =>
+            {
+                if (t.IsFaulted && t.Exception?.InnerException is NullReferenceException)
+                    return;
+                t.GetAwaiter().GetResult();
+            }, TaskContinuationOptions.ExecuteSynchronously);
         }
 
         public static bool TalkCmdPlayPrefix(ref MegaCrit.Sts2.Core.Nodes.Vfx.NSpeechBubbleVfx? __result)
