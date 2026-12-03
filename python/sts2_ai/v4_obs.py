@@ -328,7 +328,7 @@ def build_candidate_actions(
         for pot in (p.get("potions") or [])[:MAX_POTIONS]:
             pid_str = str(pot.get("id") or "")
             prof = profile_potion(pid_str, meta, pot)
-            if prof.usage == "AnyTime" and not prof.is_revive and (prof.max_hp > 0 or (prof.heal > 0 and hp < max_hp)):
+            if prof.usage == "AnyTime" and not prof.is_revive and (prof.is_max_hp or (prof.heal_pct_or_flat > 0 and hp < max_hp)):
                 p_feats = [min(prof.tier_value, 12.0) / 12.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, min(prof.utility_combat_value, 85.0) / 85.0, hp_ratio]
                 add(
                     _make_action_row("use_potion", "potion", vocab.potion_id(pid_str), PAD_ID, p_feats),
@@ -356,7 +356,7 @@ def build_candidate_actions(
         for pot in (p.get("potions") or [])[:MAX_POTIONS]:
             pid_str = str(pot.get("id") or "")
             prof = profile_potion(pid_str, meta, pot)
-            if prof.usage == "AnyTime" and not prof.is_revive and (prof.max_hp > 0 or (prof.heal > 0 and hp < max_hp)):
+            if prof.usage == "AnyTime" and not prof.is_revive and (prof.is_max_hp or (prof.heal_pct_or_flat > 0 and hp < max_hp)):
                 p_feats = [min(prof.tier_value, 12.0) / 12.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, min(prof.utility_combat_value, 85.0) / 85.0, hp_ratio]
                 add(
                     _make_action_row("use_potion", "potion", vocab.potion_id(pid_str), PAD_ID, p_feats),
