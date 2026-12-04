@@ -97,6 +97,7 @@ def sync_pull_run_state(
         f"{run_tag}_latest.pt",
         f"{run_tag}_best.pt",
         f"sprint_{run_tag}_history.jsonl",
+        f"{run_tag}_sil_buffer.npz",
     ]
     pulled_files: list[str] = []
     for fname in wanted:
@@ -158,12 +159,15 @@ def sync_push_run_state(
 
     prefix = _remote_run_prefix(run_tag, stage)
     ops: list[Any] = []
-    for fname in (
+    push_names = [
         f"{run_tag}_state.json",
         f"{run_tag}_latest.pt",
         f"{run_tag}_best.pt",
         f"sprint_{run_tag}_history.jsonl",
-    ):
+    ]
+    if include_fdr:
+        push_names.append(f"{run_tag}_sil_buffer.npz")
+    for fname in push_names:
         p = local_dir / fname
         if p.exists():
             ops.append(CommitOperationAdd(path_in_repo=f"{prefix}/{fname}", path_or_fileobj=str(p)))

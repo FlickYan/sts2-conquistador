@@ -29,6 +29,7 @@ from .v4_obs import (
     MAX_ACTIONS,
     MAX_CARDS,
     MAX_ENEMIES,
+    MAX_ENEMY_POWERS,
     MAX_PLAYER_POWERS,
     MAX_POTIONS,
     MAX_RELICS,
@@ -88,6 +89,14 @@ if nn is not None:
                 nn.LayerNorm(d_model),
                 nn.GELU(),
             )
+            # v4.7 Boss-Breaker: Per-slot exact (power_emb, amount) encoder (ReZero-gated for 0-shock v4.6 warm-start)
+            # Preserves exact stack counts per Boss gimmick/buff/debuff instead of averaging amounts together!
+            self.enemy_pw_slot_proj = nn.Sequential(
+                nn.Linear(MAX_ENEMY_POWERS * 33, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+            )
+            self.enemy_pw_gate = nn.Parameter(torch.zeros(1))
             self.player_pw_proj = nn.Sequential(
                 nn.Linear(32 + 1, d_model),
                 nn.LayerNorm(d_model),
@@ -130,6 +139,11 @@ if nn is not None:
             )
             self.act_norm1 = nn.LayerNorm(d_model)
             self.act_cross_attn = nn.MultiheadAttention(d_model, n_heads, dropout=0.05, batch_first=True)
+            # v4.7 Boss-Breaker: Candidate-vs-Candidate Self-Attention (ReZero-gated) so actions directly
+            # compare combos in hand, multi-boss targets (Crusher/Rocket, Queen), card rewards & shop budgets!
+            self.act_self_norm = nn.LayerNorm(d_model)
+            self.act_self_attn = nn.MultiheadAttention(d_model, n_heads, dropout=0.05, batch_first=True)
+            self.act_self_gate = nn.Parameter(torch.zeros(1))
             self.act_norm2 = nn.LayerNorm(d_model)
             self.act_ffn = nn.Sequential(
                 nn.Linear(d_model, ff_dim // 2),
@@ -138,7 +152,10 @@ if nn is not None:
             )
             self.act_head = nn.Linear(d_model, 1)
 
-            # Shared Critic + Calibrated Aux Win/Act/Progress Head
+            # Shared Critic + Calibrated Aux Win/Act/Progress Head (with v4.7 Attention Pooling over Boss/Powers/Relics)
+            self.critic_pool_query = nn.Parameter(torch.randn(1, 1, d_model) * 0.02)
+            self.critic_pool_attn = nn.MultiheadAttention(d_model, n_heads, dropout=0.05, batch_first=True)
+            self.critic_pool_gate = nn.Parameter(torch.zeros(1))
             self.critic_trunk = nn.Sequential(
                 nn.Linear(d_model * 2, d_model),
                 nn.LayerNorm(d_model),
@@ -214,7 +231,7 @@ if nn is not None:
             c_tok = self.card_proj(c_in) + self.seg_emb(torch.full((bsz, card_ids.shape[1]), 1, dtype=torch.long, device=dev))
             c_pad = card_zones == 0
 
-            # 3. Enemy tokens [B, N_e, D] (with pooled top-4 enemy power embeddings!)
+            # 3. Enemy tokens [B, N_e, D] (legacy pooled + v4.7 exact per-slot (power, amount) encoder!)
             epw_e = self.power_emb(enemy_pw_ids.clamp(0, self.vocab_sizes["powers"] - 1))  # [B, N_e, 4, 32]
             epw_valid = (enemy_pw_ids > 0).unsqueeze(-1).float()                           # [B, N_e, 4, 1]
             epw_pool = (epw_e * epw_valid).sum(dim=2) / epw_valid.sum(dim=2).clamp(min=1.0)
@@ -225,7 +242,12 @@ if nn is not None:
                 epw_pool,
                 epw_amt_pool,
             ], dim=-1)
-            e_tok = self.enemy_proj(e_in) + self.seg_emb(torch.full((bsz, enemy_ids.shape[1]), 2, dtype=torch.long, device=dev))
+            epw_slot = torch.cat([epw_e * epw_valid, enemy_pw_amts.unsqueeze(-1) * epw_valid], dim=-1).flatten(2)
+            e_tok = (
+                self.enemy_proj(e_in)
+                + self.enemy_pw_gate * self.enemy_pw_slot_proj(epw_slot)
+                + self.seg_emb(torch.full((bsz, enemy_ids.shape[1]), 2, dtype=torch.long, device=dev))
+            )
             e_pad = enemy_feats[:, :, 0] < 0.5
 
             # 4. Player power tokens [B, N_pw, D]
@@ -279,15 +301,28 @@ if nn is not None:
             a_q = self.act_norm1(a_tok)
             a_attn, _ = self.act_cross_attn(a_q, enc, enc, key_padding_mask=pad_mask, need_weights=False)
             a_tok = a_tok + a_attn
+
+            # v4.7 Candidate-vs-Candidate Self-Attention (NaN-safe mask even if a synthetic row has all-False act_mask)
+            a_sq = self.act_self_norm(a_tok)
+            safe_act_kpm = ~act_mask
+            all_masked = safe_act_kpm.all(dim=-1, keepdim=True)
+            if all_masked.any():
+                safe_act_kpm = safe_act_kpm.clone()
+                safe_act_kpm[all_masked.squeeze(-1), 0] = False
+            a_self, _ = self.act_self_attn(a_sq, a_sq, a_sq, key_padding_mask=safe_act_kpm, need_weights=False)
+            a_tok = a_tok + self.act_self_gate * a_self
+
             a_tok = a_tok + self.act_ffn(self.act_norm2(a_tok))
             logits = self.act_head(a_tok).squeeze(-1)  # [B, 64]
             logits = logits.masked_fill(~act_mask, -1e9)
 
-            # Shared Critic + Aux Calibrated Head
+            # Shared Critic + Aux Calibrated Head (v4.7 Attention Pooling over Boss/Powers/Relics + mean_out)
             g_out = enc[:, 0, :]
             valid_f = (~pad_mask).unsqueeze(-1).float()
             mean_out = (enc * valid_f).sum(dim=1) / valid_f.sum(dim=1).clamp(min=1.0)
-            c_hid = self.critic_trunk(torch.cat([g_out, mean_out], dim=-1))
+            c_q = self.critic_pool_query.expand(bsz, -1, -1)
+            c_pool, _ = self.critic_pool_attn(c_q, enc, enc, key_padding_mask=pad_mask, need_weights=False)
+            c_hid = self.critic_trunk(torch.cat([g_out, mean_out + self.critic_pool_gate * c_pool.squeeze(1)], dim=-1))
             value = self.value_head(c_hid).squeeze(-1)
             aux_logits = self.aux_head(c_hid)
             return logits, value, aux_logits

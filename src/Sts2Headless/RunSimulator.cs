@@ -95,11 +95,35 @@ internal class LocLookup
     private readonly Dictionary<string, Dictionary<string, string>> _eng = new();
     private readonly Dictionary<string, Dictionary<string, string>> _zhs = new();
 
+    public static string ResolveLocRoot()
+    {
+        // 1. Check parent of STS2_LIB (e.g. gamebin/patched -> gamebin/)
+        var envLib = Environment.GetEnvironmentVariable("STS2_LIB");
+        if (!string.IsNullOrEmpty(envLib))
+        {
+            var libParent = Directory.GetParent(Path.GetFullPath(envLib))?.FullName;
+            if (libParent != null && Directory.Exists(Path.Combine(libParent, "localization_eng")))
+                return libParent;
+            if (Directory.Exists(Path.Combine(envLib, "localization_eng")))
+                return envLib;
+        }
+        // 2. Walk up from AppContext.BaseDirectory (works for prebuilt/, bin/Release/net9.0/, Modal, Kaggle)
+        var dir = AppContext.BaseDirectory;
+        for (int i = 0; i < 8 && dir != null; i++)
+        {
+            var gb = Path.Combine(dir, "gamebin");
+            if (Directory.Exists(Path.Combine(gb, "localization_eng")))
+                return gb;
+            if (Directory.Exists(Path.Combine(dir, "localization_eng")))
+                return dir;
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+        return Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
+    }
+
     public LocLookup()
     {
-        var baseDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
-        var gamebinDir = Path.Combine(baseDir, "gamebin");
-        var root = Directory.Exists(Path.Combine(gamebinDir, "localization_eng")) ? gamebinDir : baseDir;
+        var root = ResolveLocRoot();
         Load(Path.Combine(root, "localization_eng"), _eng);
         Load(Path.Combine(root, "localization_zhs"), _zhs);
     }
@@ -3898,9 +3922,7 @@ public class RunSimulator
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             var tables = new Dictionary<string, LocTable>();
 
-            var repoBase = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
-            var gamebinLocDir = Path.Combine(repoBase, "gamebin", "localization_eng");
-            var locDir = Directory.Exists(gamebinLocDir) ? gamebinLocDir : Path.Combine(repoBase, "localization_eng");
+            var locDir = Path.Combine(LocLookup.ResolveLocRoot(), "localization_eng");
             if (Directory.Exists(locDir))
             {
                 foreach (var file in Directory.GetFiles(locDir, "*.json"))

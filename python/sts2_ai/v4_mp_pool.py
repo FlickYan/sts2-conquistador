@@ -220,15 +220,15 @@ def _worker_main(
                         except Exception:
                             pass
 
-                # Clean scale-normalized long-horizon run-progression rewards (NO per-combat HP-ratio bribe!)
-                # Keeps V(s) cleanly in [-0.5, +8.0] and eliminates campfire over-healing / hallway potion spamming.
+                # v4.7 Boss-Breaker Reward Rebalancing (Victory +12.0 dwarfs partial floor shaping ~+4.5!):
+                # Forces PPO to draft scaling Powers/Draw, Smith key cards & crush Act 2/3 Bosses!
                 if sl.prev_act == 0:
                     sl.prev_act = cur_act
                     sl.prev_total_fl = cur_total_fl
                 elif (cur_total_fl > sl.prev_total_fl or cur_act > sl.prev_act) and sl.ep_steps:
-                    r_prog = 0.06 + (0.08 if sl.prev_room_type == "Elite" else 0.0)
+                    r_prog = 0.035 + (0.06 if sl.prev_room_type == "Elite" else 0.0)
                     if cur_act > sl.prev_act:
-                        r_prog += 1.20 if cur_act == 2 else 1.80
+                        r_prog += 0.80 if cur_act == 2 else 2.20
                     sl.ep_steps[-1]["r"] += r_prog
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
@@ -330,7 +330,7 @@ def _worker_main(
                     total_fl = (act - 1) * 17 + floor
 
                     if record_transitions and sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 5.0 if victory else -0.50
+                        sl.ep_steps[-1]["r"] += 12.0 if victory else -0.50
                         y_aux = [
                             1.0 if victory else 0.0,
                             1.0 if (act >= 2 or victory) else 0.0,

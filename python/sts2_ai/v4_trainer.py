@@ -38,6 +38,112 @@ LONG_KEYS = (
     "player_pw_ids", "relic_ids", "potion_ids",
     "act_types", "act_ent_kinds", "act_ent_ids", "act_tgt_ids",
 )
+SIL_KEYS = FLOAT_KEYS + LONG_KEYS + ("act_mask", "a", "ret", "y_aux")
+
+
+class EliteSilBuffer:
+    """Rolling Self-Imitation Learning (SIL) buffer for rare Victories & Act 3 Final Boss trajectories.
+
+    Prioritizes 100% of Victory transitions (`y_aux[:, 0] > 0.5`) first, then Act 3 Final Boss
+    floor>=46 trajectories (`y_aux[:, 4] >= 0.88`), persisting cleanly to `.npz` for cross-platform
+    Mac M5 <-> Kaggle resume via HF Private Relay.
+    """
+
+    def __init__(self, path: Path, max_steps: int = 24000) -> None:
+        self.path = path
+        self.max_steps = max_steps
+        self.data: dict[str, Any] = {}
+        self.load()
+
+    @property
+    def size(self) -> int:
+        return int(self.data["a"].shape[0]) if self.data and "a" in self.data else 0
+
+    @property
+    def win_steps(self) -> int:
+        if not self.data or "y_aux" not in self.data:
+            return 0
+        return int((self.data["y_aux"][:, 0] > 0.5).sum())
+
+    def load(self) -> None:
+        if not self.path.exists():
+            return
+        try:
+            import numpy as np
+            with np.load(self.path) as npz:
+                if all(k in npz for k in SIL_KEYS):
+                    self.data = {k: npz[k] for k in SIL_KEYS}
+                    print(
+                        f"[SIL] Loaded {self.size} elite steps ({self.win_steps} victory steps) from {self.path.name}",
+                        flush=True,
+                    )
+        except Exception as exc:
+            print(f"[SIL] Ignoring unreadable buffer {self.path.name}: {exc}", flush=True)
+            self.data = {}
+
+    def save(self) -> None:
+        if not self.data or self.size == 0:
+            return
+        try:
+            import numpy as np
+            tmp = self.path.with_suffix(".tmp.npz")
+            np.savez_compressed(tmp, **self.data)
+            tmp.replace(self.path)
+        except Exception as exc:
+            print(f"[SIL] Warning saving buffer: {exc}", flush=True)
+
+    def ingest(self, packed_tr: dict[str, Any]) -> int:
+        import numpy as np
+
+        if not packed_tr or "y_aux" not in packed_tr:
+            return 0
+        y_aux = packed_tr["y_aux"]
+        win_idx = np.flatnonzero(y_aux[:, 0] > 0.5)
+        deep_idx = np.flatnonzero((y_aux[:, 0] <= 0.5) & (y_aux[:, 4] >= 0.88))
+        if len(deep_idx) > 4000:
+            deep_idx = deep_idx[-4000:]
+        sel = np.concatenate([win_idx, deep_idx]) if (len(win_idx) or len(deep_idx)) else np.array([], dtype=np.int64)
+        if len(sel) == 0:
+            return 0
+
+        new_chunk = {k: packed_tr[k][sel] for k in SIL_KEYS}
+        if not self.data:
+            merged = new_chunk
+        else:
+            merged = {k: np.concatenate([self.data[k], new_chunk[k]], axis=0) for k in SIL_KEYS}
+
+        n_tot = int(merged["a"].shape[0])
+        if n_tot > self.max_steps:
+            # Always preserve the most recent Victory steps first, then fill remaining slots with deep Act 3 Boss steps
+            is_w = merged["y_aux"][:, 0] > 0.5
+            w_idx = np.flatnonzero(is_w)
+            d_idx = np.flatnonzero(~is_w)
+            if len(w_idx) >= self.max_steps:
+                keep = w_idx[-self.max_steps :]
+            else:
+                rem = self.max_steps - len(w_idx)
+                keep = np.concatenate([w_idx, d_idx[-rem:]]) if len(d_idx) > 0 else w_idx
+            merged = {k: merged[k][keep] for k in SIL_KEYS}
+
+        self.data = merged
+        return int(len(sel))
+
+    def sample(self, batch_size: int, device: Any) -> tuple[dict[str, Any], Any, Any, Any]:
+        import numpy as np
+        import torch
+
+        idx = np.random.randint(0, self.size, size=batch_size)
+        non_block = device.type == "cuda"
+        batch: dict[str, Any] = {}
+        for k in FLOAT_KEYS:
+            batch[k] = torch.from_numpy(self.data[k][idx]).to(device, dtype=torch.float32, non_blocking=non_block)
+        for k in LONG_KEYS:
+            batch[k] = torch.from_numpy(self.data[k][idx]).to(device, dtype=torch.long, non_blocking=non_block)
+        batch["act_mask"] = torch.from_numpy(self.data["act_mask"][idx]).to(device, dtype=torch.bool, non_blocking=non_block)
+        sa = torch.from_numpy(self.data["a"][idx]).to(device, dtype=torch.long, non_blocking=non_block)
+        sret = torch.from_numpy(self.data["ret"][idx]).to(device, dtype=torch.float32, non_blocking=non_block)
+        sy = torch.from_numpy(self.data["y_aux"][idx]).to(device, dtype=torch.float32, non_blocking=non_block)
+        return batch, sa, sret, sy
 
 
 def detect_device(requested: str = "auto") -> tuple[Any, bool]:
@@ -113,13 +219,15 @@ def train_ppo_with_kl_stop(
     batch_size: int = 1024,
     lr: float = 1.2e-4,
     clip_eps: float = 0.2,
-    ent_coef: float = 0.008,
-    kl_coef: float = 0.01,
-    target_kl: float = 0.015,
-    combat_target_ent: float = 0.45,
-    combat_ent_weight: float = 0.015,
+    ent_coef: float = 0.010,
+    kl_coef: float = 0.008,
+    target_kl: float = 0.018,
+    combat_target_ent: float = 0.42,
+    combat_ent_weight: float = 0.045,
+    sil_buf: EliteSilBuffer | None = None,
+    sil_weight: float = 0.12,
 ) -> dict[str, Any]:
-    """PPO update with Target-KL early stopping, combat Target-Entropy pull & macro anti-collapse."""
+    """PPO update with Target-KL early stopping, combat Target-Entropy pull, macro anti-collapse & Elite SIL."""
     import torch
     import torch.nn as nn
     from torch.distributions import Categorical
@@ -143,14 +251,16 @@ def train_ppo_with_kl_stop(
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
     mse_none = nn.MSELoss(reduction="none")
 
-    last_pi = last_v = last_aux = last_ent = last_c_ent = last_m_ent = last_kl = 0.0
+    last_pi = last_v = last_aux = last_ent = last_c_ent = last_m_ent = last_kl = last_sil = 0.0
     ep_done = 0
     kl_stopped = False
     non_block = device.type == "cuda"
+    use_sil = bool(sil_buf is not None and sil_buf.size >= 512 and sil_weight > 0.0)
+    sil_bs = min(max(64, batch_size // 2), 256)
 
     for ep in range(epochs):
         perm = torch.randperm(n)
-        pi_s = v_s = aux_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = 0.0
+        pi_s = v_s = aux_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = sil_s = 0.0
         nb = 0
         for i in range(0, n, batch_size):
             idx = perm[i : i + batch_size]
@@ -255,14 +365,26 @@ def train_ppo_with_kl_stop(
                         ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))
                     ).sum(dim=-1).mean()
 
+                sil_loss = torch.tensor(0.0, device=device)
+                if use_sil and sil_buf is not None:
+                    s_batch, s_a, s_ret, _ = sil_buf.sample(sil_bs, device)
+                    s_logits, s_val, _ = model(s_batch)
+                    s_val_f = s_val.float()
+                    s_adv = (s_ret - s_val_f.detach()).clamp(min=0.0, max=6.0)
+                    s_logp = Categorical(logits=s_logits.float()).log_prob(s_a)
+                    sil_pi = -(s_logp * s_adv).mean()
+                    sil_v = 0.5 * ((s_ret - s_val_f).clamp(min=0.0) ** 2).mean()
+                    sil_loss = sil_pi + 0.25 * sil_v
+
                 loss = (
                     pi_loss
                     + 0.5 * v_loss
                     + 0.35 * aux_loss
                     + combat_ent_pen
                     - ent_coef * macro_ent
-                    + 0.018 * macro_anti_collapse
+                    + 0.024 * macro_anti_collapse
                     + kl_coef * kl_pen
+                    + sil_weight * sil_loss
                 )
 
             opt.zero_grad()
@@ -278,6 +400,7 @@ def train_ppo_with_kl_stop(
             m_ent_s += float(macro_ent.item())
             kl_s += float(kl_pen.item())
             approx_kl_s += float(approx_kl.item())
+            sil_s += float(sil_loss.item())
             nb += 1
 
             if nb >= 12 and (approx_kl_s / nb) > 1.5 * target_kl:
@@ -292,11 +415,15 @@ def train_ppo_with_kl_stop(
         last_c_ent = c_ent_s / max(1, nb)
         last_m_ent = m_ent_s / max(1, nb)
         last_kl = approx_kl_s / max(1, nb)
+        last_sil = sil_s / max(1, nb)
         if kl_stopped or last_kl > 1.2 * target_kl:
             kl_stopped = True
             break
 
     model.eval()
+    g_act = round(float(model.act_self_gate.item()), 4) if hasattr(model, "act_self_gate") else 0.0
+    g_epw = round(float(model.enemy_pw_gate.item()), 4) if hasattr(model, "enemy_pw_gate") else 0.0
+    g_crit = round(float(model.critic_pool_gate.item()), 4) if hasattr(model, "critic_pool_gate") else 0.0
     return {
         "steps": n,
         "epochs_done": ep_done,
@@ -308,6 +435,10 @@ def train_ppo_with_kl_stop(
         "combat_ent": round(last_c_ent, 4),
         "macro_ent": round(last_m_ent, 4),
         "approx_kl": round(last_kl, 4),
+        "sil_loss": round(last_sil, 4),
+        "sil_size": sil_buf.size if sil_buf is not None else 0,
+        "sil_wins": sil_buf.win_steps if sil_buf is not None else 0,
+        "gates": [g_act, g_epw, g_crit],
         "lr": round(lr, 7),
         "gpu_s": round(time.perf_counter() - t0, 2),
     }
@@ -352,6 +483,8 @@ def run_v4_training(
     if hf_repo:
         sync_pull_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, token=hf_token)
 
+    sil_buf = EliteSilBuffer(out_dir / f"{run_tag}_sil_buffer.npz", max_steps=24000)
+
     meta = GameMetadata(meta_path)
     vocab = EntityVocab.from_metadata(meta)
     device, use_bf16 = detect_device(device_str)
@@ -372,7 +505,7 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    cur_lr = 5.0e-5 if init_ckpt else 1.2e-4
+    cur_lr = 6.0e-5 if init_ckpt else 1.2e-4
     fdr_enabled = bool(init_ckpt)
 
     if state_p.exists() and latest_ckpt.exists():
@@ -542,6 +675,13 @@ def run_v4_training(
             if res["new_failure_saves"]:
                 _store_fdr_saves(res["new_failure_saves"], it * 80)
 
+            n_sil_added = sil_buf.ingest(packed_tr)
+            if n_sil_added > 0:
+                print(
+                    f"[SIL Iter {it}] +{n_sil_added} elite steps -> total={sil_buf.size} (victory_steps={sil_buf.win_steps})",
+                    flush=True,
+                )
+
             metrics = train_ppo_with_kl_stop(
                 model=model,
                 packed_tr=packed_tr,
@@ -551,27 +691,31 @@ def run_v4_training(
                 batch_size=batch_size,
                 lr=cur_lr,
                 clip_eps=0.2,
-                ent_coef=0.008,
-                kl_coef=0.01,
-                target_kl=0.015,
-                combat_target_ent=0.45,
-                combat_ent_weight=0.015,
+                ent_coef=0.010,
+                kl_coef=0.008,
+                target_kl=0.018,
+                combat_target_ent=0.42,
+                combat_ent_weight=0.045,
+                sil_buf=sil_buf,
+                sil_weight=0.12,
             )
             print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl (v4.6 band [2.5e-5, 8.0e-5] with room to sharpen combat)
-            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.018:
-                cur_lr = max(2.5e-5, cur_lr * 0.80)
-            elif metrics["approx_kl"] < 0.005:
-                cur_lr = min(8.0e-5, cur_lr * 1.08)
+            # Adaptive LR from Schulman approx_kl (v4.7 band [3.0e-5, 1.0e-4] for Boss-Breaker modules)
+            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.022:
+                cur_lr = max(3.0e-5, cur_lr * 0.80)
+            elif metrics["approx_kl"] < 0.006:
+                cur_lr = min(1.0e-4, cur_lr * 1.08)
 
             save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
+            do_eval = (it % eval_every == 0) or (it == iters)
+            if do_eval or it % 4 == 0:
+                sil_buf.save()
             dirty_since_hf_push = True
 
             # Strict No-SL Held-Out Eval
-            do_eval = (it % eval_every == 0) or (it == iters)
             eval_rec: dict[str, Any] = {"iter": it, "stage": stage, "metrics": metrics}
             if do_eval:
                 t_e = time.perf_counter()
@@ -649,7 +793,8 @@ def run_v4_training(
                 if not keep_going:
                     break
 
-    # Final HF sync on graceful exit (Ctrl+C / max_minutes / completion)
+    # Final SIL save + HF sync on graceful exit (Ctrl+C / max_minutes / completion)
+    sil_buf.save()
     if hf_repo and dirty_since_hf_push:
         sync_push_run_state(
             hf_repo,
