@@ -47,16 +47,17 @@ PROFILES: dict[str, dict[str, int | float]] = {
         "hf_push_every": 2,
         "max_minutes": 0.0,
     },
-    # Kaggle T4 / P100 (4 vCPU, 30GB RAM, 12h session limit -> clean stop at 11h = 660 min)
+    # Kaggle T4 x2 (4 vCPU, 30GB RAM, 12h session limit -> clean stop at 10.6h = 640 min)
+    # 4 workers x 2 envs = 8 concurrent .NET envs matches 4 Xeon vCPUs cleanly without JIT/GC thrashing!
     "kaggle_t4": {
         "num_workers": 4,
-        "envs_per_worker": 4,
-        "games_per_iter": 480,
-        "eval_games": 200,
+        "envs_per_worker": 2,
+        "games_per_iter": 400,
+        "eval_games": 150,
         "eval_every": 4,
         "batch_size": 512,
         "hf_push_every": 2,
-        "max_minutes": 660.0,
+        "max_minutes": 640.0,
     },
 }
 

@@ -146,6 +146,12 @@ def _worker_main(
         return _WorkerSlot(env, worker_id, sid)
 
     slots = list(io_pool.map(_spawn, range(envs_per_worker)))
+    exc_log_budget = [5]
+
+    def _log_worker_exc(where: str, exc: Exception, sl: _WorkerSlot) -> None:
+        if exc_log_budget[0] > 0:
+            exc_log_budget[0] -= 1
+            print(f"[WORKER w{worker_id} {where} seed={sl.seed} steps={sl.steps}] {type(exc).__name__}: {exc}", flush=True)
 
     def _respawn(sl: _WorkerSlot) -> None:
         try:
@@ -249,7 +255,8 @@ def _worker_main(
                 return
 
             sl.pending_obs = None
-        except Exception:
+        except Exception as exc:
+            _log_worker_exc("_advance", exc, sl)
             _respawn(sl)
 
     def _start_job(sl: _WorkerSlot, seed: str, asc: int, character: str, f_saves: list[str], fdr_p: float, rng: random.Random) -> None:
@@ -271,7 +278,7 @@ def _worker_main(
         try:
             if allow_debug and f_saves and rng.random() < fdr_p:
                 sv = rng.choice(f_saves)
-                st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"})
+                st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"}, timeout_s=45.0)
                 if st.get("type") == "error":
                     st = sl.env.start_run(character, asc, seed)
                 else:
@@ -281,7 +288,8 @@ def _worker_main(
             sl.state = st
             sl.active = True
             _advance(sl)
-        except Exception:
+        except Exception as exc:
+            _log_worker_exc("_start_job", exc, sl)
             _respawn(sl)
             sl.active = True
 
@@ -412,7 +420,8 @@ def _worker_main(
                         sl.state = sl.env.step(cmd, act_args)
                         sl.steps += 1
                         _advance(sl)
-                    except Exception:
+                    except Exception as exc:
+                        _log_worker_exc("_step_one", exc, sl)
                         _respawn(sl)
 
                 list(io_pool.map(_step_one, step_tasks))

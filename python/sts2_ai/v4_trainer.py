@@ -161,9 +161,13 @@ def detect_device(requested: str = "auto") -> tuple[Any, bool]:
     else:
         dev = torch.device(req)
 
-    # Use bfloat16 ONLY on Ampere+ CUDA GPUs (A10G/L4/A100). T4/P100/MPS run clean fp32
-    # (our 1.92M model is tiny -> fp32 is super fast and 100% immune to fp16 attention overflow).
-    use_bf16 = bool(dev.type == "cuda" and torch.cuda.is_bf16_supported())
+    # Use bfloat16 ONLY on native Ampere+ CUDA GPUs (sm_80+, e.g. A10G/L4/A100).
+    # Note: PyTorch 2.x returns True for is_bf16_supported() on T4 (sm_75) via slow software emulation!
+    use_bf16 = bool(
+        dev.type == "cuda"
+        and torch.cuda.get_device_capability(dev)[0] >= 8
+        and torch.cuda.is_bf16_supported()
+    )
     return dev, use_bf16
 
 

@@ -44,6 +44,8 @@ class Sts2HeadlessEnv:
         if platform.system() != "Windows":
             env.setdefault("DOTNET_CLI_HOME", str(REPO_ROOT / ".dotnet"))
         env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+        # Workstation GC prevents N processes x M Server-GC threads from thrashing 4-vCPU cloud boxes (Kaggle)
+        env.setdefault("DOTNET_gcServer", "0")
 
         cmd = [resolve_dotnet(), str(self.dll_path)]
         if quiet:
@@ -111,7 +113,8 @@ class Sts2HeadlessEnv:
         }
         if seed is not None:
             req["seed"] = seed
-        return self.send(req)
+        # First start_run inside a fresh .NET process triggers ModelDb/LocManager JIT; allow 45s on 4-vCPU cloud boxes
+        return self.send(req, timeout_s=45.0)
 
     def step(self, action: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
         req: dict[str, Any] = {"cmd": "action", "action": action}
