@@ -181,8 +181,21 @@ def build_candidate_actions(
         enemies = [e for e in (state.get("enemies") or []) if int(e.get("hp", 0)) > 0]
         potions = p.get("potions") or []
 
-        # 0: end_turn is always legal
-        add(_make_action_row("end_turn", "none", PAD_ID, PAD_ID, [min(energy, 6) / 6.0]), "end_turn", None)
+        # 0: end_turn is always legal (include playable-card & unblocked incoming/lethal awareness in slots 1..3)
+        p_blk = float(p.get("block", 0))
+        tot_inc = sum(_enemy_intent_vals(e)[0] for e in enemies[:MAX_ENEMIES])
+        unblk_inc = max(0.0, tot_inc - p_blk)
+        has_playable = 1.0 if any(
+            c.get("can_play") and ((bool(meta.get_card(str(c.get("id") or "")).is_x_cost) if meta.get_card(str(c.get("id") or "")) else False) or int(c.get("cost", 0)) <= energy)
+            for c in hand
+        ) else 0.0
+        et_feats = [
+            min(energy, 6) / 6.0,
+            has_playable,
+            min(unblk_inc, 60.0) / 60.0,
+            1.0 if unblk_inc >= float(hp) else 0.0,
+        ]
+        add(_make_action_row("end_turn", "none", PAD_ID, PAD_ID, et_feats), "end_turn", None)
 
         # Playable hand cards x legal targets
         for c in hand:

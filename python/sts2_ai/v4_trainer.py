@@ -98,15 +98,12 @@ class EliteSilBuffer:
         if not packed_tr or "y_aux" not in packed_tr:
             return 0
         y_aux = packed_tr["y_aux"]
+        # v4.8 Victory-ONLY SIL: NEVER imitate losing Act 3 runs (eliminates wasted_end_turn creep & policy spikes!)
         win_idx = np.flatnonzero(y_aux[:, 0] > 0.5)
-        deep_idx = np.flatnonzero((y_aux[:, 0] <= 0.5) & (y_aux[:, 4] >= 0.88))
-        if len(deep_idx) > 4000:
-            deep_idx = deep_idx[-4000:]
-        sel = np.concatenate([win_idx, deep_idx]) if (len(win_idx) or len(deep_idx)) else np.array([], dtype=np.int64)
-        if len(sel) == 0:
+        if len(win_idx) == 0:
             return 0
 
-        new_chunk = {k: packed_tr[k][sel] for k in SIL_KEYS}
+        new_chunk = {k: packed_tr[k][win_idx] for k in SIL_KEYS}
         if not self.data:
             merged = new_chunk
         else:
@@ -114,19 +111,12 @@ class EliteSilBuffer:
 
         n_tot = int(merged["a"].shape[0])
         if n_tot > self.max_steps:
-            # Always preserve the most recent Victory steps first, then fill remaining slots with deep Act 3 Boss steps
-            is_w = merged["y_aux"][:, 0] > 0.5
-            w_idx = np.flatnonzero(is_w)
-            d_idx = np.flatnonzero(~is_w)
-            if len(w_idx) >= self.max_steps:
-                keep = w_idx[-self.max_steps :]
-            else:
-                rem = self.max_steps - len(w_idx)
-                keep = np.concatenate([w_idx, d_idx[-rem:]]) if len(d_idx) > 0 else w_idx
+            # Keep the most recent Victory transitions
+            keep = np.arange(n_tot - self.max_steps, n_tot, dtype=np.int64)
             merged = {k: merged[k][keep] for k in SIL_KEYS}
 
         self.data = merged
-        return int(len(sel))
+        return int(len(win_idx))
 
     def sample(self, batch_size: int, device: Any) -> tuple[dict[str, Any], Any, Any, Any]:
         import numpy as np
@@ -373,12 +363,25 @@ def train_ppo_with_kl_stop(
                 if use_sil and sil_buf is not None:
                     s_batch, s_a, s_ret, _ = sil_buf.sample(sil_bs, device)
                     s_logits, s_val, _ = model(s_batch)
+                    s_logits_f = s_logits.float()
                     s_val_f = s_val.float()
-                    s_adv = (s_ret - s_val_f.detach()).clamp(min=0.0, max=6.0)
-                    s_logp = Categorical(logits=s_logits.float()).log_prob(s_a)
+                    # v4.8 Bounded & KL-Safe Pure-Victory SIL:
+                    # Clamp logp >= -4.0 and adv <= 3.0 + KL to ref_model so off-policy SIL can NEVER
+                    # overpower PPO or cause a PPO36 policy cliff!
+                    s_adv = (s_ret - s_val_f.detach()).clamp(min=0.0, max=3.0)
+                    s_logp = Categorical(logits=s_logits_f).log_prob(s_a).clamp(min=-4.0)
                     sil_pi = -(s_logp * s_adv).mean()
-                    sil_v = 0.5 * ((s_ret - s_val_f).clamp(min=0.0) ** 2).mean()
-                    sil_loss = sil_pi + 0.25 * sil_v
+                    sil_v = 0.5 * ((s_ret - s_val_f).clamp(min=0.0, max=4.0) ** 2).mean()
+                    sil_kl = torch.tensor(0.0, device=device)
+                    if ref_model is not None:
+                        with torch.no_grad():
+                            s_ref_logits, _, _ = ref_model(s_batch)
+                        s_ref_f = s_ref_logits.float()
+                        s_ref_p = torch.softmax(s_ref_f, dim=-1)
+                        sil_kl = (
+                            s_ref_p * (torch.log_softmax(s_ref_f, dim=-1) - torch.log_softmax(s_logits_f, dim=-1))
+                        ).sum(dim=-1).mean()
+                    sil_loss = sil_pi + 0.25 * sil_v + 0.5 * sil_kl
 
                 loss = (
                     pi_loss
@@ -386,7 +389,7 @@ def train_ppo_with_kl_stop(
                     + 0.35 * aux_loss
                     + combat_ent_pen
                     - ent_coef * macro_ent
-                    + 0.024 * macro_anti_collapse
+                    + 0.026 * macro_anti_collapse
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )
@@ -509,7 +512,7 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    cur_lr = 6.0e-5 if init_ckpt else 1.2e-4
+    cur_lr = 4.0e-5 if init_ckpt else 1.2e-4
     fdr_enabled = bool(init_ckpt)
 
     if state_p.exists() and latest_ckpt.exists():
@@ -696,22 +699,22 @@ def run_v4_training(
                 lr=cur_lr,
                 clip_eps=0.2,
                 ent_coef=0.010,
-                kl_coef=0.008,
-                target_kl=0.018,
-                combat_target_ent=0.42,
-                combat_ent_weight=0.045,
+                kl_coef=0.012,
+                target_kl=0.016,
+                combat_target_ent=0.38,
+                combat_ent_weight=0.08,
                 sil_buf=sil_buf,
-                sil_weight=0.12,
+                sil_weight=0.03,
             )
             print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl (v4.7 band [3.0e-5, 1.0e-4] for Boss-Breaker modules)
-            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.022:
-                cur_lr = max(3.0e-5, cur_lr * 0.80)
+            # Adaptive LR from Schulman approx_kl (v4.8 precision band [2.0e-5, 6.0e-5])
+            if metrics["kl_stopped"] or metrics["approx_kl"] > 0.019:
+                cur_lr = max(2.0e-5, cur_lr * 0.80)
             elif metrics["approx_kl"] < 0.006:
-                cur_lr = min(1.0e-4, cur_lr * 1.08)
+                cur_lr = min(6.0e-5, cur_lr * 1.08)
 
             save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
             do_eval = (it % eval_every == 0) or (it == iters)
@@ -754,6 +757,18 @@ def run_v4_training(
                     best_score = sc
                     save_v4_checkpoint(best_ckpt, model, vocab, extra={"stage": stage, "iter": it, "score": sc, "a0": sa0, "a10": sa10})
                     gated = "new_best"
+                elif best_ckpt.exists() and best_score > 300.0 and sc < 0.50 * best_score and sa0["act2_pct"] < 60.0:
+                    # Catastrophic-eval safety net: roll back to best_ckpt and damp LR so one outlier iter never wastes GPU time
+                    rb = torch.load(best_ckpt, map_location=device, weights_only=True)
+                    load_v4_state_dict_compat(model, rb["state_dict"])
+                    model.eval()
+                    cur_lr = max(2.0e-5, cur_lr * 0.70)
+                    save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics, "rollback": True})
+                    gated = "rollback_to_best"
+                    print(
+                        f"[ROLLBACK] Catastrophic drop detected (score={sc:.2f}, act2={sa0['act2_pct']}%) -> restored {best_ckpt.name}, lr={cur_lr:.6f}",
+                        flush=True,
+                    )
                 else:
                     gated = "kept"
                 print(f"[V4 Gating Iter {it}] score={sc:.2f} (best={best_score:.2f}) -> {gated}", flush=True)
