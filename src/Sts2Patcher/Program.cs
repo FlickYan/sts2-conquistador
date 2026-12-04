@@ -178,6 +178,12 @@ internal static class Program
                 RewriteCallvirts(type, safeNoOpTargets, ref vfxPatches);
         }
 
+        // Convert PE header to AnyCPU (ILOnly, I386, non-32bit-required) so a Mac ARM64 Steam sts2.dll
+        // runs identically on macOS ARM64, Linux x86_64 (Kaggle / Modal), and Windows x64!
+        module.Architecture = TargetArchitecture.I386;
+        module.Attributes = (module.Attributes | ModuleAttributes.ILOnly)
+            & ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
+
         var outDll = Path.Combine(outDir, "sts2.dll");
         module.Write(outDll);
         Console.WriteLine($"Patched sts2.dll written to {outDll} (yield={yieldPatches}, queueWait={queueWaitPatches}, audio={audioPatches}, vfx={vfxPatches})");
