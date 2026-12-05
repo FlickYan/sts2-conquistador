@@ -27,5 +27,6 @@
   <ItemGroup>
     <None Include="Sts2AssistantMod.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\configs\rating_labels.json" Link="rating_labels.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\configs\ancient_rules.json" Link="ancient_rules.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

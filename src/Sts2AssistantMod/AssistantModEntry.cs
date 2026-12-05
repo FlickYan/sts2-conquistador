@@ -4,7 +4,9 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -29,12 +31,29 @@ public static class AssistantModEntry
     private static string _settingsPath = "settings.json";
     private static readonly List<string> _runReviewLines = new();
     private static bool _hooksRegistered;
+    private static string _lastLoggedEventKey = "";
+
+    internal static RunState? GetLiveRunState()
+    {
+        if (CurrentRunState != null) return CurrentRunState;
+        try
+        {
+            var live = RunManager.Instance?.DebugOnlyGetState();
+            if (live != null) CurrentRunState = live;
+            return live;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     public static void Initialize()
     {
         _modDir = Path.GetDirectoryName(typeof(AssistantModEntry).Assembly.Location) ?? ".";
         _settingsPath = Path.Combine(_modDir, "settings.json");
         var labelsPath = Path.Combine(_modDir, "rating_labels.json");
+        var ancientRulesPath = Path.Combine(_modDir, "ancient_rules.json");
         var weightsPath = Path.Combine(_modDir, "entity_value.sts2w");
 
         Settings = ModSettings.LoadOrDefault(_settingsPath);
@@ -42,6 +61,8 @@ public static class AssistantModEntry
         {
             Formatter = RatingFormatter.LoadFromJson(labelsPath);
         }
+        AncientBlessingEvaluator.LoadRules(ancientRulesPath);
+        Log.Info($"[STS2-AI-Assistant] Loaded {AncientBlessingEvaluator.Rules.Relics.Count} external Ancient rules from {ancientRulesPath}");
 
         try
         {
@@ -80,6 +101,7 @@ public static class AssistantModEntry
     private static void OnRunStarted(RunState runState)
     {
         CurrentRunState = runState;
+        _lastLoggedEventKey = "";
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
         _runReviewLines.Add(
@@ -88,11 +110,13 @@ public static class AssistantModEntry
         _runReviewLines.Add("");
     }
 
-    private static void OnRoomEntered()
+    private static void OnRoomEntered() => RefreshCurrentRoom();
+
+    internal static void RefreshCurrentRoom()
     {
         try
         {
-            var runState = CurrentRunState;
+            var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
 
@@ -113,6 +137,18 @@ public static class AssistantModEntry
                 ActiveHud.ShowRestSiteRecommendations(baseEval, rec);
                 RecordRestSite(runState, rec);
             }
+            else if (room is EventRoom eventRoom)
+            {
+                var ev = RunManager.Instance.EventSynchronizer?.GetLocalEvent() ?? eventRoom.LocalMutableEvent;
+                if (ev != null)
+                {
+                    OnEventOptionsUpdated(ev);
+                }
+                else
+                {
+                    ActiveHud.RefreshCombatSummary();
+                }
+            }
             else if (room is MapRoom)
             {
                 var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
@@ -127,7 +163,43 @@ public static class AssistantModEntry
         }
         catch (Exception ex)
         {
-            Log.Warn($"[STS2-AI-Assistant] OnRoomEntered error: {ex.Message}");
+            Log.Warn($"[STS2-AI-Assistant] RefreshCurrentRoom error: {ex.Message}");
+        }
+    }
+
+    internal static void OnEventOptionsUpdated(EventModel? ev)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || ActiveHud == null) return;
+
+            if (ev == null || ev.IsFinished)
+            {
+                ActiveHud.RefreshCombatSummary();
+                return;
+            }
+
+            var (baseEval, evTitle, isAncient, mapSummary, options) = AncientBlessingEvaluator.RateEventOptions(runState, player, ev, Formatter);
+            if (options.Count == 0)
+            {
+                ActiveHud.RefreshCombatSummary();
+                return;
+            }
+
+            ActiveHud.ShowEventRecommendations(baseEval, evTitle, isAncient, mapSummary, options);
+
+            string dedupKey = $"{runState.CurrentActIndex}:{runState.ActFloor}:{ev.Id}:{Settings.AssistMode}:{options.Count}:{string.Join(",", options.Select(o => o.Title))}";
+            if (_lastLoggedEventKey != dedupKey)
+            {
+                _lastLoggedEventKey = dedupKey;
+                RecordEvent(runState, evTitle, isAncient, options);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Event rating error: {ex.Message}");
         }
     }
 
@@ -135,7 +207,7 @@ public static class AssistantModEntry
     {
         try
         {
-            var runState = CurrentRunState;
+            var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
 
@@ -175,6 +247,16 @@ public static class AssistantModEntry
         _runReviewLines.Add("");
     }
 
+    private static void RecordEvent(RunState runState, string eventTitle, bool isAncient, List<EventOptionRecommendation> options)
+    {
+        if (!Settings.AutoExportReviewLog) return;
+        string kind = isAncient ? "先古之民" : "事件";
+        _runReviewLines.Add($"## Act {runState.CurrentActIndex + 1} Floor {runState.ActFloor} · {kind} ({eventTitle})");
+        foreach (var opt in options)
+            _runReviewLines.Add($"- `{opt.Title}` ({opt.SharePercent:F0}%) → **{opt.Badge}** ({opt.Note})");
+        _runReviewLines.Add("");
+    }
+
     internal static void FlushReviewLog(bool victory)
     {
         if (!Settings.AutoExportReviewLog || _runReviewLines.Count == 0) return;
@@ -205,13 +287,31 @@ internal static class PatchNRunReady
             var hud = new AssistantOverlayHud();
             __instance.AddChild(hud);
             AssistantModEntry.ActiveHud = hud;
-            hud.RefreshCombatSummary();
+            AssistantModEntry.RefreshCurrentRoom();
             Log.Info("[STS2-AI-Assistant] Attached overlay HUD to NRun.");
         }
         catch (Exception ex)
         {
             Log.Warn($"[STS2-AI-Assistant] Failed to attach HUD: {ex.Message}");
         }
+    }
+}
+
+[HarmonyPatch(typeof(NEventRoom), "SetOptions")]
+internal static class PatchNEventRoomSetOptions
+{
+    private static void Postfix(EventModel eventModel)
+    {
+        AssistantModEntry.OnEventOptionsUpdated(eventModel);
+    }
+}
+
+[HarmonyPatch(typeof(NEventRoom), "RefreshEventState")]
+internal static class PatchNEventRoomRefreshEventState
+{
+    private static void Postfix(EventModel eventModel)
+    {
+        AssistantModEntry.OnEventOptionsUpdated(eventModel);
     }
 }
 
@@ -222,7 +322,7 @@ internal static class PatchCardRewardShowScreen
     {
         try
         {
-            var runState = AssistantModEntry.CurrentRunState;
+            var runState = AssistantModEntry.GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || options == null || options.Count == 0)
                 return;
@@ -250,7 +350,7 @@ internal static class PatchRunGameOver
     {
         try
         {
-            var runState = AssistantModEntry.CurrentRunState;
+            var runState = AssistantModEntry.GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             var victory = player?.Creature != null && !player.Creature.IsDead;
             AssistantModEntry.FlushReviewLog(victory);

@@ -2872,13 +2872,37 @@ public class RunSimulator
                     catch { }
                 }
 
+                string? optRelicId = null;
+                try
+                {
+                    if (opt.Relic != null)
+                    {
+                        optRelicId = opt.Relic.Id.Entry;
+                    }
+                    else if (!string.IsNullOrEmpty(opt.TextKey))
+                    {
+                        var segs = opt.TextKey.Split('.');
+                        var last = segs.Length > 0 ? segs[^1] : "";
+                        if (!string.IsNullOrEmpty(last) && ModelDb.GetById<RelicModel>(new ModelId("RELIC", last)) != null)
+                            optRelicId = last;
+                    }
+                }
+                catch { }
+
+                bool willKill = false;
+                try { willKill = opt.WillKillPlayer?.Invoke(_runState!.Players[0]) ?? false; }
+                catch { }
+
                 return new Dictionary<string, object?>
                 {
                     ["index"] = i,
                     ["title"] = title,
                     ["description"] = optDesc,
                     ["text_key"] = opt.TextKey,
+                    ["relic_id"] = optRelicId,
                     ["is_locked"] = opt.IsLocked,
+                    ["is_proceed"] = opt.IsProceed,
+                    ["will_kill"] = willKill,
                     ["vars"] = optVars?.Count > 0 ? optVars : null,
                 };
             }).ToList();
@@ -2904,8 +2928,11 @@ public class RunSimulator
             ["decision"] = "event_choice",
             ["context"] = RunContext(),
             ["event_name"] = eventName,
+            ["event_id"] = eventEntry,
+            ["is_ancient"] = localEvent is AncientEventModel,
             ["description"] = eventDesc,
             ["options"] = options,
+            ["map"] = GetFullMap(),
             ["player"] = PlayerSummary(_runState!.Players[0]),
         };
     }

@@ -217,13 +217,20 @@ public sealed class NeuralValueEngine
         return new NeuralScore(winP, a1, a2, a3, prog, comp);
     }
 
-    public NeuralScore EvaluateLiveState(RunState runState, Player player, IReadOnlyList<CardModel> deck, int goldDelta = 0)
+    public NeuralScore EvaluateLiveState(
+        RunState runState,
+        Player player,
+        IReadOnlyList<CardModel> deck,
+        int goldDelta = 0,
+        int hpDelta = 0,
+        int maxHpDelta = 0,
+        RelicModel? extraRelic = null)
     {
-        var gBase = EncodeGlobalState(runState, player, deck, goldDelta);
+        var gBase = EncodeGlobalState(runState, player, deck, goldDelta, hpDelta, maxHpDelta, extraRelic != null ? 1 : 0);
         float[] gVec;
         if (GlobalDim > 22)
         {
-            var rVec = EncodeMacroRelicFeatures(player);
+            var rVec = EncodeMacroRelicFeatures(player, extraRelic);
             gVec = new float[gBase.Length + rVec.Length];
             Array.Copy(gBase, 0, gVec, 0, gBase.Length);
             Array.Copy(rVec, 0, gVec, gBase.Length, rVec.Length);
@@ -319,10 +326,17 @@ public sealed class NeuralValueEngine
         return v;
     }
 
-    private static float[] EncodeGlobalState(RunState runState, Player player, IReadOnlyList<CardModel> deck, int goldDelta)
+    private static float[] EncodeGlobalState(
+        RunState runState,
+        Player player,
+        IReadOnlyList<CardModel> deck,
+        int goldDelta,
+        int hpDelta = 0,
+        int maxHpDelta = 0,
+        int relicCountDelta = 0)
     {
-        float hp = player.Creature?.CurrentHp ?? 64;
-        float maxHp = Math.Max(1f, player.Creature?.MaxHp ?? 80);
+        float maxHp = Math.Max(1f, (player.Creature?.MaxHp ?? 80) + maxHpDelta);
+        float hp = Math.Clamp((player.Creature?.CurrentHp ?? 64) + hpDelta, 0f, maxHp);
         float block = player.Creature?.Block ?? 0;
         float gold = Math.Max(0f, player.Gold + goldDelta);
         float act = runState.CurrentActIndex + 1;
@@ -346,7 +360,7 @@ public sealed class NeuralValueEngine
         v[9] = 3f / 6f;
         v[10] = 0f; // round
         v[11] = Math.Min((float)deck.Count, 45f) / 45f;
-        v[12] = Math.Min((float)(player.Relics?.Count ?? 0), 25f) / 25f;
+        v[12] = Math.Min((float)((player.Relics?.Count ?? 0) + relicCountDelta), 25f) / 25f;
         v[13] = Math.Min((float)potCount, 5f) / 5f;
         v[14] = Math.Min((float)maxPots, 5f) / 5f;
         v[15] = 0f;
@@ -359,44 +373,44 @@ public sealed class NeuralValueEngine
         return v;
     }
 
-    private static float[] EncodeMacroRelicFeatures(Player player)
+    private static float[] EncodeMacroRelicFeatures(Player player, RelicModel? extraRelic = null)
     {
-        var relics = player.Relics;
-        float nRel = relics?.Count ?? 0;
+        IEnumerable<RelicModel> allRelics = player.Relics ?? Enumerable.Empty<RelicModel>();
+        if (extraRelic != null) allRelics = allRelics.Append(extraRelic);
+
+        float nRel = 0;
         float nBoss = 0, nRare = 0, hasBb = 0, hasEnergy = 0, hasDraw = 0, hasStr = 0, hasBlk = 0;
         float hasExh = 0, hasHeal = 0, hasVuln = 0;
         float hasPyr = 0, hasSnecko = 0, hasIce = 0, hasMum = 0, hasOri = 0, hasChoker = 0, hasChain = 0, hasPhrog = 0;
         float cntSum = 0;
 
-        if (relics != null)
+        foreach (var r in allRelics)
         {
-            foreach (var r in relics)
-            {
-                if (r == null) continue;
-                var rid = r.Id.ToString().ToUpperInvariant();
-                var rarity = r.Rarity;
-                if (rarity == RelicRarity.Ancient) nBoss += 1f;
-                else if (rarity == RelicRarity.Rare) nRare += 1f;
+            if (r == null) continue;
+            nRel += 1f;
+            var rid = r.Id.ToString().ToUpperInvariant();
+            var rarity = r.Rarity;
+            if (rarity == RelicRarity.Ancient) nBoss += 1f;
+            else if (rarity == RelicRarity.Rare) nRare += 1f;
 
-                if (rid.Contains("BURNING_BLOOD") || rid.Contains("BLACK_BLOOD")) { hasBb = 1f; hasHeal = 1f; }
-                if (rid.Contains("RUNIC_PYRAMID")) hasPyr = 1f;
-                if (rid.Contains("SNECKO_EYE")) { hasSnecko = 1f; hasDraw = 1f; }
-                if (rid.Contains("ICE_CREAM")) hasIce = 1f;
-                if (rid.Contains("MUMMIFIED_HAND")) hasMum = 1f;
-                if (rid.Contains("ORICHALCUM")) { hasOri = 1f; hasBlk = 1f; }
-                if (rid.Contains("VELVET_CHOKER")) { hasChoker = 1f; hasEnergy = 1f; }
-                if (rid.Contains("KUNAI") || rid.Contains("SHURIKEN") || rid.Contains("ORNAMENTAL_FAN")) hasChain = 1f;
-                if (rid.Contains("PAPER_PHROG") || rid.Contains("BRIMSTONE")) { hasPhrog = 1f; hasStr = 1f; }
-                if (rid.Contains("CHARONS_ASHES")) hasExh = 1f;
-                if (rid.Contains("PHILOSOPHERS_STONE") || rid.Contains("SOZU") || rid.Contains("ECTOPLASM") || rid.Contains("COFFEE") || rid.Contains("FUSION")) hasEnergy = 1f;
-                if (rid.Contains("VAJRA") || rid.Contains("GIRYA") || rid.Contains("RED_SKULL") || rid.Contains("SHURIKEN")) hasStr = 1f;
-                if (rid.Contains("ANCHOR") || rid.Contains("HORN_CLEAT") || rid.Contains("CAPTAINS_WHEEL") || rid.Contains("SELF_FORMING_CLAY")) hasBlk = 1f;
-                if (rid.Contains("BAG_OF_PREP") || rid.Contains("CENTENNIAL") || rid.Contains("POCKETWATCH")) hasDraw = 1f;
-                if (rid.Contains("BAG_OF_MARBLES") || rid.Contains("RED_MASK")) hasVuln = 1f;
-                if (rid.Contains("MEAT_ON_THE_BONE") || rid.Contains("REGAL_PILLOW") || rid.Contains("BLOOD_VIAL")) hasHeal = 1f;
+            if (rid.Contains("BURNING_BLOOD") || rid.Contains("BLACK_BLOOD")) { hasBb = 1f; hasHeal = 1f; }
+            if (rid.Contains("RUNIC_PYRAMID")) hasPyr = 1f;
+            if (rid.Contains("SNECKO_EYE")) { hasSnecko = 1f; hasDraw = 1f; }
+            if (rid.Contains("ICE_CREAM")) hasIce = 1f;
+            if (rid.Contains("MUMMIFIED_HAND")) hasMum = 1f;
+            if (rid.Contains("ORICHALCUM")) { hasOri = 1f; hasBlk = 1f; }
+            if (rid.Contains("VELVET_CHOKER")) { hasChoker = 1f; hasEnergy = 1f; }
+            if (rid.Contains("KUNAI") || rid.Contains("SHURIKEN") || rid.Contains("ORNAMENTAL_FAN")) hasChain = 1f;
+            if (rid.Contains("PAPER_PHROG") || rid.Contains("BRIMSTONE")) { hasPhrog = 1f; hasStr = 1f; }
+            if (rid.Contains("CHARONS_ASHES")) hasExh = 1f;
+            if (rid.Contains("PHILOSOPHERS_STONE") || rid.Contains("SOZU") || rid.Contains("ECTOPLASM") || rid.Contains("COFFEE") || rid.Contains("FUSION") || rid.Contains("BLOOD_SOAKED_ROSE")) hasEnergy = 1f;
+            if (rid.Contains("VAJRA") || rid.Contains("GIRYA") || rid.Contains("RED_SKULL") || rid.Contains("SHURIKEN")) hasStr = 1f;
+            if (rid.Contains("ANCHOR") || rid.Contains("HORN_CLEAT") || rid.Contains("CAPTAINS_WHEEL") || rid.Contains("SELF_FORMING_CLAY")) hasBlk = 1f;
+            if (rid.Contains("BAG_OF_PREP") || rid.Contains("CENTENNIAL") || rid.Contains("POCKETWATCH")) hasDraw = 1f;
+            if (rid.Contains("BAG_OF_MARBLES") || rid.Contains("RED_MASK")) hasVuln = 1f;
+            if (rid.Contains("MEAT_ON_THE_BONE") || rid.Contains("REGAL_PILLOW") || rid.Contains("BLOOD_VIAL")) hasHeal = 1f;
 
-                if (r.DisplayAmount > 0) cntSum += r.DisplayAmount;
-            }
+            if (r.DisplayAmount > 0) cntSum += r.DisplayAmount;
         }
 
         return new[]

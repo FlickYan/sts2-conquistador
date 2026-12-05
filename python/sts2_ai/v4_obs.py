@@ -12,6 +12,7 @@ from __future__ import annotations
 from itertools import combinations
 from typing import Any
 
+from .ancient_features import encode_event_options
 from .features import CARD_FEAT_DIM, encode_card
 from .metadata import GameMetadata
 from .potions import profile_potion, should_drink_out_of_combat
@@ -442,32 +443,11 @@ def build_candidate_actions(
                 )
 
     elif dec == "event_choice":
-        ev_id = vocab.event_id(state.get("event_name") or state.get("event_id") or "")
-        opts = [o for o in (state.get("options") or []) if not o.get("is_locked")]
-        for o in opts:
-            desc = (str(o.get("title") or "") + " " + str(o.get("description") or "")).lower()
-            feats = [
-                int(o["index"]) / 5.0,
-                1.0 if ("curse" in desc or "诅咒" in desc) else 0.0,
-                1.0 if ("relic" in desc or "遗物" in desc) else 0.0,
-                1.0 if ("upgrade" in desc or "升级" in desc) else 0.0,
-                1.0 if ("remove" in desc or "移除" in desc) else 0.0,
-                1.0 if ("heal" in desc or "回复" in desc) else 0.0,
-                1.0 if ("gold" in desc or "金币" in desc) else 0.0,
-                1.0 if ("lose" in desc or "damage" in desc or "失去" in desc) else 0.0,
-                1.0 if ("card" in desc or "牌" in desc) else 0.0,
-                1.0 if ("potion" in desc or "药水" in desc) else 0.0,
-                hp_ratio,
-                min(gold, 500) / 500.0,
-                1.0 if ("max hp" in desc or "最大生命" in desc) else 0.0,
-                1.0 if ("transform" in desc or "变化" in desc) else 0.0,
-                1.0 if ("enchant" in desc or "附魔" in desc) else 0.0,
-                1.0 if ("duplicate" in desc or "copy" in desc or "复制" in desc) else 0.0,
-            ]
+        for ent_kind, ent_id, feats, opt_idx in encode_event_options(state, vocab, meta):
             add(
-                _make_action_row("event_option", "event", ev_id, PAD_ID, feats),
+                _make_action_row("event_option", ent_kind, ent_id, PAD_ID, feats),
                 "choose_option",
-                {"option_index": int(o["index"])},
+                {"option_index": opt_idx},
             )
         if not rows:
             add(_make_action_row("leave_room", "none", PAD_ID, PAD_ID, []), "leave_room", None)

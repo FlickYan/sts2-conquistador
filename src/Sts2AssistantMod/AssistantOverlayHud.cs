@@ -35,7 +35,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private bool _collapsed;
     private bool _dragging;
     private Vector2 _dragOffset;
-    private string _lastSectionText = "等待进入选牌、商店、火堆或战斗...";
+    private string _lastSectionText = "等待进入先古之民、事件、选牌、商店、火堆或战斗...";
     private DeckEvalResult? _lastEval;
 
     public AssistantOverlayHud()
@@ -302,10 +302,10 @@ public sealed class AssistantOverlayHud : CanvasLayer
         }
     }
 
-    private static int CurrentAct() => (AssistantModEntry.CurrentRunState?.CurrentActIndex ?? 0) + 1;
+    private static int CurrentAct() => (AssistantModEntry.GetLiveRunState()?.CurrentActIndex ?? 0) + 1;
 
     private static CharacterModel? CurrentCharacter() =>
-        AssistantModEntry.CurrentRunState?.Players?.FirstOrDefault()?.Character;
+        AssistantModEntry.GetLiveRunState()?.Players?.FirstOrDefault()?.Character;
 
     private void ToggleCollapse()
     {
@@ -322,7 +322,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             AssistantModEntry.Settings.AssistMode == AssistMode.NoSL ? AssistMode.SL : AssistMode.NoSL;
         AssistantModEntry.SaveSettings();
         RefreshButtons();
-        RefreshCombatSummary();
+        AssistantModEntry.RefreshCurrentRoom();
     }
 
     private void ToggleDimensions()
@@ -422,6 +422,64 @@ public sealed class AssistantOverlayHud : CanvasLayer
         RefreshDisplay();
     }
 
+    public void ShowEventRecommendations(
+        DeckEvalResult baseEval,
+        string eventTitle,
+        bool isAncient,
+        string mapSummary,
+        List<EventOptionRecommendation> options)
+    {
+        _lastEval = baseEval;
+        var sb = new StringBuilder();
+        string titleTag = isAncient
+            ? $"[color=#FFD54F][b]先古之民 · {EscapeBb(eventTitle)}[/b][/color]"
+            : $"[b]事件 · {EscapeBb(eventTitle)}[/b]";
+        sb.AppendLine($"{titleTag} | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
+        if (!string.IsNullOrWhiteSpace(mapSummary))
+        {
+            sb.AppendLine($"[color=#90CAF9]{EscapeBb(mapSummary)}[/color]");
+        }
+
+        if (options.Count == 0)
+        {
+            sb.AppendLine("[color=#B0BEC5]当前无可评估选项。[/color]");
+        }
+        else
+        {
+            bool markedTop = false;
+            foreach (var opt in options)
+            {
+                if (opt.IsLocked)
+                {
+                    sb.AppendLine($"• [color=#78909C]{EscapeBb(opt.Title)} (已锁定)[/color]");
+                    continue;
+                }
+
+                string prefix = !markedTop ? "[color=#FFD54F][b]★[/b][/color] " : "• ";
+                markedTop = true;
+                string sharePart = opt.SharePercent >= 1.0
+                    ? $" [color=#FFD54F][b]{opt.SharePercent:F0}%[/b][/color]"
+                    : "";
+                string slPart = !string.IsNullOrEmpty(opt.SlTag)
+                    ? (opt.SlTag == "不可SL"
+                        ? $" [color=#FF4D4F][b][{opt.SlTag}][/b][/color]"
+                        : $" [color=#FFA726][{opt.SlTag}][/color]")
+                    : "";
+                sb.AppendLine($"{prefix}[b]{EscapeBb(opt.Title)}[/b]{sharePart}{slPart} → [color={opt.ColorHex}][b]{opt.Badge}[/b][/color]");
+                if (!string.IsNullOrWhiteSpace(opt.Note))
+                {
+                    sb.AppendLine($"   [color=#B0BEC5]{EscapeBb(opt.Note)}[/color]");
+                }
+            }
+        }
+
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
+    private static string EscapeBb(string s) =>
+        string.IsNullOrEmpty(s) ? "" : s.Replace("[", "(").Replace("]", ")");
+
     public void ShowMapRecommendations(DeckEvalResult eval, List<MapBranchRecommendation> branches)
     {
         _lastEval = eval;
@@ -437,7 +495,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
     public void RefreshCombatSummary()
     {
-        var runState = AssistantModEntry.CurrentRunState;
+        var runState = AssistantModEntry.GetLiveRunState();
         var player = runState?.Players?.FirstOrDefault();
         if (runState == null || player == null) return;
 

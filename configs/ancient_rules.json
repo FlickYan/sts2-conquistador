@@ -1,0 +1,422 @@
+{
+  "schema_version": "1.0",
+  "game_version_note": "STS2 Early Access (calibrated with player A0/A10 live experience & sts2.dll verification). Patch-safe: missing/removed IDs are ignored, new/unseen IDs automatically fall back to live DynamicVars + bilingual text + NeuralValueEngine.",
+  "design_notes": [
+    "All numeric parameters (HP loss, Gold, MaxHP, Cards) are read dynamically from live RelicModel.DynamicVars / LocString at runtime so balance patches never stale hardcoded numbers.",
+    "Relative recommendation ratio (softmax pairwise share across the 3 presented options) is computed on top of contextual scores so players see both absolute tier and relative dominance.",
+    "No-SL vs SL modes apply explicit sl_bonus and cannot_sl_reroll / sl_peekable tags."
+  ],
+  "relics": {
+    "SILKEN_TRESS": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.036, "sl_bonus": 0.022, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "华美发束：重放机制是神，但 No-SL 若首次选牌 3 垃圾会零提升且断前置商店；SL 可看极强。"
+    },
+    "WINGED_BOOTS": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.044, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "羽翼之靴：长线动态选路神中神，但零即时战力，必须提示防前期抓牌不足暴毙。"
+    },
+    "PRECISE_SCISSORS": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.032, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "精准剪刀：零代价纯删1，稳健高优。"
+    },
+    "PRECARIOUS_SHEARS": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.034, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "松动羊毛剪：删2极强，但需按角色血线与开局路线权衡16血代价。"
+    },
+    "POMANDER": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.026, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "橙型香盒：自选升级1牌（如铁甲痛击+），稳定前期提速。"
+    },
+    "SMALL_CAPSULE": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.028, "sl_bonus": 0.008, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "小型扭蛋：零代价随机1遗物，稳健。"
+    },
+    "LOST_COFFER": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.026, "sl_bonus": 0.008, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "失物盒：1选牌+1随机药水，前期节奏顺滑。"
+    },
+    "GOLDEN_PEARL": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.024, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "金色珍珠：+150G，依赖本幕商店数量。"
+    },
+    "PHIAL_HOLSTER": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.028, "sl_bonus": 0.006, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "药瓶皮套：扩药水栏+2药水，STS2 药水强度高且后期联动娇嫩蕨草。"
+    },
+    "SILVER_CRUCIBLE": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.024, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "白银熔炉：中上；前3次任意卡牌奖励(含?房)皆升级，注意跳过也会消耗次数且首宝箱为空。"
+    },
+    "LEAD_PAPERWEIGHT": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.022, "sl_bonus": 0.010, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "铅制镇纸：STS2 无色牌池厚度与强度显著高于一代，中上。"
+    },
+    "HEFTY_TABLET": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.021, "sl_bonus": 0.012, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "沉重石板：3选1金+受伤，中上，但极看角色金卡池质量与诅咒承受度。"
+    },
+    "LEAFY_POULTICE": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.020, "sl_bonus": 0.010, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "树叶药膏：变1打1防-12上限，中上但看变化结果。"
+    },
+    "BOOMING_CONCH": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.024, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "轰鸣海螺：极大争议！STS2 一层精英机制与数值极强，A10 避战精英路线大幅降权。"
+    },
+    "CURSED_PEARL": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.006, "sl_bonus": 0.006, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "诅咒珍珠：贪婪为永恒牌无法局外删除！必须走前置商店变现，且受商店货品方差极大影响。"
+    },
+    "ARCANE_SCROLL": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.014, "sl_bonus": 0.012, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "奥术卷轴：随机1金卡，中等。"
+    },
+    "NEW_LEAF": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.015, "sl_bonus": 0.010, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "新叶：变化1牌，中等。"
+    },
+    "NEOWS_BONES": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.012, "sl_bonus": 0.016, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "涅奥骨骰：2涅奥遗物+1诅咒，中等偏极大方差（好遗物+虚无诅咒 vs 废物+凡庸级诅咒）。"
+    },
+    "LARGE_CAPSULE": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.010, "sl_bonus": 0.016, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "巨大扭蛋：2随机遗物+塞1打击1防御，极吃遗物质量否则塞废牌极伤。"
+    },
+    "SCROLL_BOXES": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.010, "sl_bonus": 0.012, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "卷轴箱：平凡之举，3张必须全拿，仅在包里有突出核心时考虑。"
+    },
+    "NEOWS_TALISMAN": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.012, "sl_bonus": -0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "涅奥的护符：No-SL 下的稳定保底提升，但上限偏低。"
+    },
+    "LAVA_ROCK": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.018, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "熔岩石：Act1 Boss 多掉2遗物，前期零战力，过一幕血赚。"
+    },
+    "NEOWS_TORMENT": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.010, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "涅奥的苦痛：给涅奥之怒，配合面偏少，中等偏下。"
+    },
+    "DOWSING_ROD": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "寻龙尺：源码核实需进4个?房将探寻变为富足(1费消耗3选1升级能力免费打)，依赖本幕?房路线。"
+    },
+    "NEOWS_SACRIFICE": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "涅奥的牺牲：源码核实龙涎香=回50%最大生命+战斗额外1回合，愧疚5战后自动移除。"
+    },
+    "NUTRITIOUS_OYSTER": {
+      "act": 1, "ancient": "NEOW", "base_score": 0.001, "sl_bonus": -0.002, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "营养牡蛎：纯加最大生命偏保守，打完剩血即溢出。"
+    },
+    "FISHING_ROD": {
+      "act": 1, "ancient": "NEOW", "base_score": -0.008, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "钓鱼竿：每3普通战随机升1，太慢且太吃随机，几乎不拿。"
+    },
+    "KALEIDOSCOPE": {
+      "act": 1, "ancient": "NEOW", "base_score": -0.014, "sl_bonus": 0.020, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "万花筒：纯拼运气娱乐项，仅娱乐局或 SL 局考虑。"
+    },
+    "STONE_HUMIDIFIER": {
+      "act": 1, "ancient": "NEOW", "base_score": -0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "石炉加湿器：火堆睡觉+5上限，娱乐把血条当格挡玩法。"
+    },
+
+    "ELECTRIC_SHRYMP": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.028, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "放电异虾：有高费/专属费技能(如抉择)神中神，但开局自动打出可能破坏牌序/多次触发配合。"
+    },
+    "RADIANT_PEARL": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.028, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "发光珍珠：源码核实冷光=0费保留消耗+2能量，极契合X费/排序与遗物触发，中上。"
+    },
+    "TOUCH_OF_OROBAS": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.022, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "欧洛巴斯之触：看职业；战士升12血回复(中上)，因二代缺乏攻击吸血手段。"
+    },
+    "ARCHAIC_TOOTH": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.018, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "古老牙齿：看职业初始牌先古版强度。"
+    },
+    "ALCHEMICAL_COFFER": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.018, "sl_bonus": 0.006, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "炼金箱：中等偏运气，二代药水强度提升且为三层娇嫩蕨草埋下必选伏笔。"
+    },
+    "GLASS_EYE": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.014, "sl_bonus": 0.032, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "玻璃眼珠：SL 神（无论其他多好都必偷看一眼）；No-SL 中等。"
+    },
+    "DRIFTWOOD": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.010, "sl_bonus": 0.016, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "浮木：注意重掷后不能退回原选项！SL 中上，No-SL 需谨慎。"
+    },
+    "SEA_GLASS": {
+      "act": 2, "ancient": "OROBAS", "base_score": 0.008, "sl_bonus": 0.014, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "海玻璃：看主/副职业适配度与出牌质量，SL 可看。"
+    },
+    "SAND_CASTLE": {
+      "act": 2, "ancient": "OROBAS", "base_score": -0.004, "sl_bonus": 0.014, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "沙堡：No-SL 中下（核心稀有牌早就在火堆敲过了，随机升6多半砸边角牌）；SL 可看。"
+    },
+    "PRISMATIC_GEM": {
+      "act": 2, "ancient": "OROBAS", "base_score": -0.026, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "棱彩宝石：单人极坑（混全职业池且不含无色牌）；仅多人局走 debuff 拐缺费可考虑。"
+    },
+
+    "PAELS_BLOOD": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.032, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之血：无负面每回合多抽1，稳健中上。"
+    },
+    "PAELS_WING": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.022, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之翼：成型或只听稀有牌的牌组极强，把跳过的普通奖励稳定换遗物。"
+    },
+    "PAELS_LEGION": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.024, "sl_bonus": 0.026, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔的士兵：SL 神（可调整牌序与回合避开敌人高伤撞休眠）；No-SL 中上。"
+    },
+    "PAELS_GROWTH": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.016, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔的增生组织：有核心成长单卡+多火堆糊穿地心，但前3次复制偏弱需防启动前暴毙。"
+    },
+    "PAELS_FLESH": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.018, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之肉：第3回合起+1费，偏长战/Boss，前2回合无增益。"
+    },
+    "PAELS_TEARS": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.014, "sl_bonus": 0.006, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之泪：留费下回合+2费，吃回合节奏规划。"
+    },
+    "PAELS_HORN": {
+      "act": 2, "ancient": "PAEL", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之角：2张放松，稳健防御蓄力。"
+    },
+    "PAELS_CLAW": {
+      "act": 2, "ancient": "PAEL", "base_score": -0.004, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之爪：二代狠削小牌组且消耗防御降低长战起防浓度，偏弱。"
+    },
+    "PAELS_TOOTH": {
+      "act": 2, "ancient": "PAEL", "base_score": -0.018, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之牙：绝对中下！一次吞走5张想升级的核心牌，接下来5战(尤其第1战)极易暴毙。"
+    },
+    "PAELS_EYE": {
+      "act": 2, "ancient": "PAEL", "base_score": -0.012, "sl_bonus": 0.010, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "佩尔之眼：空过消耗全手牌获额外回合，高风险奇效项。"
+    },
+
+    "VERY_HOT_COCOA": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.032, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "烫嘴可可：首回合+4费，极速展开启动。"
+    },
+    "YUMMY_COOKIE": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.026, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "美味饼干：自选升4牌，稳定硬实力。"
+    },
+    "SEAL_OF_GOLD": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.028, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "黄金印：每回合3G换+1费，经济充裕时近乎无负面加费。"
+    },
+    "PUMPKIN_CANDLE": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.024, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "南瓜蜡烛：+1费持续5战可火堆添火，路线配火堆极稳。"
+    },
+    "TOY_BOX": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.024, "sl_bonus": 0.010, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "玩具盒：5件蜡制遗物每3战融化1件，中期节奏强势。"
+    },
+    "NUTRITIOUS_SOUP": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "营养汤：全打击附魔0费增伤余烬，看剩余打击张数。"
+    },
+    "STORYBOOK": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "故事书：至亮之焰每次扣2血上限易放干血线容错，整体中等。"
+    },
+    "TOASTY_MITTENS": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.010, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "烘焙手套：回合初消耗1手牌加力，消耗流/厚牌库香，薄核心牌库高危。"
+    },
+    "BIIIG_HUG": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.008, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "大～抱抱：删4极猛，但洗牌塞煤灰在长战污染严重，需消耗手段兜底。"
+    },
+    "GOLDEN_COMPASS": {
+      "act": 2, "ancient": "TEZCATARA", "base_score": 0.002, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "黄金罗盘：Act2变单线且仅1精英堵路，仅当原路线极差且另两项都烂时保底。"
+    },
+
+    "RUNIC_PYRAMID": {
+      "act": 0, "ancient": "DARV", "base_score": 0.032, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "符文金字塔：强但极看角色与流派，费用卡死时易卡手牌上限。"
+    },
+    "SNECKO_EYE": {
+      "act": 0, "ancient": "DARV", "base_score": 0.012, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "异蛇之眼：仅适合高均费牌组，拼随机。"
+    },
+    "ASTROLABE": {
+      "act": 0, "ancient": "DARV", "base_score": 0.014, "sl_bonus": 0.010, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "星盘：中等。"
+    },
+    "EMPTY_CAGE": {
+      "act": 0, "ancient": "DARV", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "空鸟笼：删2中等稳健。"
+    },
+    "DUSTY_TOME": {
+      "act": 0, "ancient": "DARV", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "尘封魔典：看角色与当前流派契合度。"
+    },
+    "CALLING_BELL": {
+      "act": 0, "ancient": "DARV", "base_score": 0.012, "sl_bonus": 0.018, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "召唤铃铛：SL 可偷看3遗物；No-SL 看稀有遗物搭配度。"
+    },
+    "BLACK_STAR": {
+      "act": 0, "ancient": "DARV", "base_score": 0.006, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "黑星：拿了必须冲多精英路线，但零即时战力极易被冲死。"
+    },
+    "PANDORAS_BOX": {
+      "act": 0, "ancient": "DARV", "base_score": -0.010, "sl_bonus": -0.004, "sl_peekable": false, "cannot_sl_reroll": true,
+      "comment": "潘多拉魔盒：塔2偏弱且已修复旧SL机制，选后不可SL反悔换其他选项！"
+    },
+    "ECTOPLASM": {
+      "act": 0, "ancient": "DARV", "base_score": 0.002, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "灵体外质：4加费中相对最稳妥（商店本就随机，可主动避开商店）；仍以缺费刚需为前提。"
+    },
+    "PHILOSOPHERS_STONE": {
+      "act": 0, "ancient": "DARV", "base_score": -0.006, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "贤者之石：二代多段攻击怪大增且为敌人+2力，平均下位，仅缺费刚需+高防考虑。"
+    },
+    "SOZU": {
+      "act": 0, "ancient": "DARV", "base_score": -0.008, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "添水：二代药水强度显著提升，禁药水平均下位，仅缺费刚需考虑。"
+    },
+    "VELVET_CHOKER": {
+      "act": 0, "ancient": "DARV", "base_score": -0.010, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "天鹅绒颈圈：每回合限6牌太卡手，平均下位，仅极厚重缺费牌组考虑。"
+    },
+
+    "DELICATE_FROND": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.016, "sl_bonus": 0.004, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "娇嫩蕨草：单拿中等；若已有额外药水栏位(炼金箱/皮套/腰带)则必选神中神！"
+    },
+    "JEWELRY_BOX": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.024, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "珠宝盒：源码核实神化自带固有(2费固有消耗)，看全牌组敲度与流派，缺升级时中上。"
+    },
+    "DIAMOND_DIADEM": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.016, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "钻石头冠：中等，防首回合鬼抽或启动回合裸挨打。"
+    },
+    "FUR_COAT": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.014, "sl_bonus": 0.008, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "皮草大衣：看是否标到精英，降低战损但对终局硬强度提升有限。"
+    },
+    "BEAUTIFUL_BRACELET": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.014, "sl_bonus": 0.006, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "华美手镯：已削弱为随机4张附魔迅速2，缺过牌时可考虑。"
+    },
+    "GLITTER": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "亮片：中等看运气（注意仅战斗卡牌奖励附魔华彩）。"
+    },
+    "SIGNET_RING": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.008, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "图章戒指：888G单商店花不完，前方路线有双商店时大幅加分。"
+    },
+    "BLESSED_ANTLER": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": 0.006, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "赐福鹿角：+1费塞3晕眩，缺过牌抽牌的角色/牌组负面极严重。"
+    },
+    "BRILLIANT_SCARF": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": -0.008, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "艳丽围巾：打不到每回合6张牌就是纯白板遗物，按高频出牌能力门控。"
+    },
+    "LOOMING_FRUIT": {
+      "act": 3, "ancient": "NONUPEIPE", "base_score": -0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "布质果实：+31上限血牛偏基米，仅猛攻卖血把血条当格挡流派考虑。"
+    },
+
+    "TANXS_WHISTLE": {
+      "act": 3, "ancient": "TANX", "base_score": 0.028, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "坦克斯的哨子：吹哨必击晕且无视人工制品，强力打断 Boss/精英关键回合。"
+    },
+    "MEAT_CLEAVER": {
+      "act": 3, "ancient": "TANX", "base_score": 0.022, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "切肉刀：火堆烹饪=移除2张牌+加最大生命，优质删牌引擎，拿了走多火路线。"
+    },
+    "THROWING_AXE": {
+      "act": 3, "ancient": "TANX", "base_score": 0.030, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "投斧：每战第一张牌多打一次，高泛用强启动。"
+    },
+    "TRI_BOOMERANG": {
+      "act": 3, "ancient": "TANX", "base_score": 0.028, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "三刃回旋镖：3张攻击牌附魔本能伤害翻倍，直伤核心质变。"
+    },
+    "SPIKED_GAUNTLETS": {
+      "act": 3, "ancient": "TANX", "base_score": 0.022, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "带刺手甲：+1费能力+1费，能力牌少时负面极小。"
+    },
+    "IRON_CLUB": {
+      "act": 3, "ancient": "TANX", "base_score": 0.024, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "铁棒：每打4张抽1张，中低费运转润滑。"
+    },
+    "SAI": {
+      "act": 3, "ancient": "TANX", "base_score": 0.022, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "钗：每回合初+7格挡，稳定无条件防御底盘。"
+    },
+    "WAR_HAMMER": {
+      "act": 3, "ancient": "TANX", "base_score": 0.016, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "战锤：每杀精英随机升4牌，适合已成型牌组走精英路线拉上限。"
+    },
+    "CROSSBOW": {
+      "act": 3, "ancient": "TANX", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "十字弓：每回合免费随机攻击，适合乌龟高防但缺输出的牌组。"
+    },
+    "CLAWS": {
+      "act": 3, "ancient": "TANX", "base_score": -0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "利爪：变撕咬成长偏低、适配少，中下或娱乐项。"
+    },
+
+    "SERE_TALON": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.032, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "原初之爪：3张许愿对少过牌/大牌组/需快启动是神！敲后获保留上限更高。"
+    },
+    "CHOICES_PARADOX": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.026, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "选择悖论：中上，5选1带保留，Boss 鬼抽回合能保底救命或补核心。"
+    },
+    "JEWELED_MASK": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.014, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "宝石面具：若仅1张高费稀有强力能力=必选神（随机变100%首回合免费打且不占抽牌）！"
+    },
+    "PRESERVED_FOG": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.016, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "腌制活雾：删3强度不错，但愚行(固有永恒虚无)会影响首回合启动与运转。"
+    },
+    "MUSIC_BOX": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.012, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "音乐盒：首张攻击生成虚无复制，2费高费攻击可能打不出，虚无流派有奇效。"
+    },
+    "WHISPERING_EARRING": {
+      "act": 3, "ancient": "VAKUU", "base_score": 0.004, "sl_bonus": 0.006, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "低语耳环：牌组含烧牌/强制结束回合/受击即死类牌绝对禁拿；否则在瓦库池中可权衡。"
+    },
+    "FIDDLE": {
+      "act": 3, "ancient": "VAKUU", "base_score": -0.016, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "小提琴：仅牌组完全无回合内过牌才考虑，否则自废武功。"
+    },
+    "BLOOD_SOAKED_ROSE": {
+      "act": 3, "ancient": "VAKUU", "base_score": -0.010, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "血染玫瑰：执迷为永恒不可删且必须先花2费打出，平均下位。"
+    },
+    "DISTINGUISHED_CAPE": {
+      "act": 3, "ancient": "VAKUU", "base_score": -0.018, "sl_bonus": 0.024, "sl_peekable": true, "cannot_sl_reroll": false,
+      "comment": "卓越斗篷：2随机诅咒在 No-SL 极高危（抽凡庸级直接崩盘）；SL 可先看诅咒种类。"
+    },
+    "LORDS_PARASOL": {
+      "act": 3, "ancient": "VAKUU", "base_score": -0.032, "sl_bonus": 0.0, "sl_peekable": false, "cannot_sl_reroll": false,
+      "comment": "领主阳伞：源码核实进商店强制塞全店7张随机牌入牌库再删1张，严重污染构筑，纯娱乐项！"
+    }
+  }
+}

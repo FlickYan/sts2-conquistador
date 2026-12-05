@@ -48,6 +48,17 @@ public sealed record MapBranchRecommendation(
     string Note
 );
 
+public sealed record EventOptionRecommendation(
+    string Title,
+    double DeltaScore,
+    string Badge,
+    string ColorHex,
+    string Note,
+    bool IsLocked,
+    double SharePercent = 0.0,
+    string SlTag = ""
+);
+
 /// <summary>
 /// Pure C# version-adaptive Dynamic Deck & Scene Evaluator running directly on live STS2 models.
 /// Uses NeuralValueEngine (.sts2w) automatically when weights are present, while always computing
@@ -142,7 +153,14 @@ public static class InGameEvaluator
         };
     }
 
-    public static DeckEvalResult EvaluateDeck(RunState runState, Player player, IReadOnlyList<CardModel> deck, int goldDelta = 0)
+    public static DeckEvalResult EvaluateDeck(
+        RunState runState,
+        Player player,
+        IReadOnlyList<CardModel> deck,
+        int goldDelta = 0,
+        int hpDelta = 0,
+        int maxHpDelta = 0,
+        RelicModel? extraRelic = null)
     {
         var act = runState.CurrentActIndex + 1;
         var floor = runState.ActFloor;
@@ -184,7 +202,7 @@ public static class InGameEvaluator
         {
             try
             {
-                var ns = NeuralEngine.EvaluateLiveState(runState, player, deck, goldDelta);
+                var ns = NeuralEngine.EvaluateLiveState(runState, player, deck, goldDelta, hpDelta, maxHpDelta, extraRelic);
                 return new DeckEvalResult(ns.WinProb, ns.Composite, true, dims);
             }
             catch
@@ -199,10 +217,10 @@ public static class InGameEvaluator
                 ? dims["frontload"] * 0.18 + dims["aoe"] * 0.22 + dims["defense"] * 0.24 + dims["cycle"] * 0.16 + dims["scaling"] * 0.12 + dims["boss_tech"] * 0.08
                 : dims["frontload"] * 0.10 + dims["aoe"] * 0.12 + dims["defense"] * 0.22 + dims["cycle"] * 0.16 + dims["scaling"] * 0.22 + dims["boss_tech"] * 0.18;
 
-        var hp = player.Creature?.CurrentHp ?? 64;
-        var maxHp = Math.Max(1, player.Creature?.MaxHp ?? 80);
+        var maxHp = Math.Max(1, (player.Creature?.MaxHp ?? 80) + maxHpDelta);
+        var hp = Math.Clamp((player.Creature?.CurrentHp ?? 64) + hpDelta, 0, maxHp);
         var hpRatio = (double)hp / maxHp;
-        var relicScore = Math.Min(0.28, (player.Relics?.Count ?? 0) * 0.028);
+        var relicScore = Math.Min(0.30, ((player.Relics?.Count ?? 0) + (extraRelic != null ? 1 : 0)) * 0.028);
         var potScore = Math.Min(0.10, (player.Potions?.Count(p => p != null) ?? 0) * 0.04);
         var goldScore = Math.Min(0.08, Math.Max(0, player.Gold + goldDelta) / 2500.0);
         var progress = (act - 1) * 0.22 + (floor / 50.0) * 0.15;
@@ -589,4 +607,5 @@ public static class InGameEvaluator
             return "";
         }
     }
+
 }
