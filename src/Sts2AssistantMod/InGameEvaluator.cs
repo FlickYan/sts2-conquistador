@@ -23,7 +23,8 @@ public sealed record CardOptionRating(
     string Slang,
     string Badge,
     string ColorHex,
-    Dictionary<string, double> DimDeltas
+    Dictionary<string, double> DimDeltas,
+    string ContextTag = ""
 );
 
 public sealed record ShopRecommendation(
@@ -255,6 +256,7 @@ public static class InGameEvaluator
     {
         var baseDeck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
         var baseEval = EvaluateDeck(runState, player, baseDeck);
+        var bossReport = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, baseEval);
         var list = new List<CardOptionRating>();
 
         foreach (var card in options)
@@ -263,7 +265,8 @@ public static class InGameEvaluator
             candDeck.AddRange(baseDeck);
             candDeck.Add(card);
             var ev = EvaluateDeck(runState, player, candDeck);
-            var delta = EffectiveDelta(ev, baseEval);
+            var (ctxAdj, ctxTag) = ActStrategyPlanner.EvaluateCardContextAdjustment(runState, player, card, bossReport);
+            var delta = EffectiveDelta(ev, baseEval) + ctxAdj;
             var tier = formatter.Classify(delta);
             var badge = formatter.FormatBadge(delta);
             var deltas = new Dictionary<string, double>();
@@ -278,7 +281,8 @@ public static class InGameEvaluator
                 tier.Slang,
                 badge,
                 tier.ColorHex,
-                deltas));
+                deltas,
+                ctxTag));
         }
         return (baseEval, list);
     }
@@ -292,6 +296,7 @@ public static class InGameEvaluator
     {
         var baseDeck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
         var baseEval = EvaluateDeck(runState, player, baseDeck);
+        var bossReport = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, baseEval);
         var recs = new List<ShopRecommendation>();
         int gold = player.Gold;
 
@@ -318,16 +323,18 @@ public static class InGameEvaluator
             candDeck.AddRange(baseDeck);
             candDeck.Add(evalCard);
             var ev = EvaluateDeck(runState, player, candDeck, goldDelta: -entry.Cost);
-            var delta = EffectiveDelta(ev, baseEval);
+            var (ctxAdj, ctxTag) = ActStrategyPlanner.EvaluateCardContextAdjustment(runState, player, evalCard, bossReport);
+            var delta = EffectiveDelta(ev, baseEval) + ctxAdj;
             var tier = formatter.Classify(delta);
             string saleTag = entry.IsOnSale ? "打折 " : "";
+            string note = string.IsNullOrEmpty(ctxTag) ? $"{saleTag}{entry.Cost}G" : $"{saleTag}{entry.Cost}G · {ctxTag}";
             recs.Add(new ShopRecommendation(
                 $"[买牌] {SafeTitle(card)}",
                 entry.Cost,
                 delta,
                 formatter.FormatBadge(delta),
                 tier.ColorHex,
-                $"{saleTag}{entry.Cost}G"));
+                note));
         }
 
         // 2. Card Removal — incorporates STS2 escalating removal cost economics!
@@ -385,8 +392,10 @@ public static class InGameEvaluator
             // Relics carry high long-term compounding value in STS2
             double estDelta = 0.022 - (r.Cost / 12000.0);
             var tier = formatter.Classify(estDelta);
+            string rName = AncientBlessingEvaluator.SafeLoc(r.Model.Title);
+            if (string.IsNullOrWhiteSpace(rName)) rName = r.Model.Id.Entry;
             recs.Add(new ShopRecommendation(
-                $"[遗物] {r.Model.Id.Entry}",
+                $"[遗物] {rName}",
                 r.Cost,
                 estDelta,
                 formatter.FormatBadge(estDelta),
@@ -394,7 +403,7 @@ public static class InGameEvaluator
                 $"{r.Cost}G"));
         }
 
-        // 4. Stocked Potions if open slot
+        // 4. Stocked Potions if open slot (Boss-killer potions & Insatiable draw potions prioritized!)
         int curPots = player.Potions?.Count(p => p != null) ?? 0;
         int maxPots = Math.Max(2, player.MaxPotionCount);
         if (curPots < maxPots)
@@ -402,15 +411,17 @@ public static class InGameEvaluator
             foreach (var p in inv.PotionEntries)
             {
                 if (!p.IsStocked || p.Model == null || p.Cost > gold) continue;
-                double estDelta = 0.012 - (p.Cost / 10000.0);
+                var (estDelta, potNote) = ActStrategyPlanner.EvaluateShopPotion(p.Model, p.Cost, bossReport);
                 var tier = formatter.Classify(estDelta);
+                string pName = AncientBlessingEvaluator.SafeLoc(p.Model.Title);
+                if (string.IsNullOrWhiteSpace(pName)) pName = p.Model.Id.Entry;
                 recs.Add(new ShopRecommendation(
-                    $"[药水] {p.Model.Id.Entry}",
+                    $"[药水] {pName}",
                     p.Cost,
                     estDelta,
                     formatter.FormatBadge(estDelta),
                     tier.ColorHex,
-                    $"{p.Cost}G (有空槽)"));
+                    potNote));
             }
         }
 

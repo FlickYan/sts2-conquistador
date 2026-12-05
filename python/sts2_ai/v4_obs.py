@@ -12,7 +12,7 @@ from __future__ import annotations
 from itertools import combinations
 from typing import Any
 
-from .ancient_features import encode_event_options
+from .ancient_features import encode_event_options, get_boss_signature_powers
 from .features import CARD_FEAT_DIM, encode_card
 from .metadata import GameMetadata
 from .potions import profile_potion, should_drink_out_of_combat
@@ -817,10 +817,14 @@ def encode_v4_obs(
     else:
         boss_info = ctx.get("boss") or (state.get("map") or {}).get("boss") or {}
         boss_mids = _boss_encounter_monster_ids(boss_info.get("id"))
+        boss_sig_pws = get_boss_signature_powers(boss_info.get("id"))
         for ei, mid_str in enumerate(boss_mids[:MAX_ENEMIES]):
             enemy_ids[ei] = vocab.monster_id(mid_str)
             # present=1.0, full HP preview, non_atk=1.0; g_num[22]=0.0 (in_combat=False) marks this as Act Boss preview
             enemy_feats[ei] = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 if len(boss_mids) == 1 else 0.0]
+            for pi, pw_str in enumerate(boss_sig_pws[:MAX_ENEMY_POWERS]):
+                enemy_pw_ids[ei][pi] = vocab.power_id(pw_str)
+                enemy_pw_amts[ei][pi] = 1.0
 
     # Player Powers
     player_pw_ids = [PAD_ID] * MAX_PLAYER_POWERS

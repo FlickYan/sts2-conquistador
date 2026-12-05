@@ -360,11 +360,25 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _lastEval = baseEval;
         var sb = new StringBuilder();
         sb.AppendLine($"[b]当前预期胜率:[/b] {FormatWinRateBold(baseEval.ExpectedWinRate)} (跳过基准)");
+        var rs = AssistantModEntry.GetLiveRunState();
+        var pl = rs?.Players?.FirstOrDefault();
+        if (rs != null && pl != null)
+        {
+            var br = ActStrategyPlanner.AnalyzeBossStrategy(rs, pl, baseEval);
+            if (!string.IsNullOrWhiteSpace(br.BossTitle))
+            {
+                string gapStr = br.CounterGaps.Count > 0 ? $" · {string.Join("/", br.CounterGaps.Take(2))}" : " · 对策达标";
+                sb.AppendLine($"[color=#90CAF9]Boss: {EscapeBb(br.BossTitle)}{EscapeBb(gapStr)}[/color]");
+            }
+        }
         sb.AppendLine("[b]动态选牌评级:[/b]");
 
         foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
         {
-            sb.AppendLine($"• [b]{r.CardTitle}[/b] → [color={r.ColorHex}][b]{r.Badge}[/b][/color]");
+            string tagPart = !string.IsNullOrWhiteSpace(r.ContextTag)
+                ? $" [color=#FFD54F]({EscapeBb(r.ContextTag)})[/color]"
+                : "";
+            sb.AppendLine($"• [b]{EscapeBb(r.CardTitle)}[/b] → [color={r.ColorHex}][b]{r.Badge}[/b][/color]{tagPart}");
             if (AssistantModEntry.Settings.ShowDimensionBreakdown)
             {
                 var top = r.DimDeltas.OrderByDescending(kv => Math.Abs(kv.Value)).Take(3);
@@ -480,6 +494,43 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private static string EscapeBb(string s) =>
         string.IsNullOrEmpty(s) ? "" : s.Replace("[", "(").Replace("]", ")");
 
+    public void ShowPlannedMapRecommendations(
+        DeckEvalResult eval,
+        BossStrategyReport boss,
+        string headerNote,
+        List<PlannedRouteBranch> branches)
+    {
+        _lastEval = eval;
+        var sb = new StringBuilder();
+        string dbl = boss.HasSecondBoss ? " [A10双Boss]" : "";
+        sb.AppendLine($"[b]动态路线规划[/b] | 胜率 {FormatWinRateBold(eval.ExpectedWinRate)}");
+        if (!string.IsNullOrWhiteSpace(boss.BossTitle))
+        {
+            string gaps = boss.CounterGaps.Count > 0 ? $" · 缺:{string.Join("/", boss.CounterGaps.Take(2))}" : " · 对策齐备";
+            sb.AppendLine($"[color=#FFD54F]Boss:{EscapeBb(boss.BossTitle)}{dbl}[/color][color=#B0BEC5]{EscapeBb(gaps)}[/color]");
+        }
+        if (!string.IsNullOrWhiteSpace(headerNote))
+        {
+            string col = headerNote.Contains("改道") ? "#FF4D4F" : "#36D7F7";
+            sb.AppendLine($"[color={col}][b]{EscapeBb(headerNote)}[/b][/color]");
+        }
+        if (boss.HeldBossPotions.Count > 0)
+        {
+            sb.AppendLine($"[color=#A5D6A7]留药打Boss: {EscapeBb(string.Join("/", boss.HeldBossPotions.Distinct().Take(3)))}[/color]");
+        }
+        bool top = true;
+        foreach (var b in branches)
+        {
+            string pfx = top ? "[color=#FFD54F][b]★[/b][/color] " : "• ";
+            top = false;
+            sb.AppendLine($"{pfx}[b]{EscapeBb(b.PointType)}[/b] {b.CoordText} [color=#90CAF9]({EscapeBb(b.RoutePreview)})[/color]");
+            if (!string.IsNullOrWhiteSpace(b.Reason) && b.Reason != b.RoutePreview)
+                sb.AppendLine($"   [color=#B0BEC5]{EscapeBb(b.Reason)}[/color]");
+        }
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
     public void ShowMapRecommendations(DeckEvalResult eval, List<MapBranchRecommendation> branches)
     {
         _lastEval = eval;
@@ -510,6 +561,14 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
         sb.AppendLine($"{modeTag} A{runState.AscensionLevel} · Act {runState.CurrentActIndex + 1} F{runState.ActFloor}");
         sb.AppendLine($"[b]当前局势预期胜率:[/b] {FormatWinRateBold(eval.ExpectedWinRate)}");
+        var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
+        if (!string.IsNullOrWhiteSpace(bossRep.BossTitle))
+        {
+            string potHint = bossRep.HeldBossPotions.Count > 0 && runState.CurrentRoom?.RoomType != MegaCrit.Sts2.Core.Rooms.RoomType.Boss
+                ? $" | 留药:{string.Join("/", bossRep.HeldBossPotions.Distinct().Take(2))}"
+                : "";
+            sb.AppendLine($"[color=#90CAF9]Boss: {EscapeBb(bossRep.BossTitle)}{EscapeBb(potHint)}[/color]");
+        }
 
         var pcs = player.PlayerCombatState;
         if (CombatManager.Instance.IsInProgress && pcs?.DrawPile?.Cards != null)

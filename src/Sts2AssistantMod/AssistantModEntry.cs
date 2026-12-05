@@ -54,6 +54,7 @@ public static class AssistantModEntry
         _settingsPath = Path.Combine(_modDir, "settings.json");
         var labelsPath = Path.Combine(_modDir, "rating_labels.json");
         var ancientRulesPath = Path.Combine(_modDir, "ancient_rules.json");
+        var bossRulesPath = Path.Combine(_modDir, "boss_counter_rules.json");
         var weightsPath = Path.Combine(_modDir, "entity_value.sts2w");
 
         Settings = ModSettings.LoadOrDefault(_settingsPath);
@@ -62,7 +63,10 @@ public static class AssistantModEntry
             Formatter = RatingFormatter.LoadFromJson(labelsPath);
         }
         AncientBlessingEvaluator.LoadRules(ancientRulesPath);
-        Log.Info($"[STS2-AI-Assistant] Loaded {AncientBlessingEvaluator.Rules.Relics.Count} external Ancient rules from {ancientRulesPath}");
+        ActStrategyPlanner.LoadRules(bossRulesPath);
+        Log.Info(
+            $"[STS2-AI-Assistant] Loaded {AncientBlessingEvaluator.Rules.Relics.Count} Ancient rules & " +
+            $"{ActStrategyPlanner.Rules.Bosses.Count} Boss counter rules");
 
         try
         {
@@ -102,6 +106,7 @@ public static class AssistantModEntry
     {
         CurrentRunState = runState;
         _lastLoggedEventKey = "";
+        ActStrategyPlanner.ResetRunTracking();
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
         _runReviewLines.Add(
@@ -153,8 +158,9 @@ public static class AssistantModEntry
             {
                 var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
                 var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
-                var branches = InGameEvaluator.RateMapBranches(runState, player);
-                if (branches.Count > 0) ActiveHud.ShowMapRecommendations(eval, branches);
+                var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
+                var (headerNote, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
+                if (planned.Count > 0) ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
             }
             else
             {
@@ -213,8 +219,9 @@ public static class AssistantModEntry
 
             var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
             var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
-            var branches = InGameEvaluator.RateMapBranches(runState, player);
-            if (branches.Count > 0) ActiveHud.ShowMapRecommendations(eval, branches);
+            var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
+            var (headerNote, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
+            if (planned.Count > 0) ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
         }
         catch { }
     }

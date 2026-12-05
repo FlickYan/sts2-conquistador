@@ -3403,6 +3403,7 @@ public class RunSimulator
                 {
                     ["id"] = bossIdEntry,
                     ["name"] = _loc.Monster(monsterKey),
+                    ["has_second_boss"] = _runState.Act?.HasSecondBoss ?? false,
                 };
             }
         }

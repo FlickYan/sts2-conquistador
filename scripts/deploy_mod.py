@@ -80,7 +80,7 @@ def main() -> int:
 
     dest = args.mods_dir or detect_mods_dir()
     dest.mkdir(parents=True, exist_ok=True)
-    for fname in ("Sts2AssistantMod.dll", "Sts2AssistantMod.json", "rating_labels.json", "ancient_rules.json"):
+    for fname in ("Sts2AssistantMod.dll", "Sts2AssistantMod.json", "rating_labels.json", "ancient_rules.json", "boss_counter_rules.json"):
         src = MOD_BIN / fname
         if not src.exists():
             raise FileNotFoundError(f"Expected build artifact missing: {src}")

@@ -438,9 +438,21 @@ public static class AncientBlessingEvaluator
             return (baseEval, evTitle, isAncient, "", results);
 
         var ctx = BuildDeckContext(runState, player, baseDeck, baseEval);
-        string mapSummary = isAncient && (ctx.Map.Shops > 0 || ctx.Map.Elites > 0 || ctx.Map.Campfires > 0)
-            ? $"本幕前瞻: 商{ctx.Map.Shops}(单线至多{ctx.Map.MaxShopsOnSinglePath}) · 精{ctx.Map.Elites} · 火{ctx.Map.Campfires} · ?{ctx.Map.Unknowns}"
-            : "";
+        var bossReport = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, baseEval);
+        var summaryParts = new List<string>();
+        if (isAncient && !string.IsNullOrWhiteSpace(bossReport.BossTitle))
+        {
+            string dbl = bossReport.HasSecondBoss ? " [A10双连战]" : "";
+            string bossLine = $"本幕Boss: {bossReport.BossTitle}{dbl}";
+            if (!string.IsNullOrWhiteSpace(bossReport.ShortAdvice))
+                bossLine += $" · {bossReport.ShortAdvice}";
+            summaryParts.Add(bossLine);
+        }
+        if (isAncient && (ctx.Map.Shops > 0 || ctx.Map.Elites > 0 || ctx.Map.Campfires > 0))
+        {
+            summaryParts.Add($"前瞻: 商{ctx.Map.Shops}(单线{ctx.Map.MaxShopsOnSinglePath}) · 精{ctx.Map.Elites} · 火{ctx.Map.Campfires} · ?{ctx.Map.Unknowns}");
+        }
+        string mapSummary = string.Join("\n", summaryParts);
 
         var tempList = new List<(string Title, double Delta, string Note, bool IsLocked, string SlTag)>();
 
@@ -480,6 +492,13 @@ public static class AncientBlessingEvaluator
                 delta = rDelta;
                 note = rNote;
                 slTag = rSlTag;
+                var (bossAdj, bossNote) = ActStrategyPlanner.EvaluateAncientBossSynergy(relicId, bossReport);
+                if (Math.Abs(bossAdj) > 1e-6)
+                {
+                    delta += bossAdj;
+                    if (!string.IsNullOrWhiteSpace(bossNote))
+                        note = string.IsNullOrWhiteSpace(note) ? bossNote : $"{bossNote} | {note}";
+                }
             }
             else
             {
