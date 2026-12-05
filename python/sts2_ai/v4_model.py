@@ -36,7 +36,7 @@ from .v4_obs import (
     POTION_NUM_DIM,
     RELIC_NUM_DIM,
 )
-from .v4_vocab import ACTION_TYPES, ENTITY_KIND_TO_IDX, ENTITY_KINDS, EntityVocab
+from .v4_vocab import ACTION_TYPE_TO_IDX, ACTION_TYPES, ENTITY_KIND_TO_IDX, ENTITY_KINDS, EntityVocab
 
 
 if nn is not None:
@@ -97,6 +97,10 @@ if nn is not None:
                 nn.GELU(),
             )
             self.enemy_pw_gate = nn.Parameter(torch.zeros(1))
+            # v4.10 Zero-Shock ReZero gate for out-of-combat Act Boss signature power preview
+            self.boss_pw_preview_gate = nn.Parameter(torch.zeros(1))
+            # v4.10 Zero-Shock ReZero gate for Ancient Relic identity (passed in event_option act_tgt_ids)
+            self.event_relic_gate = nn.Parameter(torch.zeros(1))
             self.player_pw_proj = nn.Sequential(
                 nn.Linear(32 + 1, d_model),
                 nn.LayerNorm(d_model),
@@ -231,21 +235,27 @@ if nn is not None:
             c_tok = self.card_proj(c_in) + self.seg_emb(torch.full((bsz, card_ids.shape[1]), 1, dtype=torch.long, device=dev))
             c_pad = card_zones == 0
 
-            # 3. Enemy tokens [B, N_e, D] (legacy pooled + v4.7 exact per-slot (power, amount) encoder!)
+            # 3. Enemy tokens [B, N_e, D] (legacy pooled + v4.7 exact per-slot (power, amount) encoder
+            #    + v4.10 zero-shock ReZero-gated out-of-combat Act Boss signature power preview!)
+            in_combat_f = (g_num[:, 22] > 0.5).float().view(bsz, 1, 1, 1)
             epw_e = self.power_emb(enemy_pw_ids.clamp(0, self.vocab_sizes["powers"] - 1))  # [B, N_e, 4, 32]
-            epw_valid = (enemy_pw_ids > 0).unsqueeze(-1).float()                           # [B, N_e, 4, 1]
-            epw_pool = (epw_e * epw_valid).sum(dim=2) / epw_valid.sum(dim=2).clamp(min=1.0)
-            epw_amt_pool = (enemy_pw_amts.unsqueeze(-1) * epw_valid).sum(dim=2) / epw_valid.sum(dim=2).clamp(min=1.0)
+            epw_valid_all = (enemy_pw_ids > 0).unsqueeze(-1).float()                       # [B, N_e, 4, 1]
+            epw_valid_combat = epw_valid_all * in_combat_f
+            epw_pool = (epw_e * epw_valid_combat).sum(dim=2) / epw_valid_combat.sum(dim=2).clamp(min=1.0)
+            epw_amt_pool = (enemy_pw_amts.unsqueeze(-1) * epw_valid_combat).sum(dim=2) / epw_valid_combat.sum(dim=2).clamp(min=1.0)
             e_in = torch.cat([
                 self.monster_emb(enemy_ids.clamp(0, self.vocab_sizes["monsters"] - 1)),
                 enemy_feats,
                 epw_pool,
                 epw_amt_pool,
             ], dim=-1)
-            epw_slot = torch.cat([epw_e * epw_valid, enemy_pw_amts.unsqueeze(-1) * epw_valid], dim=-1).flatten(2)
+            epw_slot_combat = torch.cat([epw_e * epw_valid_combat, enemy_pw_amts.unsqueeze(-1) * epw_valid_combat], dim=-1).flatten(2)
+            epw_valid_preview = epw_valid_all * (1.0 - in_combat_f)
+            epw_slot_preview = torch.cat([epw_e * epw_valid_preview, enemy_pw_amts.unsqueeze(-1) * epw_valid_preview], dim=-1).flatten(2)
             e_tok = (
                 self.enemy_proj(e_in)
-                + self.enemy_pw_gate * self.enemy_pw_slot_proj(epw_slot)
+                + self.enemy_pw_gate * self.enemy_pw_slot_proj(epw_slot_combat)
+                + self.boss_pw_preview_gate * self.enemy_pw_slot_proj(epw_slot_preview)
                 + self.seg_emb(torch.full((bsz, enemy_ids.shape[1]), 2, dtype=torch.long, device=dev))
             )
             e_pad = enemy_feats[:, :, 0] < 0.5
@@ -288,7 +298,18 @@ if nn is not None:
             act_mask = batch["act_mask"]           # [B, 64] bool
 
             prim_emb = self._embed_action_primary(act_kinds, act_eids)  # [B, 64, 64]
-            tgt_emb = self.monster_emb(act_tids.clamp(0, self.vocab_sizes["monsters"] - 1))  # [B, 64, 48]
+            # v4.10 Zero-Shock Ancient Relic Identity: for `event_option`, `act_tgt_ids` carries
+            # the Relic vocab ID (0 if non-relic) — masked out of monster_emb and injected via
+            # zero-initialized ReZero gate `event_relic_gate` for 0.00% shock from v4.9 checkpoints!
+            is_ev_opt = act_types == ACTION_TYPE_TO_IDX["event_option"]
+            monster_tids = act_tids.masked_fill(is_ev_opt, 0)
+            tgt_emb = self.monster_emb(monster_tids.clamp(0, self.vocab_sizes["monsters"] - 1))  # [B, 64, 48]
+            ev_rel_mask = is_ev_opt & (act_tids > 0)
+            if ev_rel_mask.any():
+                ev_rel_e = self.relic_emb(act_tids[ev_rel_mask].clamp(0, self.vocab_sizes["relics"] - 1))
+                ev_rel_up = self.act_relic_up(ev_rel_e).to(prim_emb.dtype)
+                prim_emb = prim_emb.clone()
+                prim_emb[ev_rel_mask] = prim_emb[ev_rel_mask] + self.event_relic_gate * ev_rel_up
             a_in = torch.cat([
                 self.act_type_emb(act_types.clamp(0, len(ACTION_TYPES) + 1)),
                 self.ent_kind_emb(act_kinds.clamp(0, len(ENTITY_KINDS) + 1)),

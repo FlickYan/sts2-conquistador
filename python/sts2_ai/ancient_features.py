@@ -240,119 +240,52 @@ def encode_event_options(
     state: dict[str, Any],
     vocab: EntityVocab,
     meta: GameMetadata,
-) -> list[tuple[str, int, list[float], int]]:
-    """Encode all unlocked `event_choice` options into 100% factual `(entity_kind, entity_id, feats_16, opt_idx)`.
+) -> list[tuple[str, int, int, list[float], int]]:
+    """Encode unlocked `event_choice` options with ZERO-SHOCK backward compatibility for v4.9 -> v4.10.
 
-    Zero subjective human priors — every single slot is an objective game mechanic or visible map fact.
-    100% compatible with `ACTION_NUM_DIM = 16` and `v4.9` checkpoints!
+    Returns `(entity_kind, entity_id, tgt_relic_id, feats_16, option_index)`:
+      - Keeps `entity_kind="event"`, `entity_id=ev_id`, and exact v4.9 16-dim `feats` semantics
+        so Step 0 of v4.10 is BIT-FOR-BIT identical to `v49_best.pt` (zero OOD shock!).
+      - Passes the exact Ancient Relic vocab ID in the previously unused `act_tgt_ids` slot
+        (0 for non-relic events), routed in `v4_model.py` through ReZero `event_relic_gate` (init 0.0).
+      - Purely factual observables — ZERO subjective human opinion scores!
     """
     ev_id = vocab.event_id(state.get("event_name") or state.get("event_id") or "")
     opts = [o for o in (state.get("options") or []) if not o.get("is_locked")]
     if not opts:
         return []
 
-    ctx = state.get("context") or {}
     p = state.get("player") or {}
-    max_hp = max(1.0, float(p.get("max_hp", 80)))
-    gold = float(p.get("gold", 0))
-    is_ancient = 1.0 if state.get("is_ancient") else 0.0
-    m = scan_act_map(state.get("map"), ctx.get("coord"))
+    hp = int(p.get("hp", 50))
+    max_hp = max(1, int(p.get("max_hp", 80)))
+    hp_ratio = hp / float(max_hp)
+    gold = int(p.get("gold", 0))
 
-    map_shop_feat = min(m.max_shops_single_path, 3) / 3.0
-    map_early_shop_feat = min(m.early_shops, 2) / 2.0
-    map_elite_feat = min(m.elites, 4) / 4.0
-    map_camp_feat = min(m.campfires, 4) / 4.0
-
-    encoded: list[tuple[str, int, list[float], int]] = []
+    encoded: list[tuple[str, int, int, list[float], int]] = []
     for o in opts:
-        title = str(o.get("title") or "")
-        desc_raw = str(o.get("description") or "")
-        desc = f"{title} {desc_raw}".lower()
-        vars_dict = o.get("vars") or {}
-        will_kill = bool(o.get("will_kill", False))
+        desc = (str(o.get("title") or "") + " " + str(o.get("description") or "")).lower()
+        _, r_vocab_id = resolve_option_relic_id(o, vocab)
+        tgt_relic_id = r_vocab_id if r_vocab_id != UNK_ID else 0
 
-        rid, r_vocab_id = resolve_option_relic_id(o, vocab)
-        if r_vocab_id != UNK_ID:
-            ent_kind, ent_id = "relic", r_vocab_id
-        else:
-            ent_kind, ent_id = "event", ev_id
-
-        energy_sig = 1.0 if (
-            rid in _ENERGY_GRANT_RELICS or "energy" in desc or "能量" in desc or "energyicons" in desc
-        ) else 0.0
-
-        draw_sig = 0.0
-        if rid in _DRAW_GAIN_RELICS:
-            draw_sig = 1.0
-        elif rid == "FIDDLE":
-            draw_sig = -0.5  # Factual mixed mechanic: +2 turn-start draw, 0 in-turn draw
-        elif rid in _DRAW_PENALTY_RELICS:
-            draw_sig = -1.0
-        elif "draw" in desc or "抽" in desc:
-            draw_sig = -0.8 if ("fewer" in desc or "less" in desc or "少抽" in desc or "不再能抽" in desc) else 0.8
-
-        curse_sig = 0.0
-        if rid in _ETERNAL_OR_SEVERE_POLLUTION_RELICS:
-            curse_sig = 1.0
-        elif rid in _MILD_POLLUTION_RELICS:
-            curse_sig = 0.6
-        elif any(w in desc for w in ("curse", "诅咒", "贪婪", "执迷", "愚行", "受伤")):
-            curse_sig = 0.75
-
-        rem_sig = 1.0 if (
-            rid in _REMOVE_TRANSFORM_RELICS
-            or any(w in desc for w in ("remove", "移除", "transform", "变化", "烹饪", "cook"))
-        ) else 0.0
-
-        up_sig = 1.0 if (
-            rid in _UPGRADE_ENCHANT_RELICS
-            or any(w in desc for w in ("upgrade", "升级", "enchant", "附魔"))
-        ) else 0.0
-
-        rel_pot_sig = 1.0 if (
-            rid in _RELIC_OR_POTION_RELICS
-            or any(w in desc for w in ("relic", "遗物", "potion", "药水"))
-        ) else 0.0
-
-        card_sig = 1.0 if (
-            rid in _CARD_OR_TUTOR_RELICS
-            or any(w in desc for w in ("rare", "稀有", "colorless", "无色", "card", "牌"))
-        ) else 0.0
-
-        hp_heal = _extract_num(desc, vars_dict, ("Heal",), (r"heal\s*(\d+)", r"恢?回复\s*(\d+)"))
-        hp_loss = _extract_num(desc, vars_dict, ("HpLoss", "Damage"), (r"lose\s*(\d+)\s*hp", r"失去\s*(\d+)\s*点生命", r"take\s*(\d+)\s*damage"))
-        hp_delta_norm = -1.0 if will_kill else max(-1.0, min(1.0, (hp_heal - hp_loss) / max_hp))
-
-        max_hp_val = _extract_num(desc, vars_dict, ("MaxHp",), (r"(\d+)\s*max hp", r"最大生命[^\d]{0,4}(\d+)"))
-        if any(w in desc for w in ("lose", "失去", "降低")) and ("max hp" in desc or "最大生命" in desc):
-            max_hp_val = -abs(max_hp_val)
-        max_hp_norm = max(-1.0, min(1.0, max_hp_val / 35.0))
-
-        gold_val = _extract_num(desc, vars_dict, ("Gold",), (r"(\d+)\s*gold", r"(\d+)\s*金币"))
-        if any(w in desc for w in ("lose", "pay", "失去", "花费")) and ("gold" in desc or "金币" in desc):
-            gold_val = -abs(gold_val)
-        if "失去所有金币" in desc or "lose all gold" in desc:
-            gold_val = -gold
-        gold_norm = max(-1.0, min(1.0, gold_val / 400.0))
-
+        # Keep exact v4.9 16-slot feature layout for 0.00% warm-start shock
         feats = [
-            is_ancient,                     # [0] factual: Ancient blessing vs normal event
-            int(o["index"]) / 5.0,          # [1] factual: option slot index
-            energy_sig,                     # [2] factual: grants energy
-            draw_sig,                       # [3] factual: draw gain (+1) vs draw penalty/lock (-1)
-            curse_sig,                      # [4] factual: curse / eternal curse / deck pollution
-            rem_sig,                        # [5] factual: card removal / transform / cook
-            up_sig,                         # [6] factual: upgrade / enchant
-            rel_pot_sig,                    # [7] factual: relic / potion / potion-slot gain
-            card_sig,                       # [8] factual: card / rare / colorless / tutor gain
-            hp_delta_norm,                  # [9] factual: net HP delta (-1 if will_kill)
-            max_hp_norm,                    # [10] factual: net MaxHP delta
-            gold_norm,                      # [11] factual: net Gold delta
-            map_shop_feat,                  # [12] factual: max single-path shops on visible Act map
-            map_early_shop_feat,            # [13] factual: early shops on visible Act map
-            map_elite_feat,                 # [14] factual: reachable elites on visible Act map
-            map_camp_feat,                  # [15] factual: reachable campfires on visible Act map
+            int(o["index"]) / 5.0,
+            1.0 if ("curse" in desc or "诅咒" in desc) else 0.0,
+            1.0 if ("relic" in desc or "遗物" in desc) else 0.0,
+            1.0 if ("upgrade" in desc or "升级" in desc) else 0.0,
+            1.0 if ("remove" in desc or "移除" in desc) else 0.0,
+            1.0 if ("heal" in desc or "回复" in desc) else 0.0,
+            1.0 if ("gold" in desc or "金币" in desc) else 0.0,
+            1.0 if ("lose" in desc or "damage" in desc or "失去" in desc) else 0.0,
+            1.0 if ("card" in desc or "牌" in desc) else 0.0,
+            1.0 if ("potion" in desc or "药水" in desc) else 0.0,
+            hp_ratio,
+            min(gold, 500) / 500.0,
+            1.0 if ("max hp" in desc or "最大生命" in desc) else 0.0,
+            1.0 if ("transform" in desc or "变化" in desc) else 0.0,
+            1.0 if ("enchant" in desc or "附魔" in desc) else 0.0,
+            1.0 if ("duplicate" in desc or "copy" in desc or "复制" in desc) else 0.0,
         ]
-        encoded.append((ent_kind, ent_id, feats, int(o["index"])))
+        encoded.append(("event", ev_id, tgt_relic_id, feats, int(o["index"])))
 
     return encoded

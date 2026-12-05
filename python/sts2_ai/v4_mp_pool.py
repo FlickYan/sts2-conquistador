@@ -406,11 +406,18 @@ def _worker_main(
                     assert obs is not None
                     cmd, act_args = obs["act_payloads"][aid]
                     if record_transitions:
+                        r_step = 0.0
+                        # v4.10 Wasted-End-Turn Cure: tiny factual penalty when ending turn with
+                        # playable card & energy in hand (unless holding Pael's Eye / Pael's Tears).
+                        if cmd == "end_turn" and obs["act_feats"][aid][1] > 0.5:
+                            p_rels = {str(r.get("id") or "").upper() for r in ((sl.state.get("player") or {}).get("relics") or [])}
+                            if not any(("PAELS_EYE" in rid or "PAELS_TEARS" in rid) for rid in p_rels):
+                                r_step = -0.015
                         rec = {k: obs[k] for k in OBS_TENSOR_KEYS}
                         rec["a"] = aid
                         rec["logp"] = logp
                         rec["v"] = val
-                        rec["r"] = 0.0
+                        rec["r"] = r_step
                         sl.ep_steps.append(rec)
                     step_tasks.append((sl, cmd, act_args))
 

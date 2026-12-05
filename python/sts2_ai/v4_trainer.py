@@ -98,8 +98,14 @@ class EliteSilBuffer:
         if not packed_tr or "y_aux" not in packed_tr:
             return 0
         y_aux = packed_tr["y_aux"]
-        # v4.8 Victory-ONLY SIL: NEVER imitate losing Act 3 runs (eliminates wasted_end_turn creep & policy spikes!)
-        win_idx = np.flatnonzero(y_aux[:, 0] > 0.5)
+        # v4.8 Victory-ONLY SIL + v4.10 Wasted-End-Turn Filter:
+        # NEVER imitate losing runs, and NEVER imitate accidental wasted end_turn steps from winning runs!
+        a_arr = packed_tr["a"]
+        ar = np.arange(len(a_arr))
+        chosen_act_type = packed_tr["act_types"][ar, a_arr]
+        chosen_has_playable = packed_tr["act_feats"][ar, a_arr, 1]
+        is_wasted_et = (chosen_act_type == 1) & (chosen_has_playable > 0.5)  # 1 == ACTION_TYPE_TO_IDX["end_turn"]
+        win_idx = np.flatnonzero((y_aux[:, 0] > 0.5) & (~is_wasted_et))
         if len(win_idx) == 0:
             return 0
 
@@ -431,6 +437,8 @@ def train_ppo_with_kl_stop(
     g_act = round(float(model.act_self_gate.item()), 4) if hasattr(model, "act_self_gate") else 0.0
     g_epw = round(float(model.enemy_pw_gate.item()), 4) if hasattr(model, "enemy_pw_gate") else 0.0
     g_crit = round(float(model.critic_pool_gate.item()), 4) if hasattr(model, "critic_pool_gate") else 0.0
+    g_bpw = round(float(model.boss_pw_preview_gate.item()), 4) if hasattr(model, "boss_pw_preview_gate") else 0.0
+    g_erel = round(float(model.event_relic_gate.item()), 4) if hasattr(model, "event_relic_gate") else 0.0
     return {
         "steps": n,
         "epochs_done": ep_done,
@@ -445,7 +453,7 @@ def train_ppo_with_kl_stop(
         "sil_loss": round(last_sil, 4),
         "sil_size": sil_buf.size if sil_buf is not None else 0,
         "sil_wins": sil_buf.win_steps if sil_buf is not None else 0,
-        "gates": [g_act, g_epw, g_crit],
+        "gates": [g_act, g_epw, g_crit, g_bpw, g_erel],
         "lr": round(lr, 7),
         "gpu_s": round(time.perf_counter() - t0, 2),
     }
@@ -524,7 +532,7 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    cur_lr = 4.0e-5 if init_ckpt else 1.2e-4
+    cur_lr = 2.5e-5 if init_ckpt else 1.2e-4
     fdr_enabled = bool(init_ckpt)
 
     if state_p.exists() and latest_ckpt.exists():
@@ -721,20 +729,20 @@ def run_v4_training(
                 ent_coef=0.010,
                 kl_coef=0.012,
                 target_kl=0.016,
-                combat_target_ent=0.32,
-                combat_ent_weight=0.08,
+                combat_target_ent=0.30,
+                combat_ent_weight=0.14,
                 sil_buf=sil_buf,
-                sil_weight=0.03,
+                sil_weight=0.02,
             )
             print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl (v4.9 precision band [2.0e-5, 6.0e-5])
+            # Adaptive LR from Schulman approx_kl (v4.10 precision band [1.8e-5, 5.0e-5])
             if metrics["kl_stopped"] or metrics["approx_kl"] > 0.019:
-                cur_lr = max(2.0e-5, cur_lr * 0.80)
+                cur_lr = max(1.8e-5, cur_lr * 0.80)
             elif metrics["approx_kl"] < 0.006:
-                cur_lr = min(6.0e-5, cur_lr * 1.08)
+                cur_lr = min(5.0e-5, cur_lr * 1.08)
 
             save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
             do_eval = (it % eval_every == 0) or (it == iters)

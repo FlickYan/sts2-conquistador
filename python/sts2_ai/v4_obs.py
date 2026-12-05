@@ -443,9 +443,9 @@ def build_candidate_actions(
                 )
 
     elif dec == "event_choice":
-        for ent_kind, ent_id, feats, opt_idx in encode_event_options(state, vocab, meta):
+        for ent_kind, ent_id, tgt_relic_id, feats, opt_idx in encode_event_options(state, vocab, meta):
             add(
-                _make_action_row("event_option", ent_kind, ent_id, PAD_ID, feats),
+                _make_action_row("event_option", ent_kind, ent_id, tgt_relic_id, feats),
                 "choose_option",
                 {"option_index": opt_idx},
             )
