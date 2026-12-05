@@ -4,10 +4,11 @@ using MegaCrit.Sts2.Core.Models;
 namespace Sts2AssistantMod;
 
 /// <summary>
-/// Authentic JoJo Stand-Parameter double-ring hexagonal radar chart (matching figure.png).
-/// - Inner hexagon fill dynamically adopts the active character's signature theme color
-///   (Ironclad / Silent / Defect / Regent / Necrobinder + live CharacterModel.NameColor for any future character).
-/// - Each axis rank & numeric readout is dynamically colored against the current Act's weighted expectation:
+/// Authentic compact JoJo Stand-Parameter double-ring hexagonal radar chart (matching figure.png).
+/// Built 100% from native Godot C++ Polygon2D / Line2D / Control child nodes so it renders
+/// reliably in modded Godot 4.5 without requiring Godot.NET.Sdk source generators for _Draw().
+/// - Center filled hexagon adopts the active character's signature theme color (5 STS2 chars + dynamic NameColor).
+/// - Each axis rank & numeric readout is colored by current-Act weighted STS2 rarity tier:
 ///     Below baseline  -> Red Alert (#FF4D4F)     [D / E]
 ///     Basic band      -> Neutral White (#E2E8F0) [C]
 ///     Above baseline  -> Uncommon Cyan (#36D7F7) [B / A]
@@ -32,22 +33,28 @@ public sealed class JojoHexRadarControl : Control
 
     private static readonly string[] ScaleLetters = { "E", "D", "C", "B", "A" };
 
+    private const float CanvasW = 248f;
+    private const float CanvasH = 212f;
+    private static readonly Vector2 Center = new(CanvasW * 0.5f, CanvasH * 0.5f);
+    private const float OuterR = 99f;
+    private const float InnerR = 54f;
+    private const float LabelR = 76.5f;
+
     private readonly double[] _values = { 0.5, 0.3, 0.5, 0.4, 0.3, 0.4 };
     private readonly double[] _baseCenters = { 0.55, 0.43, 0.48, 0.39, 0.41, 0.42 };
     private readonly Color[] _tierColors = { ColBasic, ColAlert, ColBasic, ColBasic, ColAlert, ColBasic };
     private readonly string[] _ranks = { "C", "D", "C", "C", "D", "C" };
+
+    private readonly Line2D _baseHexLine;
+    private readonly Polygon2D _statFillPoly;
+    private readonly Line2D _statRimLine;
+    private readonly Polygon2D[] _vertexOuters = new Polygon2D[6];
+    private readonly Polygon2D[] _vertexInners = new Polygon2D[6];
+    private readonly Line2D[] _sRankHalos = new Line2D[6];
     private readonly RichTextLabel[] _axisLabels = new RichTextLabel[6];
-    private readonly Label[] _scaleLabels = new Label[5];
 
     private int _act = 1;
-    private Color _charFillColor = new("#C62828");
-
-    private const float CanvasW = 368f;
-    private const float CanvasH = 318f;
-    private static readonly Vector2 Center = new(CanvasW * 0.5f, CanvasH * 0.5f);
-    private const float OuterR = 152f;
-    private const float InnerR = 88f;
-    private const float LabelR = 120f;
+    private Color _charFillColor = new("#D32F2F");
 
     public JojoHexRadarControl()
     {
@@ -55,7 +62,59 @@ public sealed class JojoHexRadarControl : Control
         Size = new Vector2(CanvasW, CanvasH);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        // 1. Scale markers (E -> A) right next to the upper vertical spoke, matching classic JoJo wheel
+        // 1. Dark circular backdrops + classic JoJo double rings (OuterR + InnerR)
+        AddChild(MakeFilledCircle(Center, OuterR, 56, new Color(0.05f, 0.07f, 0.11f, 0.78f)));
+        AddChild(MakeFilledCircle(Center, InnerR, 48, new Color(0.03f, 0.04f, 0.07f, 0.58f)));
+        AddChild(MakeRingLine(Center, OuterR, 64, 2.2f, new Color(0.90f, 0.82f, 0.62f, 0.88f)));
+        AddChild(MakeRingLine(Center, InnerR, 56, 1.5f, new Color(0.84f, 0.77f, 0.60f, 0.75f)));
+
+        // 2. Subtle outer hexagon & current-Act baseline shadow hexagon inside InnerR
+        var outerHexPts = new Vector2[7];
+        for (int i = 0; i < 6; i++) outerHexPts[i] = AxisPoint(i, 1.0f);
+        outerHexPts[6] = outerHexPts[0];
+        AddChild(MakePolyLine(outerHexPts, 1.0f, new Color(0.75f, 0.72f, 0.62f, 0.24f)));
+
+        _baseHexLine = MakePolyLine(outerHexPts, 1.1f, new Color(0.88f, 0.90f, 0.94f, 0.32f));
+        AddChild(_baseHexLine);
+
+        // 3. Vibrant Character-Signature-Color Filled Hexagon Polygon + bright perimeter rim
+        _statFillPoly = new Polygon2D
+        {
+            Antialiased = true,
+            Color = new Color(_charFillColor.R, _charFillColor.G, _charFillColor.B, 0.78f),
+        };
+        AddChild(_statFillPoly);
+
+        _statRimLine = MakePolyLine(outerHexPts, 2.0f, _charFillColor.Lightened(0.32f));
+        AddChild(_statRimLine);
+
+        // 4. Six crisp radial spokes + 5 evenly spaced JoJo tick dots along EVERY spoke (over fill, matching figure.png!)
+        var spokeCol = new Color(0.92f, 0.89f, 0.82f, 0.82f);
+        for (int i = 0; i < 6; i++)
+        {
+            AddChild(MakePolyLine(new[] { Center, AxisPoint(i, 1.0f) }, 1.2f, spokeCol));
+            for (int t = 1; t <= 5; t++)
+            {
+                AddChild(MakeFilledCircle(AxisPoint(i, t / 6.0f), 1.6f, 8, spokeCol));
+            }
+        }
+        AddChild(MakeFilledCircle(Center, 2.2f, 10, spokeCol));
+
+        // 5. Six rarity-colored vertex jewels + S-rank golden halo rings
+        for (int i = 0; i < 6; i++)
+        {
+            _sRankHalos[i] = MakeRingLine(Vector2.Zero, 5.8f, 18, 1.4f, new Color(ColRare.R, ColRare.G, ColRare.B, 0.88f));
+            _sRankHalos[i].Visible = false;
+            AddChild(_sRankHalos[i]);
+
+            _vertexOuters[i] = MakeFilledCircle(Vector2.Zero, 3.6f, 12, new Color(0.04f, 0.05f, 0.08f, 0.96f));
+            AddChild(_vertexOuters[i]);
+
+            _vertexInners[i] = MakeFilledCircle(Vector2.Zero, 2.5f, 12, ColBasic);
+            AddChild(_vertexInners[i]);
+        }
+
+        // 6. Scale markers (E -> A) along the upper vertical spoke
         for (int s = 0; s < 5; s++)
         {
             float frac = (s + 1) / 6.0f;
@@ -63,26 +122,24 @@ public sealed class JojoHexRadarControl : Control
             var sl = new Label
             {
                 Text = ScaleLetters[s],
-                Position = new Vector2(Center.X + 4f, y - 8f),
-                Size = new Vector2(18f, 16f),
+                Position = new Vector2(Center.X + 3f, y - 6f),
+                Size = new Vector2(14f, 12f),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            sl.AddThemeFontSizeOverride("font_size", 11);
-            sl.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.90f, 0.80f));
+            sl.AddThemeFontSizeOverride("font_size", 9);
+            sl.AddThemeColorOverride("font_color", new Color(0.86f, 0.88f, 0.92f, 0.85f));
             sl.AddThemeConstantOverride("outline_size", 2);
             sl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.04f, 0.07f, 0.95f));
             AddChild(sl);
-            _scaleLabels[s] = sl;
         }
 
-        // 2. Six annular callouts placed cleanly between InnerR (88) and OuterR (152)
+        // 7. Six annular callouts cleanly placed between InnerR (54) and OuterR (99)
         for (int i = 0; i < 6; i++)
         {
             float angle = -MathF.PI * 0.5f + i * (MathF.PI / 3.0f);
             var anchor = Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * LabelR;
-            // Subtle radial tweak so top/bottom sit dead-centered in the 64px band and sides stay inside OuterR
-            float w = (i == 0 || i == 3) ? 116f : 86f;
-            float h = 50f;
+            float w = (i == 0 || i == 3) ? 86f : 64f;
+            float h = 36f;
             var rtl = new RichTextLabel
             {
                 BbcodeEnabled = true,
@@ -92,21 +149,50 @@ public sealed class JojoHexRadarControl : Control
                 Size = new Vector2(w, h),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            rtl.AddThemeFontSizeOverride("normal_font_size", 13);
-            rtl.AddThemeFontSizeOverride("bold_font_size", 13);
-            rtl.AddThemeConstantOverride("outline_size", 3);
+            rtl.AddThemeFontSizeOverride("normal_font_size", 11);
+            rtl.AddThemeFontSizeOverride("bold_font_size", 11);
+            rtl.AddThemeConstantOverride("outline_size", 2);
             rtl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.04f, 0.07f, 0.95f));
             AddChild(rtl);
             _axisLabels[i] = rtl;
         }
 
-        UpdateAxisLabels();
+        RefreshGeometry();
     }
 
-    /// <summary>
-    /// Resolve vibrant character signature color: supports all 5 STS2 characters AND dynamically reads
-    /// CharacterModel.NameColor / MapDrawingColor for any future or modded characters automatically.
-    /// </summary>
+    private static Vector2[] CirclePoints(Vector2 center, float r, int segments, bool closed)
+    {
+        var pts = new Vector2[closed ? segments + 1 : segments];
+        for (int i = 0; i < segments; i++)
+        {
+            float a = i * (MathF.Tau / segments);
+            pts[i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+        }
+        if (closed) pts[segments] = pts[0];
+        return pts;
+    }
+
+    private static Polygon2D MakeFilledCircle(Vector2 center, float r, int segments, Color col) => new()
+    {
+        Polygon = CirclePoints(center, r, segments, closed: false),
+        Color = col,
+        Antialiased = true,
+    };
+
+    private static Line2D MakeRingLine(Vector2 center, float r, int segments, float width, Color col) =>
+        MakePolyLine(CirclePoints(center, r, segments, closed: true), width, col);
+
+    private static Line2D MakePolyLine(Vector2[] pts, float width, Color col) => new()
+    {
+        Points = pts,
+        Width = width,
+        DefaultColor = col,
+        Antialiased = true,
+        JointMode = Line2D.LineJointMode.Round,
+        BeginCapMode = Line2D.LineCapMode.Round,
+        EndCapMode = Line2D.LineCapMode.Round,
+    };
+
     public static Color ResolveCharacterColor(CharacterModel? character)
     {
         if (character != null)
@@ -216,23 +302,7 @@ public sealed class JojoHexRadarControl : Control
             _tierColors[i] = col;
             _ranks[i] = rank;
         }
-        UpdateAxisLabels();
-        QueueRedraw();
-    }
-
-    private void UpdateAxisLabels()
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            int score = (int)Math.Round(_values[i] * 100.0);
-            string name = Axes[i].Name;
-            string rank = _ranks[i];
-            string hex = _tierColors[i].ToHtml(false);
-            // Match figure.png layout: Bottom puts bold Rank on top & label underneath; others put label on top & big Rank underneath
-            _axisLabels[i].Text = i == 3
-                ? $"[center][color=#{hex}][font_size=21][b]{rank}[/b][/font_size]\n[font_size=13]{name} {score}[/font_size][/color][/center]"
-                : $"[center][color=#{hex}][font_size=13]{name} {score}[/font_size]\n[font_size=21][b]{rank}[/b][/font_size][/color][/center]";
-        }
+        RefreshGeometry();
     }
 
     private static Vector2 AxisPoint(int idx, float fraction)
@@ -241,72 +311,44 @@ public sealed class JojoHexRadarControl : Control
         return Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (InnerR * fraction);
     }
 
-    public override void _Draw()
+    private void RefreshGeometry()
     {
-        // 1. Clean circular backdrop + classic JoJo double rings (bold outer ring + crisp inner ring)
-        DrawCircle(Center, OuterR, new Color(0.06f, 0.08f, 0.12f, 0.72f));
-        DrawCircle(Center, InnerR, new Color(0.03f, 0.04f, 0.07f, 0.55f));
-        DrawArc(Center, OuterR, 0f, Mathf.Tau, 72, new Color(0.90f, 0.82f, 0.62f, 0.88f), 2.8f, true);
-        DrawArc(Center, InnerR, 0f, Mathf.Tau, 64, new Color(0.84f, 0.77f, 0.60f, 0.75f), 1.8f, true);
-
-        // 2. Subtle outer hexagon & current-Act baseline hexagon inside InnerR
-        var outerHex = new Vector2[7];
-        var baseHex = new Vector2[7];
-        for (int i = 0; i < 6; i++)
-        {
-            outerHex[i] = AxisPoint(i, 1.0f);
-            baseHex[i] = AxisPoint(i, (float)Math.Clamp(0.14 + 0.86 * _baseCenters[i], 0.16, 0.96));
-        }
-        outerHex[6] = outerHex[0];
-        baseHex[6] = baseHex[0];
-        DrawPolyline(outerHex, new Color(0.75f, 0.72f, 0.62f, 0.24f), 1.1f, true);
-        DrawPolyline(baseHex, new Color(0.88f, 0.90f, 0.94f, 0.28f), 1.2f, true);
-
-        // 3. Filled Character-Signature-Color Hexagon Polygon (authentic solid JoJo Stand polygon!)
+        var basePts = new Vector2[7];
         var statPts = new Vector2[6];
+        var statClosed = new Vector2[7];
+
         for (int i = 0; i < 6; i++)
         {
+            basePts[i] = AxisPoint(i, (float)Math.Clamp(0.14 + 0.86 * _baseCenters[i], 0.16, 0.96));
             float f = (float)Math.Clamp(0.14 + 0.86 * _values[i], 0.14, 1.0);
             statPts[i] = AxisPoint(i, f);
-        }
-        var fillCol = new Color(_charFillColor.R, _charFillColor.G, _charFillColor.B, 0.76f);
-        var centerFill = new Color(_charFillColor.R * 0.72f, _charFillColor.G * 0.72f, _charFillColor.B * 0.72f, 0.86f);
-        for (int i = 0; i < 6; i++)
-        {
-            int next = (i + 1) % 6;
-            DrawPolygon(new[] { Center, statPts[i], statPts[next] }, new[] { centerFill, fillCol, fillCol });
-        }
+            statClosed[i] = statPts[i];
 
-        // Bright character-tinted hexagon border
-        var rimCol = _charFillColor.Lightened(0.32f);
-        rimCol.A = 0.96f;
-        var statClosed = new Vector2[7];
-        for (int i = 0; i < 6; i++) statClosed[i] = statPts[i];
+            _vertexOuters[i].Position = statPts[i];
+            _vertexInners[i].Position = statPts[i];
+            _vertexInners[i].Color = _tierColors[i];
+
+            _sRankHalos[i].Position = statPts[i];
+            _sRankHalos[i].Visible = _ranks[i] == "S";
+
+            int score = (int)Math.Round(_values[i] * 100.0);
+            string name = Axes[i].Name;
+            string rank = _ranks[i];
+            string hex = _tierColors[i].ToHtml(false);
+            _axisLabels[i].Text = i == 3
+                ? $"[center][color=#{hex}][font_size=15][b]{rank}[/b][/font_size]\n[font_size=10]{name}{score}[/font_size][/color][/center]"
+                : $"[center][color=#{hex}][font_size=10]{name}{score}[/font_size]\n[font_size=15][b]{rank}[/b][/font_size][/color][/center]";
+        }
+        basePts[6] = basePts[0];
         statClosed[6] = statPts[0];
-        DrawPolyline(statClosed, rimCol, 2.4f, true);
 
-        // 4. Six crisp radial spokes + 5 evenly spaced JoJo tick dots along EVERY spoke (drawn OVER fill just like figure.png!)
-        var spokeCol = new Color(0.92f, 0.89f, 0.82f, 0.78f);
-        for (int i = 0; i < 6; i++)
-        {
-            DrawLine(Center, AxisPoint(i, 1.0f), spokeCol, 1.4f, true);
-            for (int t = 1; t <= 5; t++)
-            {
-                DrawCircle(AxisPoint(i, t / 6.0f), 2.1f, spokeCol);
-            }
-        }
+        _baseHexLine.Points = basePts;
+        _statFillPoly.Polygon = statPts;
+        _statFillPoly.Color = new Color(_charFillColor.R, _charFillColor.G, _charFillColor.B, 0.78f);
 
-        // 5. Six rarity-colored vertex jewels (+ golden S-rank halo!) + center node
-        for (int i = 0; i < 6; i++)
-        {
-            var c = _tierColors[i];
-            if (_ranks[i] == "S")
-            {
-                DrawArc(statPts[i], 7.5f, 0f, Mathf.Tau, 24, new Color(ColRare.R, ColRare.G, ColRare.B, 0.85f), 1.8f, true);
-            }
-            DrawCircle(statPts[i], 4.6f, new Color(0.04f, 0.05f, 0.08f, 0.96f));
-            DrawCircle(statPts[i], 3.3f, c);
-        }
-        DrawCircle(Center, 3.0f, spokeCol);
+        var rim = _charFillColor.Lightened(0.32f);
+        rim.A = 0.96f;
+        _statRimLine.Points = statClosed;
+        _statRimLine.DefaultColor = rim;
     }
 }

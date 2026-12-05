@@ -8,9 +8,9 @@ using MegaCrit.Sts2.Core.Runs;
 namespace Sts2AssistantMod;
 
 /// <summary>
-/// Draggable, translucent, collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
-/// Sized comfortably for high-res displays and positioned below the top bar & relic row.
-/// Features bold win-rate callouts and an authentic JoJo Stand-Parameter hexagonal radar chart.
+/// Compact, draggable, translucent, collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
+/// Sized tightly (~296px wide) so it never covers relics, character status buffs, menus, or card targeting.
+/// Features bold golden win-rate callouts, red No-SL indicator, and an authentic JoJo double-ring hex radar.
 /// </summary>
 public sealed class AssistantOverlayHud : CanvasLayer
 {
@@ -48,18 +48,18 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _panel = new PanelContainer
         {
             Position = new Vector2(initX, initY),
-            CustomMinimumSize = new Vector2(416, 48),
+            CustomMinimumSize = new Vector2(296, 36),
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
         _panel.AddThemeStyleboxOverride("panel", BuildPanelStyle());
 
         var rootBox = new VBoxContainer();
-        rootBox.AddThemeConstantOverride("separation", 8);
+        rootBox.AddThemeConstantOverride("separation", 5);
         rootBox.MouseFilter = Control.MouseFilterEnum.Pass;
 
         // --- Row 1: Draggable Title ("STS2 AI 爬塔顾问") + Tactile Collapse/Expand Button ---
         var topBar = new HBoxContainer();
-        topBar.AddThemeConstantOverride("separation", 10);
+        topBar.AddThemeConstantOverride("separation", 6);
         topBar.MouseFilter = Control.MouseFilterEnum.Pass;
 
         _dragHandle = new HBoxContainer
@@ -77,16 +77,16 @@ public sealed class AssistantOverlayHud : CanvasLayer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _headerLabel.AddThemeFontSizeOverride("font_size", 18);
+        _headerLabel.AddThemeFontSizeOverride("font_size", 14);
         _headerLabel.AddThemeColorOverride("font_color", ColTitleGold);
-        _headerLabel.AddThemeConstantOverride("outline_size", 3);
+        _headerLabel.AddThemeConstantOverride("outline_size", 2);
         _headerLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.04f, 0.07f, 0.95f));
         _dragHandle.AddChild(_headerLabel);
 
         _collapseBtn = new Button
         {
             Text = "▾ 收起",
-            CustomMinimumSize = new Vector2(92, 34),
+            CustomMinimumSize = new Vector2(72, 26),
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             FocusMode = Control.FocusModeEnum.None,
             TooltipText = "点击收起/展开顾问面板",
@@ -100,18 +100,18 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
         // --- Collapsible Body ---
         _body = new VBoxContainer();
-        _body.AddThemeConstantOverride("separation", 8);
+        _body.AddThemeConstantOverride("separation", 5);
         _body.MouseFilter = Control.MouseFilterEnum.Pass;
 
         // --- Row 2: Mode (red No-SL) | Six-Dim Radar Toggle | Review Log Toggle ---
         var btnRow = new HBoxContainer();
-        btnRow.AddThemeConstantOverride("separation", 8);
+        btnRow.AddThemeConstantOverride("separation", 5);
         btnRow.MouseFilter = Control.MouseFilterEnum.Pass;
 
         _modeBtn = new Button
         {
             Text = "",
-            CustomMinimumSize = new Vector2(138, 34),
+            CustomMinimumSize = new Vector2(102, 26),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             FocusMode = Control.FocusModeEnum.None,
@@ -120,7 +120,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         StyleActionButton(_modeBtn, isPrimary: false);
         _modeBtn.Pressed += ToggleAssistMode;
 
-        // Two labels inside _modeBtn so "档位:" stays crisp white while "No-SL" renders bright RED!
+        // Two labels inside _modeBtn so "档位:" stays white while "No-SL" renders bright RED!
         var modeBox = new HBoxContainer
         {
             AnchorLeft = 0f,
@@ -130,7 +130,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             Alignment = BoxContainer.AlignmentMode.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        modeBox.AddThemeConstantOverride("separation", 3);
+        modeBox.AddThemeConstantOverride("separation", 2);
 
         var modePrefix = new Label
         {
@@ -138,7 +138,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        modePrefix.AddThemeFontSizeOverride("font_size", 14);
+        modePrefix.AddThemeFontSizeOverride("font_size", 11);
         modePrefix.AddThemeColorOverride("font_color", ColTextLight);
 
         _modeValLabel = new Label
@@ -147,7 +147,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _modeValLabel.AddThemeFontSizeOverride("font_size", 15);
+        _modeValLabel.AddThemeFontSizeOverride("font_size", 12);
         _modeValLabel.AddThemeConstantOverride("outline_size", 2);
         _modeValLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.02f, 0.03f, 0.92f));
 
@@ -157,7 +157,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
         _dimsBtn = new Button
         {
-            CustomMinimumSize = new Vector2(106, 34),
+            CustomMinimumSize = new Vector2(76, 26),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             FocusMode = Control.FocusModeEnum.None,
@@ -168,7 +168,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
         _logBtn = new Button
         {
-            CustomMinimumSize = new Vector2(106, 34),
+            CustomMinimumSize = new Vector2(76, 26),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             FocusMode = Control.FocusModeEnum.None,
@@ -187,17 +187,17 @@ public sealed class AssistantOverlayHud : CanvasLayer
         {
             BbcodeEnabled = true,
             FitContent = true,
-            CustomMinimumSize = new Vector2(394, 78),
+            CustomMinimumSize = new Vector2(278, 54),
             ScrollActive = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _contentLabel.AddThemeFontSizeOverride("normal_font_size", 15);
-        _contentLabel.AddThemeFontSizeOverride("bold_font_size", 16);
+        _contentLabel.AddThemeFontSizeOverride("normal_font_size", 12);
+        _contentLabel.AddThemeFontSizeOverride("bold_font_size", 13);
         _contentLabel.AddThemeConstantOverride("outline_size", 2);
         _contentLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.03f, 0.06f, 0.9f));
         _body.AddChild(_contentLabel);
 
-        // --- JoJo Stand-Parameter Hexagonal 6-Dimension Radar Chart ---
+        // --- Compact JoJo Stand-Parameter Hexagonal 6-Dimension Radar Chart ---
         _radarChart = new JojoHexRadarControl();
         _radarWrap = new CenterContainer
         {
@@ -216,24 +216,24 @@ public sealed class AssistantOverlayHud : CanvasLayer
     }
 
     private static string FormatWinRateBold(double wr) =>
-        $"[font_size=20][b][color=#FFD54F]{wr * 100.0:F1}%[/color][/b][/font_size]";
+        $"[font_size=15][b][color=#FFD54F]{wr * 100.0:F1}%[/color][/b][/font_size]";
 
     private static StyleBoxFlat BuildPanelStyle() => new()
     {
-        BgColor = new Color(0.06f, 0.08f, 0.12f, 0.82f),
-        BorderColor = new Color(0.80f, 0.65f, 0.34f, 0.68f),
-        BorderWidthLeft = 2,
-        BorderWidthRight = 2,
-        BorderWidthTop = 2,
-        BorderWidthBottom = 2,
-        CornerRadiusTopLeft = 10,
-        CornerRadiusTopRight = 10,
-        CornerRadiusBottomLeft = 10,
-        CornerRadiusBottomRight = 10,
-        ContentMarginLeft = 11,
-        ContentMarginRight = 11,
-        ContentMarginTop = 9,
-        ContentMarginBottom = 9,
+        BgColor = new Color(0.06f, 0.08f, 0.12f, 0.80f),
+        BorderColor = new Color(0.80f, 0.65f, 0.34f, 0.65f),
+        BorderWidthLeft = 1,
+        BorderWidthRight = 1,
+        BorderWidthTop = 1,
+        BorderWidthBottom = 1,
+        CornerRadiusTopLeft = 8,
+        CornerRadiusTopRight = 8,
+        CornerRadiusBottomLeft = 8,
+        CornerRadiusBottomRight = 8,
+        ContentMarginLeft = 8,
+        ContentMarginRight = 8,
+        ContentMarginTop = 6,
+        ContentMarginBottom = 6,
     };
 
     private static StyleBoxFlat MakeBtnBox(Color bg, Color border, int borderW = 1) => new()
@@ -244,14 +244,14 @@ public sealed class AssistantOverlayHud : CanvasLayer
         BorderWidthRight = borderW,
         BorderWidthTop = borderW,
         BorderWidthBottom = borderW,
-        CornerRadiusTopLeft = 6,
-        CornerRadiusTopRight = 6,
-        CornerRadiusBottomLeft = 6,
-        CornerRadiusBottomRight = 6,
-        ContentMarginLeft = 10,
-        ContentMarginRight = 10,
-        ContentMarginTop = 4,
-        ContentMarginBottom = 4,
+        CornerRadiusTopLeft = 5,
+        CornerRadiusTopRight = 5,
+        CornerRadiusBottomLeft = 5,
+        CornerRadiusBottomRight = 5,
+        ContentMarginLeft = 7,
+        ContentMarginRight = 7,
+        ContentMarginTop = 2,
+        ContentMarginBottom = 2,
     };
 
     private static void StyleActionButton(Button btn, bool isPrimary)
@@ -266,7 +266,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         btn.AddThemeStyleboxOverride("hover", MakeBtnBox(hoverBg, hoverBorder, isPrimary ? 2 : 1));
         btn.AddThemeStyleboxOverride("pressed", MakeBtnBox(pressBg, hoverBorder, isPrimary ? 2 : 1));
         btn.AddThemeStyleboxOverride("focus", MakeBtnBox(normalBg, normalBorder, isPrimary ? 2 : 1));
-        btn.AddThemeFontSizeOverride("font_size", isPrimary ? 15 : 14);
+        btn.AddThemeFontSizeOverride("font_size", isPrimary ? 12 : 11);
         btn.AddThemeColorOverride("font_color", isPrimary ? new Color("#FFE6A0") : ColTextLight);
         btn.AddThemeColorOverride("font_hover_color", new Color("#FFFFFF"));
         btn.AddThemeColorOverride("font_pressed_color", new Color("#FFD54F"));
@@ -312,7 +312,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _collapsed = !_collapsed;
         _body.Visible = !_collapsed;
         _collapseBtn.Text = _collapsed ? "▸ 展开" : "▾ 收起";
-        _panel.CustomMinimumSize = _collapsed ? new Vector2(280, 44) : new Vector2(416, 48);
+        _panel.CustomMinimumSize = _collapsed ? new Vector2(214, 34) : new Vector2(296, 36);
         _panel.Size = Vector2.Zero;
     }
 
@@ -359,7 +359,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
     {
         _lastEval = baseEval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]当前预期胜率:[/b] {FormatWinRateBold(baseEval.ExpectedWinRate)}  (跳过基准)");
+        sb.AppendLine($"[b]当前预期胜率:[/b] {FormatWinRateBold(baseEval.ExpectedWinRate)} (跳过基准)");
         sb.AppendLine("[b]动态选牌评级:[/b]");
 
         foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
@@ -385,7 +385,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
     {
         _lastEval = baseEval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]商店决策推荐[/b] | [color=#FFD54F][b]{gold}G[/b][/color] | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
+        sb.AppendLine($"[b]商店推荐[/b] | [color=#FFD54F][b]{gold}G[/b][/color] | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
         if (items.Count == 0)
         {
             sb.AppendLine("[color=#B0BEC5]当前无推荐可购项，建议保留金币。[/color]");
@@ -394,7 +394,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         {
             foreach (var it in items)
             {
-                sb.AppendLine($"• [b]{it.Label}[/b] → [color={it.ColorHex}][b]{it.Badge}[/b][/color]  [color=#B0BEC5]({it.Note})[/color]");
+                sb.AppendLine($"• [b]{it.Label}[/b] → [color={it.ColorHex}][b]{it.Badge}[/b][/color] [color=#B0BEC5]({it.Note})[/color]");
             }
         }
 
@@ -406,7 +406,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
     {
         _lastEval = baseEval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]火堆决策推荐[/b] | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
+        sb.AppendLine($"[b]火堆推荐[/b] | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
         string col = rec.PreferRest ? "#FF9800" : "#36D7F7";
         sb.AppendLine($"[color={col}][b]{rec.Reason}[/b][/color]");
         if (rec.TopUpgrades.Count > 0)
@@ -426,10 +426,10 @@ public sealed class AssistantOverlayHud : CanvasLayer
     {
         _lastEval = eval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]地图路线推荐[/b] | 胜率 {FormatWinRateBold(eval.ExpectedWinRate)}");
+        sb.AppendLine($"[b]地图推荐[/b] | 胜率 {FormatWinRateBold(eval.ExpectedWinRate)}");
         foreach (var b in branches)
         {
-            sb.AppendLine($"• [b]{b.PointType}[/b] {b.CoordText}  [color=#90CAF9]({b.Note})[/color]");
+            sb.AppendLine($"• [b]{b.PointType}[/b] {b.CoordText} [color=#90CAF9]({b.Note})[/color]");
         }
         _lastSectionText = sb.ToString();
         RefreshDisplay();
@@ -450,7 +450,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             ? "[color=#FF4D4F][b][No-SL 公平模式][/b][/color]"
             : "[color=#FFA726][b][SL 透视模式][/b][/color]";
 
-        sb.AppendLine($"{modeTag}  A{runState.AscensionLevel} · Act {runState.CurrentActIndex + 1} F{runState.ActFloor}");
+        sb.AppendLine($"{modeTag} A{runState.AscensionLevel} · Act {runState.CurrentActIndex + 1} F{runState.ActFloor}");
         sb.AppendLine($"[b]当前局势预期胜率:[/b] {FormatWinRateBold(eval.ExpectedWinRate)}");
 
         var pcs = player.PlayerCombatState;
