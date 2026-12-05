@@ -29,6 +29,13 @@ public sealed class ModSettings
     [JsonPropertyName("enable_autoplay")]
     public bool EnableAutoplay { get; set; } = false;
 
+    // Default Y=188 sits cleanly below the STS2 top bar + relic row so relics are never blocked.
+    [JsonPropertyName("hud_pos_x")]
+    public float HudPosX { get; set; } = 16f;
+
+    [JsonPropertyName("hud_pos_y")]
+    public float HudPosY { get; set; } = 188f;
+
     public static ModSettings LoadOrDefault(string path)
     {
         try

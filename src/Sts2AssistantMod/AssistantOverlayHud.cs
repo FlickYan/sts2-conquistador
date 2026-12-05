@@ -7,70 +7,198 @@ using MegaCrit.Sts2.Core.Runs;
 namespace Sts2AssistantMod;
 
 /// <summary>
-/// Floating collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
-/// Supports Card Rewards, Shop (with STS2 steep removal-cost warning), Rest Site (Rest vs Top-3 Smith),
-/// Map Branch Recommendations, Combat Play Advice, No-SL / SL mode switch, and 6-dimension breakdown.
+/// Draggable, translucent, collapsible Godot 4.5 Overlay HUD for the STS2 AI Assistant.
+/// Positioned below the top bar & relic row by default so it never blocks relic clicks or vision.
+/// Features a JoJo Stand-style hexagonal radar chart with Act-weighted STS2 rarity color tiers.
 /// </summary>
 public sealed class AssistantOverlayHud : CanvasLayer
 {
+    private static readonly Color ColNoSlRed = new("#FF4D4F");
+    private static readonly Color ColSlAmber = new("#FFA726");
+    private static readonly Color ColTextLight = new("#EEF3F8");
+    private static readonly Color ColTitleGold = new("#F5E2B8");
+
     private readonly PanelContainer _panel;
     private readonly VBoxContainer _body;
+    private readonly Control _dragHandle;
     private readonly Button _collapseBtn;
     private readonly Button _modeBtn;
+    private readonly Label _modeValLabel;
     private readonly Button _dimsBtn;
     private readonly Button _logBtn;
     private readonly Label _headerLabel;
     private readonly RichTextLabel _contentLabel;
+    private readonly JojoHexRadarControl _radarChart;
+
     private bool _collapsed;
+    private bool _dragging;
+    private Vector2 _dragOffset;
     private string _lastSectionText = "等待进入选牌、商店、火堆或战斗...";
+    private DeckEvalResult? _lastEval;
 
     public AssistantOverlayHud()
     {
         Layer = 100;
 
+        float initX = Math.Clamp(AssistantModEntry.Settings.HudPosX, 4f, 1560f);
+        float initY = Math.Clamp(AssistantModEntry.Settings.HudPosY, 4f, 920f);
+
         _panel = new PanelContainer
         {
-            Position = new Vector2(18, 86),
-            CustomMinimumSize = new Vector2(380, 48),
+            Position = new Vector2(initX, initY),
+            CustomMinimumSize = new Vector2(332, 42),
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
+        _panel.AddThemeStyleboxOverride("panel", BuildPanelStyle());
 
         var rootBox = new VBoxContainer();
         rootBox.AddThemeConstantOverride("separation", 6);
+        rootBox.MouseFilter = Control.MouseFilterEnum.Pass;
 
+        // --- Row 1: Draggable Title ("STS2 AI 爬塔顾问") + Tactile Collapse/Expand Button ---
         var topBar = new HBoxContainer();
-        string engineTag = InGameEvaluator.NeuralEngine != null ? "Neural" : "解析式";
-        _headerLabel = new Label { Text = $"STS2 AI 爬塔助手 [{engineTag}]" };
-        _collapseBtn = new Button { Text = "收起" };
+        topBar.AddThemeConstantOverride("separation", 8);
+        topBar.MouseFilter = Control.MouseFilterEnum.Pass;
+
+        _dragHandle = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = Control.CursorShape.Move,
+            TooltipText = "按住左键可拖动面板位置",
+        };
+        _dragHandle.GuiInput += OnHeaderGuiInput;
+
+        _headerLabel = new Label
+        {
+            Text = "⋮⋮ STS2 AI 爬塔顾问",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _headerLabel.AddThemeFontSizeOverride("font_size", 14);
+        _headerLabel.AddThemeColorOverride("font_color", ColTitleGold);
+        _headerLabel.AddThemeConstantOverride("outline_size", 2);
+        _headerLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.04f, 0.07f, 0.95f));
+        _dragHandle.AddChild(_headerLabel);
+
+        _collapseBtn = new Button
+        {
+            Text = "▾ 收起",
+            CustomMinimumSize = new Vector2(74, 28),
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "点击收起/展开顾问面板",
+        };
+        StyleActionButton(_collapseBtn, isPrimary: true);
         _collapseBtn.Pressed += ToggleCollapse;
-        topBar.AddChild(_headerLabel);
+
+        topBar.AddChild(_dragHandle);
         topBar.AddChild(_collapseBtn);
         rootBox.AddChild(topBar);
 
+        // --- Collapsible Body ---
         _body = new VBoxContainer();
         _body.AddThemeConstantOverride("separation", 6);
+        _body.MouseFilter = Control.MouseFilterEnum.Pass;
 
+        // --- Row 2: Mode (red No-SL) | Six-Dim Radar Toggle | Review Log Toggle ---
         var btnRow = new HBoxContainer();
-        _modeBtn = new Button();
+        btnRow.AddThemeConstantOverride("separation", 6);
+        btnRow.MouseFilter = Control.MouseFilterEnum.Pass;
+
+        _modeBtn = new Button
+        {
+            Text = "",
+            CustomMinimumSize = new Vector2(112, 28),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "点击切换 No-SL（公平）/ SL（透视）档位",
+        };
+        StyleActionButton(_modeBtn, isPrimary: false);
         _modeBtn.Pressed += ToggleAssistMode;
-        _dimsBtn = new Button();
+
+        // Two labels inside _modeBtn so "档位: " stays crisp white while "No-SL" renders bright RED!
+        var modeBox = new HBoxContainer
+        {
+            AnchorLeft = 0f,
+            AnchorTop = 0f,
+            AnchorRight = 1f,
+            AnchorBottom = 1f,
+            Alignment = BoxContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        modeBox.AddThemeConstantOverride("separation", 2);
+
+        var modePrefix = new Label
+        {
+            Text = "档位:",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        modePrefix.AddThemeFontSizeOverride("font_size", 12);
+        modePrefix.AddThemeColorOverride("font_color", ColTextLight);
+
+        _modeValLabel = new Label
+        {
+            Text = "No-SL",
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _modeValLabel.AddThemeFontSizeOverride("font_size", 12);
+        _modeValLabel.AddThemeConstantOverride("outline_size", 2);
+        _modeValLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.02f, 0.03f, 0.9f));
+
+        modeBox.AddChild(modePrefix);
+        modeBox.AddChild(_modeValLabel);
+        _modeBtn.AddChild(modeBox);
+
+        _dimsBtn = new Button
+        {
+            CustomMinimumSize = new Vector2(88, 28),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "开关 JOJO 六维战力雷达图",
+        };
+        StyleActionButton(_dimsBtn, isPrimary: false);
         _dimsBtn.Pressed += ToggleDimensions;
-        _logBtn = new Button();
+
+        _logBtn = new Button
+        {
+            CustomMinimumSize = new Vector2(88, 28),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "开关自动导出复盘日志",
+        };
+        StyleActionButton(_logBtn, isPrimary: false);
         _logBtn.Pressed += ToggleReviewLog;
+
         btnRow.AddChild(_modeBtn);
         btnRow.AddChild(_dimsBtn);
         btnRow.AddChild(_logBtn);
         _body.AddChild(btnRow);
 
+        // --- Advice Content ---
         _contentLabel = new RichTextLabel
         {
             BbcodeEnabled = true,
             FitContent = true,
-            CustomMinimumSize = new Vector2(364, 130),
+            CustomMinimumSize = new Vector2(316, 64),
             ScrollActive = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        _contentLabel.AddThemeFontSizeOverride("normal_font_size", 13);
+        _contentLabel.AddThemeFontSizeOverride("bold_font_size", 13);
         _body.AddChild(_contentLabel);
+
+        // --- JoJo Stand-Parameter Hexagonal 6-Dimension Radar Chart ---
+        _radarChart = new JojoHexRadarControl
+        {
+            Visible = AssistantModEntry.Settings.ShowDimensionBreakdown,
+        };
+        _body.AddChild(_radarChart);
 
         rootBox.AddChild(_body);
         _panel.AddChild(rootBox);
@@ -80,11 +208,99 @@ public sealed class AssistantOverlayHud : CanvasLayer
         RefreshDisplay();
     }
 
+    private static StyleBoxFlat BuildPanelStyle() => new()
+    {
+        BgColor = new Color(0.06f, 0.08f, 0.12f, 0.80f),
+        BorderColor = new Color(0.78f, 0.63f, 0.32f, 0.62f),
+        BorderWidthLeft = 1,
+        BorderWidthRight = 1,
+        BorderWidthTop = 1,
+        BorderWidthBottom = 1,
+        CornerRadiusTopLeft = 8,
+        CornerRadiusTopRight = 8,
+        CornerRadiusBottomLeft = 8,
+        CornerRadiusBottomRight = 8,
+        ContentMarginLeft = 9,
+        ContentMarginRight = 9,
+        ContentMarginTop = 7,
+        ContentMarginBottom = 7,
+    };
+
+    private static StyleBoxFlat MakeBtnBox(Color bg, Color border, int borderW = 1) => new()
+    {
+        BgColor = bg,
+        BorderColor = border,
+        BorderWidthLeft = borderW,
+        BorderWidthRight = borderW,
+        BorderWidthTop = borderW,
+        BorderWidthBottom = borderW,
+        CornerRadiusTopLeft = 5,
+        CornerRadiusTopRight = 5,
+        CornerRadiusBottomLeft = 5,
+        CornerRadiusBottomRight = 5,
+        ContentMarginLeft = 8,
+        ContentMarginRight = 8,
+        ContentMarginTop = 3,
+        ContentMarginBottom = 3,
+    };
+
+    private static void StyleActionButton(Button btn, bool isPrimary)
+    {
+        var normalBg = isPrimary ? new Color(0.18f, 0.25f, 0.38f, 0.96f) : new Color(0.12f, 0.16f, 0.24f, 0.92f);
+        var hoverBg = isPrimary ? new Color(0.26f, 0.36f, 0.54f, 0.98f) : new Color(0.19f, 0.25f, 0.36f, 0.96f);
+        var pressBg = new Color(0.09f, 0.12f, 0.18f, 0.98f);
+        var normalBorder = isPrimary ? new Color(0.95f, 0.78f, 0.36f, 0.88f) : new Color(0.45f, 0.55f, 0.70f, 0.68f);
+        var hoverBorder = new Color(1.00f, 0.86f, 0.45f, 1.00f);
+
+        btn.AddThemeStyleboxOverride("normal", MakeBtnBox(normalBg, normalBorder, isPrimary ? 2 : 1));
+        btn.AddThemeStyleboxOverride("hover", MakeBtnBox(hoverBg, hoverBorder, isPrimary ? 2 : 1));
+        btn.AddThemeStyleboxOverride("pressed", MakeBtnBox(pressBg, hoverBorder, isPrimary ? 2 : 1));
+        btn.AddThemeStyleboxOverride("focus", MakeBtnBox(normalBg, normalBorder, isPrimary ? 2 : 1));
+        btn.AddThemeFontSizeOverride("font_size", 12);
+        btn.AddThemeColorOverride("font_color", isPrimary ? new Color("#FFE6A0") : ColTextLight);
+        btn.AddThemeColorOverride("font_hover_color", new Color("#FFFFFF"));
+        btn.AddThemeColorOverride("font_pressed_color", new Color("#FFD54F"));
+    }
+
+    private void OnHeaderGuiInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+        {
+            if (mb.Pressed)
+            {
+                _dragging = true;
+                _dragOffset = _panel.Position - mb.GlobalPosition;
+            }
+            else if (_dragging)
+            {
+                _dragging = false;
+                AssistantModEntry.Settings.HudPosX = _panel.Position.X;
+                AssistantModEntry.Settings.HudPosY = _panel.Position.Y;
+                AssistantModEntry.SaveSettings();
+            }
+        }
+        else if (@event is InputEventMouseMotion mm && _dragging)
+        {
+            var vp = GetViewport()?.GetVisibleRect().Size ?? new Vector2(1920, 1080);
+            float maxX = Math.Max(16f, vp.X - _panel.Size.X - 8f);
+            float maxY = Math.Max(16f, vp.Y - _panel.Size.Y - 8f);
+            var next = mm.GlobalPosition + _dragOffset;
+            _panel.Position = new Vector2(
+                Math.Clamp(next.X, 4f, maxX),
+                Math.Clamp(next.Y, 4f, maxY)
+            );
+        }
+    }
+
+    private static int CurrentAct() => (AssistantModEntry.CurrentRunState?.CurrentActIndex ?? 0) + 1;
+
     private void ToggleCollapse()
     {
         _collapsed = !_collapsed;
         _body.Visible = !_collapsed;
-        _collapseBtn.Text = _collapsed ? "展开" : "收起";
+        _collapseBtn.Text = _collapsed ? "▸ 展开" : "▾ 收起";
+        _panel.CustomMinimumSize = _collapsed ? new Vector2(232, 38) : new Vector2(332, 42);
+        _panel.Size = Vector2.Zero;
     }
 
     private void ToggleAssistMode()
@@ -114,16 +330,23 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private void RefreshButtons()
     {
         var isNoSl = AssistantModEntry.Settings.AssistMode == AssistMode.NoSL;
-        _modeBtn.Text = isNoSl ? "档位: No-SL" : "档位: SL";
-        _dimsBtn.Text = AssistantModEntry.Settings.ShowDimensionBreakdown ? "六维: 开" : "六维: 关";
-        _logBtn.Text = AssistantModEntry.Settings.AutoExportReviewLog ? "复盘: 开" : "复盘: 关";
+        _modeValLabel.Text = isNoSl ? "No-SL" : "SL";
+        _modeValLabel.AddThemeColorOverride("font_color", isNoSl ? ColNoSlRed : ColSlAmber);
+
+        bool showDims = AssistantModEntry.Settings.ShowDimensionBreakdown;
+        _dimsBtn.Text = showDims ? "六维: 开" : "六维: 关";
+        _dimsBtn.AddThemeColorOverride("font_color", showDims ? JojoHexRadarControl.ColUncommon : ColTextLight);
+
+        bool logOn = AssistantModEntry.Settings.AutoExportReviewLog;
+        _logBtn.Text = logOn ? "复盘: 开" : "复盘: 关";
+        _logBtn.AddThemeColorOverride("font_color", logOn ? new Color("#A5D6A7") : ColTextLight);
     }
 
     public void ShowCardRewardRatings(DeckEvalResult baseEval, List<CardOptionRating> ratings)
     {
+        _lastEval = baseEval;
         var sb = new StringBuilder();
-        string src = baseEval.IsNeural ? "神经网络" : "解析式";
-        sb.AppendLine($"[b]当前预期胜率 ({src}):[/b] [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]  (跳过基准)");
+        sb.AppendLine($"[b]当前预期胜率:[/b] [color=#FFD54F]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]  (跳过基准)");
         sb.AppendLine("[b]动态选牌评级:[/b]");
 
         foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
@@ -132,15 +355,13 @@ public sealed class AssistantOverlayHud : CanvasLayer
             if (AssistantModEntry.Settings.ShowDimensionBreakdown)
             {
                 var top = r.DimDeltas.OrderByDescending(kv => Math.Abs(kv.Value)).Take(3);
-                var parts = top.Select(kv => $"{DimLabel(kv.Key)}:{(kv.Value >= 0 ? "+" : "")}{kv.Value * 100.0:F1}");
-                sb.AppendLine($"   [color=#B0BEC5]({string.Join(" | ", parts)})[/color]");
+                var parts = top.Select(kv =>
+                {
+                    string c = kv.Value > 0.005 ? "#36D7F7" : (kv.Value < -0.005 ? "#FF4D4F" : "#DCE4EC");
+                    return $"[color={c}]{DimLabel(kv.Key)}:{(kv.Value >= 0 ? "+" : "")}{kv.Value * 100.0:F1}[/color]";
+                });
+                sb.AppendLine($"   ({string.Join(" | ", parts)})");
             }
-        }
-
-        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
-        {
-            sb.AppendLine();
-            sb.AppendLine(FormatCurrentDimensions(baseEval));
         }
 
         _lastSectionText = sb.ToString();
@@ -149,8 +370,9 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
     public void ShowShopRecommendations(DeckEvalResult baseEval, int gold, List<ShopRecommendation> items)
     {
+        _lastEval = baseEval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]商店决策推荐[/b]  |  金币 [color=#FFD700]{gold}G[/color]  |  基准胜率 {baseEval.ExpectedWinRate * 100.0:F1}%");
+        sb.AppendLine($"[b]商店决策推荐[/b] | [color=#FFD54F]{gold}G[/color] | 胜率 {baseEval.ExpectedWinRate * 100.0:F1}%");
         if (items.Count == 0)
         {
             sb.AppendLine("[color=#B0BEC5]当前无推荐可购项，建议保留金币。[/color]");
@@ -163,21 +385,16 @@ public sealed class AssistantOverlayHud : CanvasLayer
             }
         }
 
-        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
-        {
-            sb.AppendLine();
-            sb.AppendLine(FormatCurrentDimensions(baseEval));
-        }
-
         _lastSectionText = sb.ToString();
         RefreshDisplay();
     }
 
     public void ShowRestSiteRecommendations(DeckEvalResult baseEval, RestRecommendation rec)
     {
+        _lastEval = baseEval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]火堆决策推荐[/b]  |  基准胜率 [color=#FFD700]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]");
-        string col = rec.PreferRest ? "#FF9800" : "#4CAF50";
+        sb.AppendLine($"[b]火堆决策推荐[/b] | 胜率 [color=#FFD54F]{baseEval.ExpectedWinRate * 100.0:F1}%[/color]");
+        string col = rec.PreferRest ? "#FF9800" : "#36D7F7";
         sb.AppendLine($"[color={col}][b]{rec.Reason}[/b][/color]");
         if (rec.TopUpgrades.Count > 0)
         {
@@ -194,16 +411,12 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
     public void ShowMapRecommendations(DeckEvalResult eval, List<MapBranchRecommendation> branches)
     {
+        _lastEval = eval;
         var sb = new StringBuilder();
-        sb.AppendLine($"[b]地图路线推荐[/b]  |  当前预期胜率 [color=#FFD700]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
+        sb.AppendLine($"[b]地图路线推荐[/b] | 胜率 [color=#FFD54F]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
         foreach (var b in branches)
         {
             sb.AppendLine($"• [b]{b.PointType}[/b] {b.CoordText}  [color=#90CAF9]({b.Note})[/color]");
-        }
-        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
-        {
-            sb.AppendLine();
-            sb.AppendLine(FormatCurrentDimensions(eval));
         }
         _lastSectionText = sb.ToString();
         RefreshDisplay();
@@ -217,14 +430,15 @@ public sealed class AssistantOverlayHud : CanvasLayer
 
         var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
         var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
+        _lastEval = eval;
 
         var sb = new StringBuilder();
         var modeTag = AssistantModEntry.Settings.AssistMode == AssistMode.NoSL
-            ? "[color=#4CAF50][No-SL 公平模式][/color]"
-            : "[color=#FF9800][SL 透视模式][/color]";
+            ? "[color=#FF4D4F][b][No-SL 公平模式][/b][/color]"
+            : "[color=#FFA726][b][SL 透视模式][/b][/color]";
 
         sb.AppendLine($"{modeTag}  A{runState.AscensionLevel} · Act {runState.CurrentActIndex + 1} F{runState.ActFloor}");
-        sb.AppendLine($"[b]当前局势预期胜率:[/b] [color=#FFD700]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
+        sb.AppendLine($"[b]当前局势预期胜率:[/b] [color=#FFD54F]{eval.ExpectedWinRate * 100.0:F1}%[/color]");
 
         var pcs = player.PlayerCombatState;
         if (CombatManager.Instance.IsInProgress && pcs?.DrawPile?.Cards != null)
@@ -255,20 +469,8 @@ public sealed class AssistantOverlayHud : CanvasLayer
             }
         }
 
-        if (AssistantModEntry.Settings.ShowDimensionBreakdown)
-        {
-            sb.AppendLine();
-            sb.AppendLine(FormatCurrentDimensions(eval));
-        }
-
         _lastSectionText = sb.ToString();
         RefreshDisplay();
-    }
-
-    private static string FormatCurrentDimensions(DeckEvalResult eval)
-    {
-        var items = eval.Dimensions.Select(kv => $"{DimLabel(kv.Key)} {kv.Value * 100.0:F0}");
-        return $"[color=#B0BEC5]六维战力: {string.Join(" · ", items)}[/color]";
     }
 
     private static string DimLabel(string key) => key switch
@@ -285,5 +487,15 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private void RefreshDisplay()
     {
         _contentLabel.Text = _lastSectionText;
+        bool showRadar = AssistantModEntry.Settings.ShowDimensionBreakdown && _lastEval != null;
+        _radarChart.Visible = showRadar;
+        if (showRadar && _lastEval != null)
+        {
+            _radarChart.UpdateStats(_lastEval.Dimensions, CurrentAct());
+        }
+        if (!_collapsed)
+        {
+            _panel.Size = Vector2.Zero;
+        }
     }
 }
