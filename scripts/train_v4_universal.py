@@ -96,7 +96,8 @@ def main() -> None:
     ap.add_argument("--character", default="Ironclad")
     ap.add_argument("--run-tag", default="v43")
     ap.add_argument("--iters", type=int, default=40)
-    ap.add_argument("--init-ckpt", default=None, help="Local path or HF relative path (e.g. runs/ckpts_v43_a0/v43_best.pt)")
+    ap.add_argument("--init-ckpt", default=None, help="Local path or HF relative path (e.g. runs/ckpts_v48_a0/v48_best.pt)")
+    ap.add_argument("--init-sil", default=None, help="Optional local or HF relative path to seed SIL victory buffer (e.g. runs/ckpts_v48_a0/v48_sil_buffer.npz)")
     ap.add_argument("--reset-critic", action="store_true")
     ap.add_argument("--device", default="auto", help="auto | cuda | mps | cpu")
     ap.add_argument("--num-workers", type=int, default=None)
@@ -142,6 +143,7 @@ def main() -> None:
         dll_path=dll_p,
         stage=args.stage,
         init_ckpt=args.init_ckpt,
+        init_sil=args.init_sil,
         character=args.character,
         iters=args.iters,
         games_per_iter=games_per_iter,

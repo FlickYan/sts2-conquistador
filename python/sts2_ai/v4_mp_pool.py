@@ -349,7 +349,7 @@ def _worker_main(
                         if mode == "ppo_train":
                             advs, rets = compute_gae(
                                 [t["r"] for t in sl.ep_steps], [t["v"] for t in sl.ep_steps],
-                                gamma=0.9985, lam=0.97,
+                                gamma=0.999, lam=0.98,
                             )
                             for t, adv, ret in zip(sl.ep_steps, advs, rets):
                                 t["adv"] = adv
@@ -358,7 +358,7 @@ def _worker_main(
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
-                                ret = t["r"] + 0.9985 * ret
+                                ret = t["r"] + 0.999 * ret
                                 t["ret"] = ret
                                 t["adv"] = 0.0
                                 t["y_aux"] = y_aux
@@ -426,9 +426,10 @@ def _worker_main(
 
                 list(io_pool.map(_step_one, step_tasks))
 
-            # Prioritize deepest Act 2/3 failures (bosses & late elites) for FDR replay!
+            # v4.9 Boss-Focused FDR: strictly prioritize Act 2 Boss & Act 3 failures (floor >= 30) when available!
             new_fdr_scored.sort(key=lambda x: x[0], reverse=True)
-            new_fdr = [sv for _, sv in new_fdr_scored[:24]]
+            deep_boss_fdr = [sv for fl, sv in new_fdr_scored if fl >= 30]
+            new_fdr = (deep_boss_fdr if len(deep_boss_fdr) >= 12 else [sv for _, sv in new_fdr_scored])[:24]
             conn.send(("done", worker_id, summaries, _pack_transitions(transitions), new_fdr))
     finally:
         for sl in slots:

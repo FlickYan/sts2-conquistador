@@ -458,6 +458,7 @@ def run_v4_training(
     dll_path: Path | None = None,
     stage: str = "a0",
     init_ckpt: str | None = None,
+    init_sil: str | None = None,
     character: str = "Ironclad",
     iters: int = 16,
     games_per_iter: int = 800,
@@ -490,7 +491,18 @@ def run_v4_training(
     if hf_repo:
         sync_pull_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, token=hf_token)
 
-    sil_buf = EliteSilBuffer(out_dir / f"{run_tag}_sil_buffer.npz", max_steps=24000)
+    sil_path = out_dir / f"{run_tag}_sil_buffer.npz"
+    if not sil_path.exists() and init_sil:
+        src_sil = Path(init_sil)
+        if src_sil.exists():
+            sil_path.write_bytes(src_sil.read_bytes())
+            print(f"[SIL] Seeded {sil_path.name} from local {src_sil}", flush=True)
+        elif hf_repo:
+            try:
+                sync_pull_init_ckpt(hf_repo, init_sil, sil_path, token=hf_token)
+            except Exception as exc:
+                print(f"[SIL] Optional init_sil download skipped ({exc})", flush=True)
+    sil_buf = EliteSilBuffer(sil_path, max_steps=24000)
 
     meta = GameMetadata(meta_path)
     vocab = EntityVocab.from_metadata(meta)
@@ -624,20 +636,28 @@ def run_v4_training(
     last_iter_done = start_iter - 1
     dirty_since_hf_push = False
 
-    with MultiProcSts2Pool(
-        num_workers=num_workers,
-        envs_per_worker=envs_per_worker,
-        meta=meta,
-        vocab=vocab,
-        dll_path=dll_path,
-        allow_debug=True,
-    ) as train_pool:
+    def _open_train_pool() -> MultiProcSts2Pool:
+        p = MultiProcSts2Pool(
+            num_workers=num_workers,
+            envs_per_worker=envs_per_worker,
+            meta=meta,
+            vocab=vocab,
+            dll_path=dll_path,
+            allow_debug=True,
+        )
+        return p.__enter__()
+
+    train_pool: MultiProcSts2Pool | None = _open_train_pool()
+    try:
         for it in range(start_iter, iters + 1):
             if stop_flag["requested"]:
                 break
             if max_minutes > 0.0 and (time.perf_counter() - session_t0) / 60.0 >= max_minutes:
                 print(f"[TIME-LIMIT] Reached max_minutes={max_minutes:.1f}; stopping cleanly before iter {it}.", flush=True)
                 break
+
+            if train_pool is None:
+                train_pool = _open_train_pool()
 
             iter_t0 = time.perf_counter()
             print(
@@ -647,7 +667,7 @@ def run_v4_training(
             )
 
             f_saves = _load_fdr_saves(160) if fdr_enabled else []
-            fdr_prob = 0.25 if (fdr_enabled and len(f_saves) >= 24) else 0.0
+            fdr_prob = 0.35 if (fdr_enabled and len(f_saves) >= 24) else 0.0
 
             if stage == "a0":
                 tr_jobs = [(f"v4_{run_tag}_a0_it{it:02d}_{i:04d}", 0) for i in range(games_per_iter)]
@@ -701,7 +721,7 @@ def run_v4_training(
                 ent_coef=0.010,
                 kl_coef=0.012,
                 target_kl=0.016,
-                combat_target_ent=0.38,
+                combat_target_ent=0.32,
                 combat_ent_weight=0.08,
                 sil_buf=sil_buf,
                 sil_weight=0.03,
@@ -710,7 +730,7 @@ def run_v4_training(
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl (v4.8 precision band [2.0e-5, 6.0e-5])
+            # Adaptive LR from Schulman approx_kl (v4.9 precision band [2.0e-5, 6.0e-5])
             if metrics["kl_stopped"] or metrics["approx_kl"] > 0.019:
                 cur_lr = max(2.0e-5, cur_lr * 0.80)
             elif metrics["approx_kl"] < 0.006:
@@ -722,9 +742,14 @@ def run_v4_training(
                 sil_buf.save()
             dirty_since_hf_push = True
 
-            # Strict No-SL Held-Out Eval
+            # Strict No-SL Held-Out Eval (v4.9: close train_pool first so eval_pool NEVER fights 16 .NET procs
+            # on 4 Kaggle vCPUs and .NET RSS memory resets cleanly every 4 iters!)
             eval_rec: dict[str, Any] = {"iter": it, "stage": stage, "metrics": metrics}
             if do_eval:
+                if train_pool is not None:
+                    train_pool.__exit__(None, None, None)
+                    train_pool = None
+                    gc.collect()
                 t_e = time.perf_counter()
                 eval_workers = max(2, min(4, num_workers))
                 with MultiProcSts2Pool(
@@ -753,7 +778,10 @@ def run_v4_training(
                     print(f"[FDR] Unlocked Adaptive FDR (Held-Out A0 Act2={sa0['act2_pct']}% >= 15%)!", flush=True)
 
                 sc = _eval_score(sa0, sa10)
-                if sc >= best_score:
+                if sa0["avg_floor"] < 1.0:
+                    gated = "eval_infra_glitch_ignored"
+                    print(f"[WARN] Ignoring abnormal infra-glitch eval (avg_floor={sa0['avg_floor']})", flush=True)
+                elif sc >= best_score:
                     best_score = sc
                     save_v4_checkpoint(best_ckpt, model, vocab, extra={"stage": stage, "iter": it, "score": sc, "a0": sa0, "a10": sa10})
                     gated = "new_best"
@@ -811,6 +839,9 @@ def run_v4_training(
                 keep_going = on_iter_done(it, iter_s, do_eval, eval_rec)
                 if not keep_going:
                     break
+    finally:
+        if train_pool is not None:
+            train_pool.__exit__(None, None, None)
 
     # Final SIL save + HF sync on graceful exit (Ctrl+C / max_minutes / completion)
     sil_buf.save()
