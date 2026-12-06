@@ -102,6 +102,7 @@ class _WorkerSlot:
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
         "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
+        "tel",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
@@ -128,6 +129,7 @@ class _WorkerSlot:
         self.act_map: dict[str, Any] | None = None
         self.act_map_act: int = 0
         self.cur_coord: tuple[int, int] | None = None
+        self.tel: dict[str, int] = {}
 
 
 def _worker_main(
@@ -302,6 +304,10 @@ def _worker_main(
         sl.act_map = None
         sl.act_map_act = 0
         sl.cur_coord = None
+        sl.tel = {
+            "shop_rem": 0, "shop_rel": 0, "shop_pot": 0, "shop_card": 0, "shop_leave": 0,
+            "rest_smith": 0, "rest_heal": 0, "end_turns": 0, "wasted_et": 0, "last_gold": 0,
+        }
         try:
             # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
             if allow_debug and pair_gid == 0 and f_saves and rng.random() < fdr_p:
@@ -413,6 +419,7 @@ def _worker_main(
                             "total_floor": total_fl,
                             "steps": sl.steps,
                             "errors": sl.errors,
+                            "tel": dict(sl.tel),
                         })
 
                     jb = next(job_iter, None)
@@ -441,6 +448,33 @@ def _worker_main(
                 for sl, obs, aid, logp, val in zip(ready_slots, obs_list, aids, logps, vals):
                     assert obs is not None
                     cmd, act_args = obs["act_payloads"][aid]
+                    # Lightweight per-episode behavioral telemetry (zero overhead, catches collapse on Eval 1!)
+                    p_now = sl.state.get("player") or {}
+                    if "gold" in p_now:
+                        sl.tel["last_gold"] = int(p_now.get("gold", 0))
+                    dec_now = obs.get("decision")
+                    if dec_now == "shop":
+                        if cmd == "remove_card":
+                            sl.tel["shop_rem"] += 1
+                        elif cmd == "buy_relic":
+                            sl.tel["shop_rel"] += 1
+                        elif cmd == "buy_potion":
+                            sl.tel["shop_pot"] += 1
+                        elif cmd == "buy_card":
+                            sl.tel["shop_card"] += 1
+                        elif cmd == "leave_room":
+                            sl.tel["shop_leave"] += 1
+                    elif dec_now == "rest_site" and cmd == "choose_option" and act_args:
+                        oid_map = {int(o["index"]): str(o.get("option_id") or "").upper() for o in (sl.state.get("options") or [])}
+                        oid_c = oid_map.get(int(act_args.get("option_index", -1)), "")
+                        if oid_c == "SMITH":
+                            sl.tel["rest_smith"] += 1
+                        elif oid_c == "HEAL":
+                            sl.tel["rest_heal"] += 1
+                    elif dec_now == "combat_play" and cmd == "end_turn":
+                        sl.tel["end_turns"] += 1
+                        if obs["act_feats"][aid][1] > 0.5:
+                            sl.tel["wasted_et"] += 1
                     if record_transitions:
                         r_step = 0.0
                         # v4.10 Wasted-End-Turn Cure: tiny factual penalty when ending turn with

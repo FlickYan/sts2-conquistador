@@ -189,7 +189,7 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
             best_st = max(best_st, cur_st)
         else:
             cur_st = 0
-    out = {
+    out: dict[str, Any] = {
         "label": label,
         "runs": len(summaries),
         "completed": comp,
@@ -201,7 +201,49 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
         "avg_floor": round(avg_fl, 2),
         "max_floor": max_fl,
     }
-    print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
+    # Aggregate behavioral health telemetry so policy collapse (shop/campfire/combat) is caught on Eval 1!
+    tels = [s["tel"] for s in summaries if isinstance(s.get("tel"), dict)]
+    if tels:
+        s_rem = sum(int(t.get("shop_rem", 0)) for t in tels)
+        s_rel = sum(int(t.get("shop_rel", 0)) for t in tels)
+        s_pot = sum(int(t.get("shop_pot", 0)) for t in tels)
+        s_crd = sum(int(t.get("shop_card", 0)) for t in tels)
+        s_lv = sum(int(t.get("shop_leave", 0)) for t in tels)
+        r_sm = sum(int(t.get("rest_smith", 0)) for t in tels)
+        r_hl = sum(int(t.get("rest_heal", 0)) for t in tels)
+        et_all = sum(int(t.get("end_turns", 0)) for t in tels)
+        et_wst = sum(int(t.get("wasted_et", 0)) for t in tels)
+        death_golds = [int(s["tel"].get("last_gold", 0)) for s in summaries if not s["victory"] and isinstance(s.get("tel"), dict)]
+        avg_gold = round(sum(death_golds) / max(1, len(death_golds)), 1)
+        smith_pct = round(r_sm / max(1, r_sm + r_hl) * 100.0, 1)
+        wasted_pct = round(et_wst / max(1, et_all) * 100.0, 2)
+        beh = {
+            "shop_rem": s_rem,
+            "shop_rel": s_rel,
+            "shop_pot": s_pot,
+            "shop_card": s_crd,
+            "shop_leave": s_lv,
+            "avg_unspent_gold": avg_gold,
+            "smith": r_sm,
+            "heal": r_hl,
+            "smith_pct": smith_pct,
+            "wasted_et_pct": wasted_pct,
+        }
+        out["behavior"] = beh
+        alerts: list[str] = []
+        if "HELD-OUT A0" in label and len(summaries) >= 50:
+            buys_per_run = (s_rel + s_pot + s_crd) / max(1, len(summaries))
+            if buys_per_run < 1.2 and avg_gold > 220.0:
+                alerts.append(f"SHOP_BUY_COLLAPSE(buys/run={buys_per_run:.2f}, gold={avg_gold})")
+            if s_rem == 0:
+                alerts.append("SHOP_ZERO_REMOVAL")
+            if wasted_pct > 3.5:
+                alerts.append(f"HIGH_WASTED_ET({wasted_pct}%)")
+        print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
+        if alerts:
+            print(f"[BEHAVIOR-ALERT {label}] {' | '.join(alerts)}", flush=True)
+    else:
+        print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
     return out
 
 
