@@ -8,7 +8,7 @@
 [![语言: 简体中文](https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-red.svg)](./README.zh-CN.md)
 [![STS2 Version](https://img.shields.io/badge/STS2-v0.114.0%2B-brightgreen.svg)](#)
 [![Mod Version](https://img.shields.io/badge/Mod-v0.5.0-orange.svg)](#companion-mod-features-sts2assistantmod-v050)
-[![Best Brain](https://img.shields.io/badge/Best%20Brain-v4.10%20(7.33%25%20A0%20%7C%20A10%20Win!)-gold.svg)](#model-evolution--best-benchmarks-strict-no-sl)
+[![Best Brain](https://img.shields.io/badge/Best%20Brain-v4.10%20(7.33%25%20A0%20%7C%20A10%20Win)-gold.svg)](#model-evolution--best-benchmarks-strict-no-sl)
 [![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4.svg)](#quick-start)
 
 </div>
@@ -59,13 +59,13 @@ All evaluations below run on the **true compiled `sts2.dll` headless engine** un
 | **`v4.2`** | Clean long-horizon rewards (`γ=0.999`, removed myopic HP shaping) | `0.00%` (0/200) | `60.0%` / `12.0%` / `24.24` | `234.48` | `Act2 26.0%` / `Act3 2.0%` / `AvgFl 17.54` |
 | **`v4.3`** | Upcoming Act Boss ID preview + macro action unlock (`remove_card` / `smith`) | `0.50%` (1/200) | `62.5%` / `18.0%` / `24.59` | `336.93` | `Act2 19.0%` / `Act3 2.0%` / `AvgFl 15.62` |
 | **`v4.4`** *(PPO8)* | Headless engine bugfixes (`AnyEnemy`, `Test Subject`, potions) → `99.5%` completion | `2.00%` (4/200) | `78.0%` / `21.0%` / `30.41` | `545.82` | `Act2 29.0%` / `Act3 4.0%` / `AvgFl 17.94` |
-| **`v4.5`** *(PPO28)* | Portable M5 MPS + Kaggle T4 trainer + HF Private Relay (`$0` local training) | `1.33%` (2/150) *(X-Ray `6.0%`)* | `83.3%` / `29.3%` / `32.54` | `557.72` | `Act2 45.0%` / `Act3 4.0%` / `AvgFl 20.43` |
+| **`v4.5`** *(PPO28)* | Cross-platform universal trainer (CUDA / MPS / CPU) + checkpoint relay | `1.33%` (2/150) *(X-Ray `6.0%`)* | `83.3%` / `29.3%` / `32.54` | `557.72` | `Act2 45.0%` / `Act3 4.0%` / `AvgFl 20.43` |
 | **`v4.6`** *(PPO20)* | Combat Target-Entropy quadratic pull + Macro anti-collapse regularizer | `3.33%` (5/150) | `86.0%` / `24.0%` / `32.15` | `738.78` | `Act2 43.3%` / `AvgFl 20.77` *(X-Ray)* |
 | **`v4.7`** *(PPO24)* | Boss-Breaker: ReZero exact Enemy Power slots + Action Self-Attn + Critic Pooling (`+12.0` Win) | `3.33%` (5/150) | `86.0%` / `38.0%` / `34.63` | `864.58` | `Act2 43.3%` / `AvgFl 22.43` *(X-Ray)* |
 | **`v4.8`** *(PPO32)* | Pure-Victory Bounded SIL (`24k` steps) + KL-safe off-policy guard (`wasted_end_turn 1.7%`) | `5.33%` (8/150) | `92.0%` / `49.0%` / `38.30` | `1182.62` | `Act2 43.3%` / `AvgFl 23.43` *(X-Ray)* |
-| **`v4.9`** *(PPO44)* | Boss-Focused FDR (`Fl≥30`) + zero-leak pool recycle (`100%` completion across 45 iters) | `6.00%` (9/150) | `90.0%` / `45.0%` / `36.60` | `1221.16` | **🏆 First Zero-Shot A10 Win! `3.33%` (1/30)** · `Act2 56.7%` · `AvgFl 25.00` |
-| **`v4.10`** *(PPO28)* 🏆 | Zero-Shock ReZero **Ancient Relic ID** + **Boss Power Preview** + Wasted-ET cure (`1.0%` A0 / `0.0%` A10 held-potion death!) | **`7.33%` (11/150)** | **`92.7%` / `52.0%` / `38.39`** | **`1364.79`** | **🏆 Zero-Shot A10 Win `3.33%` (1/30)** · Eval peak `Act2 51.0%` / `Act3 13.0%` / `AvgFl 23.21` |
-| **`v5.01`** *(In Progress)* | Zero-Shock Macro/Campfire/Pantograph/Shop channels + **5-Category Shop Removal** + **Seed-Paired GRPO** + **20% A10 Mixed Curriculum** | *Training on M5* | *Warm-started from `v4.10` (`0.00%` shock)* | *TBD* | *20% A10 paired seeds + A10-priority Victory SIL* |
+| **`v4.9`** *(PPO44)* | Boss-Focused FDR (`Fl≥30`) + zero-leak pool recycle (`100%` completion across 45 iters) | `6.00%` (9/150) | `90.0%` / `45.0%` / `36.60` | `1221.16` | **First Zero-Shot A10 Win: `3.33%` (1/30)** · `Act2 56.7%` · `AvgFl 25.00` |
+| **`v4.10`** *(PPO28)* | Zero-Shock ReZero **Ancient Relic ID** + **Boss Power Preview** + Wasted-ET cure (`1.0%` A0 / `0.0%` A10 held-potion death) | **`7.33%` (11/150)** | **`92.7%` / `52.0%` / `38.39`** | **`1364.79`** | **Zero-Shot A10 Win: `3.33%` (1/30)** · Eval peak `Act2 51.0%` / `Act3 13.0%` / `AvgFl 23.21` |
+| **`v5.01`** *(In Progress)* | Zero-Shock Macro/Campfire/Pantograph/Shop channels + **5-Category Shop Removal** + **Seed-Paired GRPO** + **20% A10 Mixed Curriculum** | *In Progress* | *Warm-started from `v4.10` (`0.00%` shock)* | *TBD* | *20% A10 paired seeds + A10-priority Victory SIL* |
 
 ---
 
@@ -74,7 +74,7 @@ All evaluations below run on the **true compiled `sts2.dll` headless engine** un
 To keep AI checkpoints and companion Mod releases unmistakable:
 - **AI Strategy Model (`Brain`)**: `v<Major>.<02d>` (disk/tag `v<Major>_<02d>`, e.g. current `v5.01`, next `v5.02` / `v5_02`), with checkpoint snapshots suffixed `-it<N>` (e.g. `v5.02-it36`).
 - **Companion Mod (`App/UI`)**: Semantic version `Mod v<X.Y.Z>` (e.g. `Mod v0.5.0`), independent of model weights.
-- **Release Bundles**: `Sts2Assistant_Mod<X.Y.Z>_Brain-v<M.mm>-it<N>_Win.zip`.
+- **Release Bundles**: `Sts2Assistant_Mod<X.Y.Z>_Brain-v<M.mm>-it<N>_<Platform>.zip`.
 
 ---
 
@@ -85,7 +85,7 @@ To keep AI checkpoints and companion Mod releases unmistakable:
 - **Unified End-to-End Entity Transformer PPO (`Sts2UnifiedEntityAgent`, ~2.25M params)**:
   - Single 4-layer Pre-LN Entity Transformer + Candidate-Action Cross-Attention + ReZero-gated zero-shock residual channels (7 gates in `v5.01`) governing **all** combat and macro decisions end-to-end.
   - **Seed-Paired GRPO Variance Reduction** (`--paired-seeds`): Runs twin stochastic rollouts on identical training seeds to separate action quality from unwinnable-seed RNG noise (strictly training-only; 0% SL leakage).
-  - **Cross-Platform `$0` Compute**: Runs natively on local Apple Silicon (`mps`) and free Kaggle **GPU T4 x2 / T4** (`notebooks/kaggle_v4_runner.ipynb`) with automatic checkpoint/SIL/FDR relay via private Hugging Face Dataset repo (`scripts/hf_relay.py`).
+  - **Cross-Platform Training**: Runs on CUDA, MPS, or CPU (`scripts/train_v4_universal.py` and `notebooks/kaggle_v4_runner.ipynb`) with optional Hugging Face Dataset checkpoint synchronization (`scripts/hf_relay.py`).
 
 ---
 
@@ -100,7 +100,7 @@ src/
   Sts2AssistantMod/    # Godot 4.5 C# Mod HUD + pure C# V4PolicyEngine (.sts2w) + full Event/Relic/Boss advisor
 python/sts2_ai/        # Headless env, v4/v5 unified obs & model, GIL-free MP pool, PPO + GRPO + SIL trainer
 scripts/               # Universal trainer, local X-Ray diagnostic, V4->C# exporter, Mod deployer, HF relay
-notebooks/             # One-click Kaggle free GPU T4 runner (kaggle_v4_runner.ipynb)
+notebooks/             # Cloud GPU notebook runner (kaggle_v4_runner.ipynb)
 configs/               # Customizable rating labels, 101 Ancient rules, 12-Boss counter rules
 data/                  # Exported v0.114.0 metadata & 6-character data packs (no proprietary binaries)
 tests/                 # Strict No-SL barrier, features/rating, potions/rewards & all-character tests
@@ -120,9 +120,9 @@ ROADMAP.md             # Full phased development plan
    dotnet run --project src/Sts2Patcher -- gamebin/raw/sts2.dll gamebin/patched/sts2.dll
    dotnet build src/Sts2Headless -c Release
    ```
-3. **Train locally (Apple Silicon / CUDA) or on free Kaggle GPU T4**:
+3. **Train locally (CUDA / MPS / CPU) or via notebook**:
    ```bash
-   python3 scripts/train_v4_universal.py --profile m5_night --run-tag v51 --stage a0 --iters 48 --a10-mix 0.20 --paired-seeds
+   python3 scripts/train_v4_universal.py --profile auto --run-tag v51 --stage a0 --iters 48 --a10-mix 0.20 --paired-seeds
    ```
 4. **Export V4 weights to pure C# `.sts2w` & deploy the in-game Mod**:
    ```bash
