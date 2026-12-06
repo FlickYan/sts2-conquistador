@@ -262,7 +262,7 @@ def train_ppo_with_kl_stop(
     ep_done = 0
     kl_stopped = False
     non_block = device.type == "cuda"
-    use_sil = bool(sil_buf is not None and sil_buf.size >= 512 and sil_weight > 0.0)
+    use_sil = bool(sil_buf is not None and sil_buf.size >= 1500 and sil_weight > 0.0)
     sil_bs = min(max(64, batch_size // 2), 256)
 
     for ep in range(epochs):
@@ -338,48 +338,33 @@ def train_ppo_with_kl_stop(
                 )
                 ent = ent_per.mean()
 
-                # v5.1 Rest + 5-Category Balanced Shop Anti-Collapse:
-                # At RestSite: KL(Uniform || pi) prevents HEAL/SMITH collapse.
-                # At Shop: group legal buttons into 5 categories (leave, remove_card, buy_card, buy_relic, buy_potion)
-                # so `remove_card` gets a fair 1/5 floor weight instead of being starved at 1/14!
-                is_rest = (g[:, 32] > 0.5).float()
+                # v5.02 Fair Per-Action Anti-Collapse + One-Sided `remove_card` Hinge Floor:
+                # 1) Standard per-action KL(Uniform || pi) on rest/shop avoids biasing single-button `leave_room`
+                #    over 7-button `buy_card` or 3-button `buy_relic`/`buy_potion`.
+                # 2) One-sided hinge floor on `remove_card` is EXACTLY 0.0 whenever P(remove_card) >= 8.2%
+                #    (-log(p) <= 2.5), only activating if `remove_card` tries to collapse toward 0%!
                 is_shop = (g[:, 33] > 0.5).float()
-
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
                 ).clamp(min=0.0)
-                r_cnt = (is_rest * has_choice).sum()
-                rest_anti_collapse = (
-                    ((kl_uni_per * is_rest * has_choice).sum() / r_cnt.clamp(min=1.0)).clamp(max=6.0)
-                    if float(r_cnt.item()) > 0.5
+                rs_cnt = (is_rest_shop * has_choice).sum()
+                macro_anti_collapse = (
+                    ((kl_uni_per * is_rest_shop * has_choice).sum() / rs_cnt.clamp(min=1.0)).clamp(max=6.0)
+                    if float(rs_cnt.item()) > 0.5
                     else torch.tensor(0.0, device=device)
                 )
 
-                s_cnt = (is_shop * has_choice).sum()
-                if float(s_cnt.item()) > 0.5:
+                rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
+                has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
+                rem_cnt = has_rem.sum()
+                if float(rem_cnt.item()) > 0.5:
                     probs_all = torch.softmax(logits_f, dim=-1)
-                    shop_cat_ids = (
-                        ACTION_TYPE_TO_IDX["leave_room"],
-                        ACTION_TYPE_TO_IDX["remove_card"],
-                        ACTION_TYPE_TO_IDX["buy_card"],
-                        ACTION_TYPE_TO_IDX["buy_relic"],
-                        ACTION_TYPE_TO_IDX["buy_potion"],
-                    )
-                    cat_logp_sum = torch.zeros(logits_f.shape[0], device=device, dtype=torch.float32)
-                    cat_n = torch.zeros(logits_f.shape[0], device=device, dtype=torch.float32)
-                    for cid in shop_cat_ids:
-                        cm = (batch["act_types"] == cid) & batch["act_mask"]
-                        hc = cm.any(dim=-1).float()
-                        cp = (probs_all * cm.float()).sum(dim=-1).clamp(min=1e-6)
-                        cat_logp_sum = cat_logp_sum + torch.log(cp) * hc
-                        cat_n = cat_n + hc
-                    kl_shop_cat = (-(cat_logp_sum / cat_n.clamp(min=1.0)) - torch.log(cat_n.clamp(min=1.0))).clamp(min=0.0)
-                    shop_anti_collapse = ((kl_shop_cat * is_shop * has_choice).sum() / s_cnt.clamp(min=1.0)).clamp(max=6.0)
+                    rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
+                    remove_floor_loss = (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0)
                 else:
-                    shop_anti_collapse = torch.tensor(0.0, device=device)
-
-                macro_anti_collapse = rest_anti_collapse + 1.25 * shop_anti_collapse
+                    remove_floor_loss = torch.tensor(0.0, device=device)
 
                 v_loss = huber(val_f, bret)
 
@@ -434,7 +419,8 @@ def train_ppo_with_kl_stop(
                     + 0.35 * aux_loss
                     + combat_ent_pen
                     - ent_coef * macro_ent
-                    + 0.026 * macro_anti_collapse
+                    + 0.020 * macro_anti_collapse
+                    + 0.012 * remove_floor_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )

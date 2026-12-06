@@ -665,10 +665,16 @@ class MultiProcSts2Pool:
                             gid_stats[g_val] = (m_r, s_r)
                     if gid_stats:
                         adv_std = max(1e-6, float(np.std(adv_arr)))
+                        # v5.02 Macro-Only Seed-Paired GRPO:
+                        # Apply within-seed relative advantage ONLY to macro decisions (g_num[:, 29] < 0.5, i.e.
+                        # non-combat: rest_site/shop/card_reward/map/event/card_select). Keep combat_play 100% pure
+                        # local GAE so episode-level flat residuals never pollute tactical plays or wasted_end_turn!
+                        is_macro_step = merged_tr["g_num"][:, 29] < 0.5
                         for g_val, (m_r, s_r) in gid_stats.items():
-                            mask = pgids == g_val
-                            rel = np.clip((ep_rets[mask] - m_r) / s_r, -2.5, 2.5) * adv_std
-                            adv_arr[mask] = 0.65 * adv_arr[mask] + 0.35 * rel
+                            mask = (pgids == g_val) & is_macro_step
+                            if np.any(mask):
+                                rel = np.clip((ep_rets[mask] - m_r) / s_r, -2.5, 2.5) * adv_std
+                                adv_arr[mask] = 0.65 * adv_arr[mask] + 0.35 * rel
                         merged_tr["adv"] = adv_arr.astype(np.float32)
             else:
                 merged_tr = {k: [x for p in packed_parts for x in p[k]] for k in all_keys}
