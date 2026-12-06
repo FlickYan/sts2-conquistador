@@ -26,12 +26,12 @@ from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_sta
 from .metadata import GameMetadata
 from .v4_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
 from .v4_mp_pool import MultiProcSts2Pool
-from .v4_vocab import EntityVocab
+from .v4_vocab import ACTION_TYPE_TO_IDX, EntityVocab
 
 
 FLOAT_KEYS = (
-    "g_num", "card_feats", "enemy_feats", "enemy_pw_amts",
-    "player_pw_amts", "relic_feats", "potion_feats", "act_feats",
+    "g_num", "g_v5", "card_feats", "enemy_feats", "enemy_pw_amts",
+    "player_pw_amts", "relic_feats", "potion_feats", "act_feats", "act_v5",
 )
 LONG_KEYS = (
     "char_id", "card_ids", "card_zones", "enemy_ids", "enemy_pw_ids",
@@ -117,8 +117,15 @@ class EliteSilBuffer:
 
         n_tot = int(merged["a"].shape[0])
         if n_tot > self.max_steps:
-            # Keep the most recent Victory transitions
-            keep = np.arange(n_tot - self.max_steps, n_tot, dtype=np.int64)
+            # v5.1 Stratified Victory SIL: always preserve rare A10 victory steps (g_num[:, 6] >= 0.5) first,
+            # then fill remaining capacity with the most recent A0 victory steps!
+            a10_idx = np.flatnonzero(merged["g_num"][:, 6] >= 0.5)
+            a0_idx = np.flatnonzero(merged["g_num"][:, 6] < 0.5)
+            max_a10 = min(len(a10_idx), self.max_steps // 2)
+            keep_a10 = a10_idx[-max_a10:] if max_a10 > 0 else np.empty(0, dtype=np.int64)
+            rem_a0 = self.max_steps - len(keep_a10)
+            keep_a0 = a0_idx[-rem_a0:] if rem_a0 > 0 else np.empty(0, dtype=np.int64)
+            keep = np.sort(np.concatenate([keep_a10, keep_a0]).astype(np.int64))
             merged = {k: merged[k][keep] for k in SIL_KEYS}
 
         self.data = merged
@@ -331,16 +338,48 @@ def train_ppo_with_kl_stop(
                 )
                 ent = ent_per.mean()
 
+                # v5.1 Rest + 5-Category Balanced Shop Anti-Collapse:
+                # At RestSite: KL(Uniform || pi) prevents HEAL/SMITH collapse.
+                # At Shop: group legal buttons into 5 categories (leave, remove_card, buy_card, buy_relic, buy_potion)
+                # so `remove_card` gets a fair 1/5 floor weight instead of being starved at 1/14!
+                is_rest = (g[:, 32] > 0.5).float()
+                is_shop = (g[:, 33] > 0.5).float()
+
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
                 ).clamp(min=0.0)
-                rs_cnt = (is_rest_shop * has_choice).sum()
-                macro_anti_collapse = (
-                    ((kl_uni_per * is_rest_shop * has_choice).sum() / rs_cnt.clamp(min=1.0)).clamp(max=6.0)
-                    if float(rs_cnt.item()) > 0.5
+                r_cnt = (is_rest * has_choice).sum()
+                rest_anti_collapse = (
+                    ((kl_uni_per * is_rest * has_choice).sum() / r_cnt.clamp(min=1.0)).clamp(max=6.0)
+                    if float(r_cnt.item()) > 0.5
                     else torch.tensor(0.0, device=device)
                 )
+
+                s_cnt = (is_shop * has_choice).sum()
+                if float(s_cnt.item()) > 0.5:
+                    probs_all = torch.softmax(logits_f, dim=-1)
+                    shop_cat_ids = (
+                        ACTION_TYPE_TO_IDX["leave_room"],
+                        ACTION_TYPE_TO_IDX["remove_card"],
+                        ACTION_TYPE_TO_IDX["buy_card"],
+                        ACTION_TYPE_TO_IDX["buy_relic"],
+                        ACTION_TYPE_TO_IDX["buy_potion"],
+                    )
+                    cat_logp_sum = torch.zeros(logits_f.shape[0], device=device, dtype=torch.float32)
+                    cat_n = torch.zeros(logits_f.shape[0], device=device, dtype=torch.float32)
+                    for cid in shop_cat_ids:
+                        cm = (batch["act_types"] == cid) & batch["act_mask"]
+                        hc = cm.any(dim=-1).float()
+                        cp = (probs_all * cm.float()).sum(dim=-1).clamp(min=1e-6)
+                        cat_logp_sum = cat_logp_sum + torch.log(cp) * hc
+                        cat_n = cat_n + hc
+                    kl_shop_cat = (-(cat_logp_sum / cat_n.clamp(min=1.0)) - torch.log(cat_n.clamp(min=1.0))).clamp(min=0.0)
+                    shop_anti_collapse = ((kl_shop_cat * is_shop * has_choice).sum() / s_cnt.clamp(min=1.0)).clamp(max=6.0)
+                else:
+                    shop_anti_collapse = torch.tensor(0.0, device=device)
+
+                macro_anti_collapse = rest_anti_collapse + 1.25 * shop_anti_collapse
 
                 v_loss = huber(val_f, bret)
 
@@ -439,6 +478,8 @@ def train_ppo_with_kl_stop(
     g_crit = round(float(model.critic_pool_gate.item()), 4) if hasattr(model, "critic_pool_gate") else 0.0
     g_bpw = round(float(model.boss_pw_preview_gate.item()), 4) if hasattr(model, "boss_pw_preview_gate") else 0.0
     g_erel = round(float(model.event_relic_gate.item()), 4) if hasattr(model, "event_relic_gate") else 0.0
+    g_gv5 = round(float(model.g_v5_gate.item()), 4) if hasattr(model, "g_v5_gate") else 0.0
+    g_av5 = round(float(model.act_v5_gate.item()), 4) if hasattr(model, "act_v5_gate") else 0.0
     return {
         "steps": n,
         "epochs_done": ep_done,
@@ -453,7 +494,7 @@ def train_ppo_with_kl_stop(
         "sil_loss": round(last_sil, 4),
         "sil_size": sil_buf.size if sil_buf is not None else 0,
         "sil_wins": sil_buf.win_steps if sil_buf is not None else 0,
-        "gates": [g_act, g_epw, g_crit, g_bpw, g_erel],
+        "gates": [g_act, g_epw, g_crit, g_bpw, g_erel, g_gv5, g_av5],
         "lr": round(lr, 7),
         "gpu_s": round(time.perf_counter() - t0, 2),
     }
@@ -482,6 +523,8 @@ def run_v4_training(
     hf_token: str | None = None,
     hf_push_every: int = 2,
     max_minutes: float = 0.0,
+    a10_mix: float = 0.0,
+    paired_seeds: bool = False,
     on_iter_done: Callable[[int, float, bool, dict[str, Any]], bool] | None = None,
 ) -> dict[str, Any]:
     """Run portable v4 Pure-PPO training with automatic resume & optional HF Private Repo sync."""
@@ -614,12 +657,11 @@ def run_v4_training(
         return _fn
 
     def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> float:
+        a0_sc = sa0["win_rate_pct"] * 100.0 + sa0["act3_pct"] * 8.0 + sa0["act2_pct"] * 1.5 + sa0["avg_floor"] * 2.0
+        a10_sc = sa10["win_rate_pct"] * 120.0 + sa10["act3_pct"] * 15.0 + sa10["act2_pct"] * 3.0 + sa10["avg_floor"] * 2.0
         if stage == "a0":
-            return sa0["win_rate_pct"] * 100.0 + sa0["act3_pct"] * 8.0 + sa0["act2_pct"] * 1.5 + sa0["avg_floor"] * 2.0
-        return (
-            sa10["win_rate_pct"] * 120.0 + sa10["act3_pct"] * 15.0 + sa10["act2_pct"] * 3.0 + sa10["avg_floor"] * 2.0
-            + 0.25 * (sa0["win_rate_pct"] * 100.0 + sa0["avg_floor"])
-        )
+            return a0_sc + (0.30 * a10_sc if a10_mix > 0.0 else 0.0)
+        return a10_sc + 0.25 * (sa0["win_rate_pct"] * 100.0 + sa0["avg_floor"])
 
     def _load_fdr_saves(limit: int = 160) -> list[str]:
         out: list[str] = []
@@ -669,22 +711,50 @@ def run_v4_training(
 
             iter_t0 = time.perf_counter()
             print(
-                f"\n================ V4-PPO ({run_tag}/{stage.upper()}) ITER {it}/{iters} "
-                f"(lr={cur_lr:.6f}, fdr={fdr_enabled}) ================",
+                f"\n================ V5-PPO ({run_tag}/{stage.upper()}) ITER {it}/{iters} "
+                f"(lr={cur_lr:.6f}, fdr={fdr_enabled}, paired={paired_seeds}, a10_mix={a10_mix:.2f}) ================",
                 flush=True,
             )
 
             f_saves = _load_fdr_saves(160) if fdr_enabled else []
             fdr_prob = 0.35 if (fdr_enabled and len(f_saves) >= 24) else 0.0
 
-            if stage == "a0":
-                tr_jobs = [(f"v4_{run_tag}_a0_it{it:02d}_{i:04d}", 0) for i in range(games_per_iter)]
+            eff_a10_frac = a10_mix if stage == "a0" else 0.80
+            if paired_seeds:
+                # v5.1 Seed-Paired GRPO Rollouts:
+                # 70% paired fresh seeds (2 stochastic twins per seed, pair_gid > 0, never hijacked by FDR)
+                # + 30% single slots (pair_gid == 0, eligible for deep-floor Boss FDR snapshots!)
+                n_paired_games = int(games_per_iter * 0.70) // 2 * 2
+                n_single_games = games_per_iter - n_paired_games
+                n_pairs = n_paired_games // 2
+                n_a10_pairs = int(round(n_pairs * eff_a10_frac))
+                n_a0_pairs = n_pairs - n_a10_pairs
+                tr_jobs: list[tuple[Any, ...]] = []
+                gid_cur = 1
+                for i in range(n_a0_pairs):
+                    sd = f"v5_{run_tag}_a0_it{it:02d}_p{i:04d}"
+                    tr_jobs.append((sd, 0, gid_cur))
+                    tr_jobs.append((sd, 0, gid_cur))
+                    gid_cur += 1
+                for i in range(n_a10_pairs):
+                    sd = f"v5_{run_tag}_a10_it{it:02d}_p{i:04d}"
+                    tr_jobs.append((sd, 10, gid_cur))
+                    tr_jobs.append((sd, 10, gid_cur))
+                    gid_cur += 1
+                n_a10_s = int(round(n_single_games * eff_a10_frac))
+                n_a0_s = n_single_games - n_a10_s
+                for i in range(n_a0_s):
+                    tr_jobs.append((f"v5_{run_tag}_a0_it{it:02d}_s{i:04d}", 0, 0))
+                for i in range(n_a10_s):
+                    tr_jobs.append((f"v5_{run_tag}_a10_it{it:02d}_s{i:04d}", 10, 0))
+                # Use higher fdr_prob on the 30% single slots so total FDR volume stays ~25% of batch
+                fdr_prob = 0.80 if (fdr_enabled and len(f_saves) >= 24) else 0.0
             else:
-                n_a10 = int(games_per_iter * 0.80)
+                n_a10 = int(round(games_per_iter * eff_a10_frac))
                 n_a0 = games_per_iter - n_a10
                 tr_jobs = (
-                    [(f"v4_{run_tag}_a10_it{it:02d}_{i:04d}", 10) for i in range(n_a10)]
-                    + [(f"v4_{run_tag}_a0_it{it:02d}_{i:04d}", 0) for i in range(n_a0)]
+                    [(f"v5_{run_tag}_a10_it{it:02d}_{i:04d}", 10, 0) for i in range(n_a10)]
+                    + [(f"v5_{run_tag}_a0_it{it:02d}_{i:04d}", 0, 0) for i in range(n_a0)]
                 )
 
             t_r = time.perf_counter()

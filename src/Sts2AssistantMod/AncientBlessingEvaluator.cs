@@ -456,8 +456,44 @@ public static class AncientBlessingEvaluator
 
         var tempList = new List<(string Title, double Delta, string Note, bool IsLocked, string SlTag)>();
 
-        foreach (var opt in actionable)
+        // Run real V4 event_choice policy once across unlocked options (routes Ancient relics via v4.10 event_relic_gate!)
+        var v4EventProbs = new Dictionary<int, (double RelDelta, double ProbPct)>();
+        if (InGameEvaluator.V4Engine != null)
         {
+            try
+            {
+                var unlockedMeta = new List<(EventOption Option, int Index, string Title, string Desc, string RelicEntry)>();
+                for (int oi = 0; oi < actionable.Count; oi++)
+                {
+                    var opt = actionable[oi];
+                    if (opt.IsLocked) continue;
+                    var optRelic = ResolveOptionRelic(opt, out string rId);
+                    string t = SafeLoc(opt.Title);
+                    if (string.IsNullOrWhiteSpace(t) && optRelic != null) t = SafeLoc(optRelic.Title);
+                    string d = BuildOptionDescription(opt, optRelic);
+                    unlockedMeta.Add((opt, oi, t, d, rId));
+                }
+                if (unlockedMeta.Count > 0)
+                {
+                    var evObs = V4LiveEncoder.BuildEventChoiceObs(InGameEvaluator.V4Engine, runState, player, ev, unlockedMeta);
+                    var evRes = InGameEvaluator.V4Engine.Forward(evObs);
+                    double avgLogit = evRes.Logits.Length > 0 ? evRes.Logits.Average() : 0.0;
+                    for (int k = 0; k < evObs.Actions.Count && k < evRes.Logits.Length; k++)
+                    {
+                        if (evObs.Actions[k].Payload is int rawIdx)
+                        {
+                            double rel = Math.Clamp((evRes.Logits[k] - avgLogit) * 0.015, -0.025, 0.030);
+                            v4EventProbs[rawIdx] = (rel, evRes.Probs[k] * 100.0);
+                        }
+                    }
+                }
+            }
+            catch { v4EventProbs.Clear(); }
+        }
+
+        for (int optIdx = 0; optIdx < actionable.Count; optIdx++)
+        {
+            var opt = actionable[optIdx];
             RelicModel? optRelic = ResolveOptionRelic(opt, out string relicId);
 
             string title = SafeLoc(opt.Title);
@@ -486,8 +522,15 @@ public static class AncientBlessingEvaluator
             string slTag = "";
             double delta;
             string note;
+            bool skipV4Blend = false;
 
-            if (!string.IsNullOrEmpty(relicId) && TryScoreAncientRelic(relicId, desc, ctx, out double rDelta, out string rNote, out string rSlTag))
+            if (EventAndRelicAdvisor.TryScoreSpecialEvent(ev, opt, optIdx, title, desc, runState, player, baseDeck, baseEval, bossReport, out double spDelta, out string spNote))
+            {
+                delta = spDelta;
+                note = spNote;
+                skipV4Blend = true;
+            }
+            else if (!string.IsNullOrEmpty(relicId) && TryScoreAncientRelic(relicId, desc, ctx, out double rDelta, out string rNote, out string rSlTag))
             {
                 delta = rDelta;
                 note = rNote;
@@ -502,11 +545,19 @@ public static class AncientBlessingEvaluator
             }
             else
             {
-                (delta, note) = EvaluateGenericEventOption(title, desc, optRelic, isAncient, ctx);
+                (delta, note) = EvaluateGenericEventOption(title, desc, optRelic, isAncient, player, ctx);
             }
 
-            // Counterfactual NeuralValueEngine relic boost (capped so unseen STS2 relics stay stable)
-            if (optRelic != null && InGameEvaluator.NeuralEngine != null)
+            // Blend V4 event_choice policy (stronger on generic events; gentle hint + AI% tag on calibrated Ancients)
+            if (!skipV4Blend && v4EventProbs.TryGetValue(optIdx, out var v4e))
+            {
+                delta += isAncient ? Math.Clamp(v4e.RelDelta * 0.25, -0.008, 0.008) : Math.Clamp(v4e.RelDelta * 0.60, -0.018, 0.022);
+                string aiTag = $"AI:{v4e.ProbPct:F0}%";
+                note = string.IsNullOrWhiteSpace(note) ? aiTag : $"{aiTag} | {note}";
+            }
+
+            // Counterfactual relic boost (capped so unseen STS2 relics stay stable)
+            if (optRelic != null && (InGameEvaluator.V4Engine != null || InGameEvaluator.NeuralEngine != null))
             {
                 try
                 {
@@ -1419,13 +1470,16 @@ public static class AncientBlessingEvaluator
         string desc,
         RelicModel? optRelic,
         bool isAncient,
+        Player player,
         DeckContext ctx)
     {
         string text = $"{title} {desc}";
         string low = text.ToLowerInvariant();
+        bool hasSozu = EventAndRelicAdvisor.HasRelic(player, "SOZU");
+        bool hasEcto = EventAndRelicAdvisor.HasRelic(player, "ECTOPLASM");
 
         if ((low.Contains("离开") || low.Contains("无事发生") || low.Contains("leave") || low.Contains("ignore") || low.Contains("nothing"))
-            && optRelic == null && desc.Length < 28)
+            && optRelic == null && desc.Length < 28 && !low.Contains("降级") && !low.Contains("downgrade"))
         {
             return (0.0, "稳健离开,不冒风险");
         }
@@ -1435,10 +1489,14 @@ public static class AncientBlessingEvaluator
 
         if (optRelic != null || low.Contains("遗物") || low.Contains("relic"))
         {
-            bool rareOrAnc = optRelic?.Rarity is RelicRarity.Ancient or RelicRarity.Rare
-                || low.Contains("稀有遗物") || low.Contains("先古") || low.Contains("rare relic");
-            score += rareOrAnc ? 0.026 : 0.020;
-            reasons.Add(rareOrAnc ? "先古/稀有遗物" : "获得遗物");
+            bool losingRelic = low.Contains("失去一件遗物") || low.Contains("交出") || low.Contains("lose a relic");
+            if (!losingRelic)
+            {
+                bool rareOrAnc = optRelic?.Rarity is RelicRarity.Ancient or RelicRarity.Rare
+                    || low.Contains("稀有遗物") || low.Contains("先古") || low.Contains("rare relic");
+                score += rareOrAnc ? 0.026 : 0.020;
+                reasons.Add(rareOrAnc ? "先古/稀有遗物" : "获得遗物");
+            }
         }
 
         if (low.Contains("获得1点能量") || (low.Contains("energy") && (low.Contains("回合开始") || low.Contains("start of"))))
@@ -1449,9 +1507,20 @@ public static class AncientBlessingEvaluator
 
         if (low.Contains("移除") || low.Contains("remove"))
         {
-            int cnt = Math.Max(1, ExtractNumberNear(text, @"移除[^\d]{0,4}(\d+)", @"remove[^\d]{0,6}(\d+)"));
-            score += Math.Min(3, cnt) * (ctx.Curses > 0 ? 0.016 : 0.012) + Math.Min(ctx.Basics, 4) * 0.002;
-            reasons.Add(ctx.Curses > 0 ? "可删诅咒" : "删牌提纯");
+            // NEVER reward forced/random removal of an uncontrolled card as voluntary deck thinning!
+            bool forcedRandom = low.Contains("将被移除") || low.Contains("随机移除") || low.Contains("被移除")
+                || low.Contains("removed from your") || low.Contains("remove a random");
+            if (forcedRandom)
+            {
+                score -= 0.014;
+                reasons.Add("被迫移除牌(有风险)");
+            }
+            else
+            {
+                int cnt = Math.Max(1, ExtractNumberNear(text, @"移除[^\d]{0,4}(\d+)", @"remove[^\d]{0,6}(\d+)"));
+                score += Math.Min(3, cnt) * (ctx.Curses > 0 ? 0.016 : 0.012) + Math.Min(ctx.Basics, 4) * 0.002;
+                reasons.Add(ctx.Curses > 0 ? "可删诅咒" : "删牌提纯");
+            }
         }
 
         if (low.Contains("变化") || low.Contains("transform"))
@@ -1488,18 +1557,39 @@ public static class AncientBlessingEvaluator
 
         if (low.Contains("药水") || low.Contains("potion"))
         {
-            score += ctx.OpenPotionSlots > 0 ? 0.016 : 0.005;
-            reasons.Add(ctx.OpenPotionSlots > 0 ? "补强力药水" : "药水栏已满");
+            bool losingPot = low.Contains("失去") && (low.Contains("药水") || low.Contains("potion"))
+                || low.Contains("放入") || low.Contains("交出") || low.Contains("lose ") && low.Contains("potion");
+            if (losingPot)
+            {
+                score -= 0.014;
+                reasons.Add("交出药水");
+            }
+            else if (hasSozu)
+            {
+                reasons.Add("添水无法得药水");
+            }
+            else
+            {
+                score += ctx.OpenPotionSlots > 0 ? 0.016 : 0.005;
+                reasons.Add(ctx.OpenPotionSlots > 0 ? "补强力药水" : "药水栏已满");
+            }
         }
 
         int goldGain = ExtractNumberNear(text, @"获得\s*(\d+)\s*金币", @"gain\s*(\d+)\s*gold");
         if (goldGain > 0)
         {
-            double mult = ctx.Map.Shops > 0 ? (ctx.Act <= 2 ? 0.00012 : 0.00008) : 0.00003;
-            score += Math.Min(0.036, goldGain * mult);
-            reasons.Add($"+{goldGain}G");
+            if (hasEcto)
+            {
+                reasons.Add("灵体外质0G");
+            }
+            else
+            {
+                double mult = ctx.Map.Shops > 0 ? (ctx.Act <= 2 ? 0.00012 : 0.00008) : 0.00003;
+                score += Math.Min(0.036, goldGain * mult);
+                reasons.Add($"+{goldGain}G");
+            }
         }
-        int goldLoss = ExtractNumberNear(text, @"失去\s*(\d+)\s*金币", @"花费\s*(\d+)\s*金币", @"lose\s*(\d+)\s*gold", @"pay\s*(\d+)\s*gold");
+        int goldLoss = ExtractNumberNear(text, @"失去\s*(\d+)\s*金币", @"花费\s*(\d+)\s*金币", @"支付\s*(\d+)\s*金币", @"lose\s*(\d+)\s*gold", @"pay\s*(\d+)\s*gold");
         if (low.Contains("失去所有金币") || low.Contains("lose all gold")) goldLoss = ctx.Gold;
         if (goldLoss > 0)
         {
@@ -1508,7 +1598,7 @@ public static class AncientBlessingEvaluator
         }
 
         int hpHeal = ExtractNumberNear(text, @"恢复\s*(\d+)\s*点生命", @"回复\s*(\d+)\s*点生命", @"heal\s*(\d+)");
-        if (low.Contains("恢复所有生命") || low.Contains("回满") || low.Contains("heal to full"))
+        if (low.Contains("恢复所有生命") || low.Contains("回复全部生命") || low.Contains("回满") || low.Contains("heal to full"))
             hpHeal = Math.Max(0, ctx.MaxHp - ctx.Hp);
         if (hpHeal > 0)
         {
@@ -1541,11 +1631,12 @@ public static class AncientBlessingEvaluator
             reasons.Add($"-{maxHpLoss}上限");
         }
 
-        if (low.Contains("诅咒") || low.Contains("curse") || low.Contains("贪婪") || low.Contains("愧疚")
-            || low.Contains("愚行") || low.Contains("受伤") || low.Contains("执迷"))
+        // Exact STS2 named curse penalty (fixes 12+ events whose text omits the word "诅咒"!)
+        var (cursePen, curseTag) = EventAndRelicAdvisor.ScoreNamedCursesInText(text);
+        if (cursePen > 0.0)
         {
-            score -= 0.026;
-            reasons.Add("带诅咒负担");
+            score -= cursePen;
+            reasons.Add(curseTag);
         }
 
         if ((low.Contains("战斗") && (low.Contains("进入") || low.Contains("挑战") || low.Contains("对抗"))) || low.Contains("fight"))

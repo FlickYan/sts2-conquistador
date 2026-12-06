@@ -63,6 +63,9 @@ def _worker_eval(args: tuple[Any, ...]) -> list[dict[str, Any]]:
             last_p: dict[str, Any] = {}
             repeat_key = (-1, "")
             repeat_cnt = 0
+            act_map = None
+            act_map_act = 0
+            cur_coord = None
 
             combat_acts: Counter[str] = Counter()
             wasted_end_turns = 0
@@ -110,6 +113,19 @@ def _worker_eval(args: tuple[Any, ...]) -> list[dict[str, Any]]:
                 else:
                     repeat_cnt = 0
 
+                if st.get("map") and (act_map is None or cur_act != act_map_act):
+                    act_map = st.get("map")
+                    act_map_act = cur_act
+                    cc = (act_map or {}).get("current_coord")
+                    cur_coord = (int(cc["col"]), int(cc["row"])) if isinstance(cc, dict) and "col" in cc and "row" in cc else None
+                elif st.get("map"):
+                    cc = (st.get("map") or {}).get("current_coord")
+                    if isinstance(cc, dict) and "col" in cc and "row" in cc:
+                        cur_coord = (int(cc["col"]), int(cc["row"]))
+                elif cur_act != act_map_act:
+                    act_map = None
+                    cur_coord = None
+
                 auto = maybe_auto_step_trivial_reward(st, meta)
                 if auto is not None:
                     last_cmd = f"auto:{auto[0]}"
@@ -117,12 +133,14 @@ def _worker_eval(args: tuple[Any, ...]) -> list[dict[str, Any]]:
                     steps += 1
                     continue
 
-                obs = encode_v4_obs(st, meta, vocab)
+                obs = encode_v4_obs(st, meta, vocab, cached_map=act_map, cur_coord=cur_coord)
                 with torch.no_grad():
                     batch = collate_v4_obs([obs], device)
                     logits, _, _ = model(batch)
                     aid = int(logits[0].argmax().item())
                 cmd, args_d = obs["act_payloads"][aid]
+                if cmd == "select_map_node" and args_d and "col" in args_d and "row" in args_d:
+                    cur_coord = (int(args_d["col"]), int(args_d["row"]))
                 last_cmd = f"{dec}:{cmd}"
 
                 if dec == "combat_play":

@@ -35,24 +35,25 @@ from .v4_vec_env import compute_gae
 from .v4_vocab import EntityVocab
 
 OBS_TENSOR_KEYS = (
-    "g_num", "char_id", "card_ids", "card_zones", "card_feats",
+    "g_num", "g_v5", "char_id", "card_ids", "card_zones", "card_feats",
     "enemy_ids", "enemy_feats", "enemy_pw_ids", "enemy_pw_amts",
     "player_pw_ids", "player_pw_amts", "relic_ids", "relic_feats",
     "potion_ids", "potion_feats", "act_types", "act_ent_kinds",
-    "act_ent_ids", "act_tgt_ids", "act_feats", "act_mask",
+    "act_ent_ids", "act_tgt_ids", "act_feats", "act_v5", "act_mask",
 )
 
 INT16_KEYS = {
     "char_id", "card_ids", "enemy_ids", "enemy_pw_ids", "player_pw_ids",
     "relic_ids", "potion_ids", "act_ent_ids", "act_tgt_ids", "a",
 }
+INT32_KEYS = {"pair_gid"}
 UINT8_KEYS = {"card_zones", "act_types", "act_ent_kinds"}
 BOOL_KEYS = {"act_mask"}
 FLOAT16_KEYS = {
-    "g_num", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
-    "relic_feats", "potion_feats", "act_feats", "y_aux",
+    "g_num", "g_v5", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
+    "relic_feats", "potion_feats", "act_feats", "act_v5", "y_aux",
 }
-FLOAT32_KEYS = {"logp", "v", "adv", "ret"}
+FLOAT32_KEYS = {"logp", "v", "adv", "ret", "ep_ret"}
 
 
 def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
@@ -75,13 +76,15 @@ def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
 def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
     if not transitions:
         return {}
-    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux"]
+    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "pair_gid", "ep_ret"]
     if np is None:
         return {k: [t[k] for t in transitions] for k in all_keys}
     out: dict[str, Any] = {}
     for k in all_keys:
         if k in INT16_KEYS:
             out[k] = np.asarray([t[k] for t in transitions], dtype=np.int16)
+        elif k in INT32_KEYS:
+            out[k] = np.asarray([t[k] for t in transitions], dtype=np.int32)
         elif k in UINT8_KEYS:
             out[k] = np.asarray([t[k] for t in transitions], dtype=np.uint8)
         elif k in BOOL_KEYS:
@@ -95,10 +98,10 @@ def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
 
 class _WorkerSlot:
     __slots__ = (
-        "env", "active", "seed", "ascension", "restarted_fdr", "state",
+        "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
         "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
-        "pending_obs", "repeat_key", "repeat_cnt",
+        "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
@@ -106,6 +109,7 @@ class _WorkerSlot:
         self.active = False
         self.seed = ""
         self.ascension = 0
+        self.pair_gid = 0
         self.restarted_fdr = False
         self.state: dict[str, Any] = {}
         self.steps = 0
@@ -121,6 +125,9 @@ class _WorkerSlot:
         self.pending_obs: dict[str, Any] | None = None
         self.repeat_key: tuple[int, str] = (-1, "")
         self.repeat_cnt = 0
+        self.act_map: dict[str, Any] | None = None
+        self.act_map_act: int = 0
+        self.cur_coord: tuple[int, int] | None = None
 
 
 def _worker_main(
@@ -245,13 +252,29 @@ def _worker_main(
                 elif sl.in_combat_prev:
                     sl.in_combat_prev = False
 
+                if sl.state.get("map") and (sl.act_map is None or cur_act != sl.act_map_act):
+                    sl.act_map = sl.state.get("map")
+                    sl.act_map_act = cur_act
+                    cc = (sl.act_map or {}).get("current_coord")
+                    if isinstance(cc, dict) and "col" in cc and "row" in cc:
+                        sl.cur_coord = (int(cc["col"]), int(cc["row"]))
+                    else:
+                        sl.cur_coord = None
+                elif sl.state.get("map"):
+                    cc = (sl.state.get("map") or {}).get("current_coord")
+                    if isinstance(cc, dict) and "col" in cc and "row" in cc:
+                        sl.cur_coord = (int(cc["col"]), int(cc["row"]))
+                elif cur_act != sl.act_map_act:
+                    sl.act_map = None
+                    sl.cur_coord = None
+
                 auto = maybe_auto_step_trivial_reward(sl.state, meta)
                 if auto is not None:
                     sl.state = sl.env.step(*auto)
                     sl.steps += 1
                     continue
 
-                sl.pending_obs = encode_v4_obs(sl.state, meta, vocab)
+                sl.pending_obs = encode_v4_obs(sl.state, meta, vocab, cached_map=sl.act_map, cur_coord=sl.cur_coord)
                 return
 
             sl.pending_obs = None
@@ -259,9 +282,10 @@ def _worker_main(
             _log_worker_exc("_advance", exc, sl)
             _respawn(sl)
 
-    def _start_job(sl: _WorkerSlot, seed: str, asc: int, character: str, f_saves: list[str], fdr_p: float, rng: random.Random) -> None:
+    def _start_job(sl: _WorkerSlot, seed: str, asc: int, pair_gid: int, character: str, f_saves: list[str], fdr_p: float, rng: random.Random) -> None:
         sl.seed = seed
         sl.ascension = asc
+        sl.pair_gid = pair_gid
         sl.steps = 0
         sl.errors = 0
         sl.ep_steps = []
@@ -275,8 +299,12 @@ def _worker_main(
         sl.pending_obs = None
         sl.repeat_key = (-1, "")
         sl.repeat_cnt = 0
+        sl.act_map = None
+        sl.act_map_act = 0
+        sl.cur_coord = None
         try:
-            if allow_debug and f_saves and rng.random() < fdr_p:
+            # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
+            if allow_debug and pair_gid == 0 and f_saves and rng.random() < fdr_p:
                 sv = rng.choice(f_saves)
                 st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"}, timeout_s=45.0)
                 if st.get("type") == "error":
@@ -315,13 +343,14 @@ def _worker_main(
             for sl in slots:
                 jb = next(job_iter, None)
                 if jb is not None:
-                    init_tasks.append((sl, jb[0], jb[1], rng.randint(0, 1 << 30)))
+                    pgid = int(jb[2]) if len(jb) >= 3 else 0
+                    init_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30)))
                 else:
                     sl.active = False
 
             def _init_one(t: Any) -> None:
-                sl, sd, asc, rs = t
-                _start_job(sl, sd, asc, character, f_saves, fdr_prob, random.Random(rs))
+                sl, sd, asc, pgid, rs = t
+                _start_job(sl, sd, asc, pgid, character, f_saves, fdr_prob, random.Random(rs))
 
             if init_tasks:
                 list(io_pool.map(_init_one, init_tasks))
@@ -346,6 +375,8 @@ def _worker_main(
                             1.0 if victory else 0.0,
                             min(1.0, total_fl / 52.0),
                         ]
+                        ep_ret_val = float(sum(t["r"] for t in sl.ep_steps))
+                        ep_pgid = 0 if sl.restarted_fdr else int(sl.pair_gid)
                         if mode == "ppo_train":
                             advs, rets = compute_gae(
                                 [t["r"] for t in sl.ep_steps], [t["v"] for t in sl.ep_steps],
@@ -355,6 +386,8 @@ def _worker_main(
                                 t["adv"] = adv
                                 t["ret"] = ret
                                 t["y_aux"] = y_aux
+                                t["pair_gid"] = ep_pgid
+                                t["ep_ret"] = ep_ret_val
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
@@ -362,6 +395,8 @@ def _worker_main(
                                 t["ret"] = ret
                                 t["adv"] = 0.0
                                 t["y_aux"] = y_aux
+                                t["pair_gid"] = 0
+                                t["ep_ret"] = ep_ret_val
                         transitions.extend(sl.ep_steps)
 
                     if not victory and sl.latest_save_json and total_fl >= 15:
@@ -382,7 +417,8 @@ def _worker_main(
 
                     jb = next(job_iter, None)
                     if jb is not None:
-                        refill_tasks.append((sl, jb[0], jb[1], rng.randint(0, 1 << 30)))
+                        pgid = int(jb[2]) if len(jb) >= 3 else 0
+                        refill_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30)))
                     else:
                         sl.active = False
 
@@ -424,6 +460,8 @@ def _worker_main(
                 def _step_one(t: Any) -> None:
                     sl, cmd, act_args = t
                     try:
+                        if cmd == "select_map_node" and act_args and "col" in act_args and "row" in act_args:
+                            sl.cur_coord = (int(act_args["col"]), int(act_args["row"]))
                         sl.state = sl.env.step(cmd, act_args)
                         sl.steps += 1
                         _advance(sl)
@@ -513,7 +551,7 @@ class MultiProcSts2Pool:
 
     def run_batch(
         self,
-        jobs: list[tuple[str, int]],
+        jobs: list[tuple[Any, ...]],
         gpu_batch_fn: Callable[[dict[str, Any]], tuple[list[int], list[float], list[float]]],
         record_transitions: bool = True,
         mode: str = "ppo_train",
@@ -523,7 +561,7 @@ class MultiProcSts2Pool:
         seed_rng: int = 42,
     ) -> dict[str, Any]:
         """Async double-buffered rollout across all worker processes with unified GPU batching."""
-        chunks: list[list[tuple[str, int]]] = [[] for _ in range(self.num_workers)]
+        chunks: list[list[tuple[Any, ...]]] = [[] for _ in range(self.num_workers)]
         for i, jb in enumerate(jobs):
             chunks[i % self.num_workers].append(jb)
 
@@ -598,6 +636,40 @@ class MultiProcSts2Pool:
             all_keys = list(packed_parts[0].keys())
             if np is not None:
                 merged_tr = {k: np.concatenate([p[k] for p in packed_parts], axis=0) for k in all_keys}
+                # v5.1 Seed-Paired GRPO Variance Reduction (training rollouts only; 0% SL leakage!):
+                # For every paired seed (pair_gid > 0), blend standard GAE advantage with within-seed
+                # episode return difference so unwinnable trash seeds have ~0 relative gradient while
+                # winning macro plays (Smith / Remove / Scaling) on winnable seeds get crisp credit!
+                if mode == "ppo_train" and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
+                    pgids = merged_tr["pair_gid"]
+                    ep_rets = merged_tr["ep_ret"]
+                    adv_arr = merged_tr["adv"].copy()
+                    # Group contiguous episode segments by pair_gid
+                    gid_to_ep_rets: dict[int, list[float]] = {}
+                    n_tot = len(pgids)
+                    i_seg = 0
+                    while i_seg < n_tot:
+                        g_val = int(pgids[i_seg])
+                        r_val = float(ep_rets[i_seg])
+                        j_seg = i_seg + 1
+                        while j_seg < n_tot and int(pgids[j_seg]) == g_val and float(ep_rets[j_seg]) == r_val:
+                            j_seg += 1
+                        if g_val > 0:
+                            gid_to_ep_rets.setdefault(g_val, []).append(r_val)
+                        i_seg = j_seg
+                    gid_stats: dict[int, tuple[float, float]] = {}
+                    for g_val, r_list in gid_to_ep_rets.items():
+                        if len(r_list) >= 2:
+                            m_r = float(np.mean(r_list))
+                            s_r = max(1.0, float(np.std(r_list)))
+                            gid_stats[g_val] = (m_r, s_r)
+                    if gid_stats:
+                        adv_std = max(1e-6, float(np.std(adv_arr)))
+                        for g_val, (m_r, s_r) in gid_stats.items():
+                            mask = pgids == g_val
+                            rel = np.clip((ep_rets[mask] - m_r) / s_r, -2.5, 2.5) * adv_std
+                            adv_arr[mask] = 0.65 * adv_arr[mask] + 0.35 * rel
+                        merged_tr["adv"] = adv_arr.astype(np.float32)
             else:
                 merged_tr = {k: [x for p in packed_parts for x in p[k]] for k in all_keys}
 

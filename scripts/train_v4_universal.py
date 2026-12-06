@@ -110,6 +110,8 @@ def main() -> None:
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO"), help="Private HF Dataset repo ID (e.g. user/sts2-private)")
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN"), help="HF access token (or set HF_TOKEN env var)")
     ap.add_argument("--hf-push-every", type=int, default=None)
+    ap.add_argument("--a10-mix", type=float, default=0.0, help="Fraction of A10 runs mixed into stage=a0 training (e.g. 0.20 for v5.1)")
+    ap.add_argument("--paired-seeds", action="store_true", help="Enable v5.1 Seed-Paired GRPO variance reduction (2 stochastic rollouts per seed)")
     ap.add_argument("--dll-path", default=None)
     ap.add_argument("--meta-path", default=str(REPO_ROOT / "data/meta/latest.json"))
     ap.add_argument("--runs-root", default=str(REPO_ROOT / "checkpoints/universal_runs"))
@@ -159,6 +161,8 @@ def main() -> None:
         hf_token=args.hf_token,
         hf_push_every=hf_push_every,
         max_minutes=max_minutes,
+        a10_mix=args.a10_mix,
+        paired_seeds=args.paired_seeds,
     )
     print(f"[Universal Trainer Finished] {res}", flush=True)
 

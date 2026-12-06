@@ -1,13 +1,19 @@
 using System.Text;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Events.Custom;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -55,6 +61,7 @@ public static class AssistantModEntry
         var labelsPath = Path.Combine(_modDir, "rating_labels.json");
         var ancientRulesPath = Path.Combine(_modDir, "ancient_rules.json");
         var bossRulesPath = Path.Combine(_modDir, "boss_counter_rules.json");
+        var v4WeightsPath = Path.Combine(_modDir, "v4_policy.sts2w");
         var weightsPath = Path.Combine(_modDir, "entity_value.sts2w");
 
         Settings = ModSettings.LoadOrDefault(_settingsPath);
@@ -70,11 +77,26 @@ public static class AssistantModEntry
 
         try
         {
+            InGameEvaluator.V4Engine = V4PolicyEngine.TryLoad(v4WeightsPath);
+            if (InGameEvaluator.V4Engine != null)
+            {
+                Log.Info(
+                    $"[STS2-AI-Assistant] Loaded V4PolicyEngine [{InGameEvaluator.V4Engine.ModelTag}] from {v4WeightsPath} " +
+                    $"(d={InGameEvaluator.V4Engine.DModel}, layers={InGameEvaluator.V4Engine.NLayers}, heads={InGameEvaluator.V4Engine.NHeads})");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Failed to load V4 weights ({v4WeightsPath}): {ex.Message}");
+        }
+
+        try
+        {
             InGameEvaluator.NeuralEngine = NeuralValueEngine.TryLoad(weightsPath);
             if (InGameEvaluator.NeuralEngine != null)
             {
                 Log.Info(
-                    $"[STS2-AI-Assistant] Loaded NeuralValueEngine from {weightsPath} " +
+                    $"[STS2-AI-Assistant] Loaded fallback NeuralValueEngine from {weightsPath} " +
                     $"(global={InGameEvaluator.NeuralEngine.GlobalDim}, d={InGameEvaluator.NeuralEngine.DModel})");
             }
         }
@@ -95,8 +117,11 @@ public static class AssistantModEntry
         var harmony = new Harmony("com.sts2mod.nosl_ai_assistant");
         harmony.PatchAll(typeof(AssistantModEntry).Assembly);
 
+        string activeBrain = InGameEvaluator.V4Engine != null
+            ? InGameEvaluator.V4Engine.ModelTag
+            : (InGameEvaluator.NeuralEngine != null ? "V2-Value" : "Analytical");
         Log.Info(
-            $"[STS2-AI-Assistant] Initialized v0.2.0 | Engine={(InGameEvaluator.NeuralEngine != null ? "Neural" : "Analytical")} | " +
+            $"[STS2-AI-Assistant] Initialized v0.5.0 | Brain={activeBrain} | " +
             $"AssistMode={Settings.AssistMode} | ShowDimensions={Settings.ShowDimensionBreakdown}");
     }
 
@@ -109,9 +134,11 @@ public static class AssistantModEntry
         ActStrategyPlanner.ResetRunTracking();
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
+        string brainName = InGameEvaluator.V4Engine?.ModelTag
+            ?? (InGameEvaluator.NeuralEngine != null ? "V2-Value" : "Analytical");
         _runReviewLines.Add(
             $"- 模式: {runState.GameMode} | 进阶: A{runState.AscensionLevel} | 玩家数: {runState.Players.Count} | " +
-            $"辅助档位: {Settings.AssistMode} | 引擎: {(InGameEvaluator.NeuralEngine != null ? "Neural" : "Analytical")}");
+            $"辅助档位: {Settings.AssistMode} | 策略版本: {brainName}");
         _runReviewLines.Add("");
     }
 
@@ -209,7 +236,7 @@ public static class AssistantModEntry
         }
     }
 
-    private static void OnRoomExited()
+    internal static void ShowLiveMapPlan()
     {
         try
         {
@@ -221,9 +248,163 @@ public static class AssistantModEntry
             var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
             var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
             var (headerNote, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
-            if (planned.Count > 0) ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
+            if (planned.Count > 0)
+            {
+                ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
+            }
+            else
+            {
+                var fallback = InGameEvaluator.RateMapBranches(runState, player);
+                if (fallback.Count > 0) ActiveHud.ShowMapRecommendations(eval, fallback);
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] ShowLiveMapPlan error: {ex.Message}");
+        }
+    }
+
+    internal static void OnCardChoicesPresented(IReadOnlyList<CardModel> cards, bool canSkip = true)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || cards == null || cards.Count == 0) return;
+
+            var valid = cards.Where(c => c != null).ToList();
+            if (valid.Count == 0) return;
+
+            var (baseEval, ratings) = InGameEvaluator.RateCardOptions(runState, player, valid, Formatter, canSkip);
+            ActiveHud?.ShowCardRewardRatings(baseEval, ratings);
+            RecordCardReward(runState, baseEval, ratings);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Card choices rating error: {ex.Message}");
+        }
+    }
+
+    internal static void OnDeckSelectionPresented(IReadOnlyList<CardModel> cards, string mode, string header)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || cards == null || cards.Count == 0) return;
+
+            var (baseEval, items) = InGameEvaluator.RateDeckCardSelection(runState, player, cards, mode, Formatter);
+            ActiveHud?.ShowSelectionAdvice(baseEval, header, items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Deck selection rating error ({mode}): {ex.Message}");
+        }
+    }
+
+    internal static (string Mode, string Header) InferSelectionMode(CardSelectorPrefs prefs, bool isCombat = false)
+    {
+        string prompt = "";
+        try { prompt = AncientBlessingEvaluator.SafeLoc(prefs.Prompt).ToLowerInvariant(); } catch { }
+        if (isCombat)
+        {
+            if (prompt.Contains("消耗") || prompt.Contains("exhaust"))
+                return ("combat_exhaust", "消耗选牌推荐");
+            if (prompt.Contains("弃") || prompt.Contains("丢") || prompt.Contains("discard"))
+                return ("combat_discard", "弃牌推荐排序");
+            if (prompt.Contains("升级") || prompt.Contains("upgrade"))
+                return ("upgrade", "战斗升级推荐");
+            return ("combat_tutor", "战斗检索/选牌推荐");
+        }
+        if (prompt.Contains("吞") || prompt.Contains("吸") || prompt.Contains("absorb"))
+            return ("paels_tooth", "佩尔之牙 · 吞牌升级推荐");
+        if (prompt.Contains("移除") || prompt.Contains("删除") || prompt.Contains("remove"))
+            return ("remove", "删牌推荐排序");
+        if (prompt.Contains("变化") || prompt.Contains("transform"))
+            return ("transform", "变化牌推荐排序");
+        if (prompt.Contains("升级") || prompt.Contains("锻造") || prompt.Contains("upgrade") || prompt.Contains("smith"))
+            return ("upgrade", "升级推荐排序");
+        if (prompt.Contains("附魔") || prompt.Contains("enchant"))
+            return ("enchant", "附魔推荐排序");
+        if (prompt.Contains("复制") || prompt.Contains("duplicate") || prompt.Contains("copy"))
+            return ("duplicate", "复制牌推荐排序");
+        return ("choose", "选牌推荐");
+    }
+
+    internal static void OnRewardsScreenPresented(RewardsSet? set)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || set == null) return;
+
+            var (baseEval, header, items) = EventAndRelicAdvisor.RateRewardsScreen(runState, player, set);
+            if (items.Count > 0)
+                ActiveHud?.ShowSelectionAdvice(baseEval, header, items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Rewards screen rating error: {ex.Message}");
+        }
+    }
+
+    internal static void OnRelicChoicesPresented(IReadOnlyList<RelicModel>? relics)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || relics == null || relics.Count == 0) return;
+
+            var (baseEval, items) = EventAndRelicAdvisor.RateRelicChoices(runState, player, relics, Formatter);
+            if (items.Count > 0)
+                ActiveHud?.ShowSelectionAdvice(baseEval, "遗物选择推荐", items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Relic choices rating error: {ex.Message}");
+        }
+    }
+
+    internal static void OnFakeMerchantPresented(NFakeMerchant? fm)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || fm == null) return;
+
+            var (baseEval, header, items) = EventAndRelicAdvisor.BuildFakeMerchantAdvice(runState, player, fm.Inventory?.Inventory);
+            if (items.Count > 0)
+                ActiveHud?.ShowSelectionAdvice(baseEval, header, items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] FakeMerchant advice error: {ex.Message}");
+        }
+    }
+
+    internal static void OnBundleChoicesPresented(IReadOnlyList<IReadOnlyList<CardModel>> bundles)
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null || bundles == null || bundles.Count == 0) return;
+
+            var (baseEval, items) = InGameEvaluator.RateCardBundles(runState, player, bundles, Formatter);
+            ActiveHud?.ShowSelectionAdvice(baseEval, "牌包选择推荐", items);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Bundle rating error: {ex.Message}");
+        }
+    }
+
+    private static void OnRoomExited()
+    {
+        ShowLiveMapPlan();
     }
 
     internal static void RecordCardReward(RunState runState, DeckEvalResult baseEval, List<CardOptionRating> ratings)
@@ -322,31 +503,207 @@ internal static class PatchNEventRoomRefreshEventState
     }
 }
 
+[HarmonyPatch(typeof(NMapScreen), nameof(NMapScreen.Open))]
+internal static class PatchNMapScreenOpen
+{
+    private static void Postfix()
+    {
+        AssistantModEntry.ShowLiveMapPlan();
+    }
+}
+
+[HarmonyPatch(typeof(NMapScreen), nameof(NMapScreen.Close))]
+internal static class PatchNMapScreenClose
+{
+    private static void Postfix()
+    {
+        AssistantModEntry.RefreshCurrentRoom();
+    }
+}
+
 [HarmonyPatch(typeof(NCardRewardSelectionScreen), nameof(NCardRewardSelectionScreen.ShowScreen))]
 internal static class PatchCardRewardShowScreen
 {
     private static void Postfix(IReadOnlyList<CardCreationResult> options)
     {
+        if (options == null || options.Count == 0) return;
+        var cards = options.Where(o => o?.Card != null).Select(o => o.Card).ToList();
+        AssistantModEntry.OnCardChoicesPresented(cards);
+    }
+}
+
+[HarmonyPatch(typeof(NChooseACardSelectionScreen), nameof(NChooseACardSelectionScreen.ShowScreen))]
+internal static class PatchChooseACardShowScreen
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards, bool canSkip)
+    {
+        if (cards != null && cards.Count > 0)
+            AssistantModEntry.OnCardChoicesPresented(cards, canSkip);
+    }
+}
+
+[HarmonyPatch(typeof(NRewardsScreen), nameof(NRewardsScreen.ShowScreen))]
+internal static class PatchNRewardsScreenShowScreen
+{
+    private static void Postfix(RewardsSet set)
+    {
+        AssistantModEntry.OnRewardsScreenPresented(set);
+    }
+}
+
+[HarmonyPatch(typeof(NChooseARelicSelection), nameof(NChooseARelicSelection.ShowScreen))]
+internal static class PatchNChooseARelicShowScreen
+{
+    private static void Postfix(IReadOnlyList<RelicModel> relics)
+    {
+        AssistantModEntry.OnRelicChoicesPresented(relics);
+    }
+}
+
+[HarmonyPatch(typeof(NCombatPileCardSelectScreen), nameof(NCombatPileCardSelectScreen.Create))]
+internal static class PatchCombatPileSelectCreate
+{
+    private static void Postfix(CardPile pile, CardSelectorPrefs prefs, Func<CardModel, bool>? filter)
+    {
+        if (pile?.Cards == null || pile.Cards.Count == 0) return;
+        var filtered = filter != null
+            ? pile.Cards.Where(c => c != null && filter(c)).ToList()
+            : pile.Cards.Where(c => c != null).ToList();
+        if (filtered.Count == 0) return;
+        var (mode, header) = AssistantModEntry.InferSelectionMode(prefs, isCombat: true);
+        AssistantModEntry.OnDeckSelectionPresented(filtered, mode, header);
+    }
+}
+
+[HarmonyPatch(typeof(NPlayerHand), nameof(NPlayerHand.SelectCards))]
+internal static class PatchPlayerHandSelectCards
+{
+    private static void Postfix(CardSelectorPrefs prefs, Func<CardModel, bool>? filter)
+    {
         try
         {
-            var runState = AssistantModEntry.GetLiveRunState();
-            var player = runState?.Players?.FirstOrDefault();
-            if (runState == null || player == null || options == null || options.Count == 0)
-                return;
-
-            var cards = options.Where(o => o?.Card != null).Select(o => o.Card).ToList();
-            if (cards.Count == 0) return;
-
-            var (baseEval, ratings) = InGameEvaluator.RateCardOptions(
-                runState, player, cards, AssistantModEntry.Formatter);
-
-            AssistantModEntry.ActiveHud?.ShowCardRewardRatings(baseEval, ratings);
-            AssistantModEntry.RecordCardReward(runState, baseEval, ratings);
+            var player = AssistantModEntry.GetLiveRunState()?.Players?.FirstOrDefault();
+            var handCards = player?.PlayerCombatState?.Hand?.Cards;
+            if (handCards == null || handCards.Count == 0) return;
+            var filtered = filter != null
+                ? handCards.Where(c => c != null && filter(c)).ToList()
+                : handCards.Where(c => c != null).ToList();
+            if (filtered.Count == 0) return;
+            var (mode, header) = AssistantModEntry.InferSelectionMode(prefs, isCombat: true);
+            AssistantModEntry.OnDeckSelectionPresented(filtered, mode, header);
         }
-        catch (Exception ex)
+        catch { }
+    }
+}
+
+[HarmonyPatch(typeof(NFakeMerchant), "OpenInventory")]
+internal static class PatchFakeMerchantOpen
+{
+    private static void Postfix(NFakeMerchant __instance)
+    {
+        AssistantModEntry.OnFakeMerchantPresented(__instance);
+    }
+}
+
+[HarmonyPatch(typeof(NFakeMerchant), "AfterRoomIsLoaded")]
+internal static class PatchFakeMerchantLoaded
+{
+    private static void Postfix(NFakeMerchant __instance)
+    {
+        AssistantModEntry.OnFakeMerchantPresented(__instance);
+    }
+}
+
+[HarmonyPatch(typeof(NChooseABundleSelectionScreen), nameof(NChooseABundleSelectionScreen.ShowScreen))]
+internal static class PatchChooseABundleShowScreen
+{
+    private static void Postfix(IReadOnlyList<IReadOnlyList<CardModel>> bundles)
+    {
+        if (bundles != null && bundles.Count > 0)
+            AssistantModEntry.OnBundleChoicesPresented(bundles);
+    }
+}
+
+[HarmonyPatch(typeof(NSimpleCardSelectScreen), nameof(NSimpleCardSelectScreen.Create),
+    new[] { typeof(IReadOnlyList<CardModel>), typeof(CardSelectorPrefs) })]
+internal static class PatchSimpleCardSelectModels
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
+    {
+        if (cards == null || cards.Count == 0) return;
+        var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
+        if (mode == "choose")
+            AssistantModEntry.OnCardChoicesPresented(cards);
+        else
+            AssistantModEntry.OnDeckSelectionPresented(cards, mode, header);
+    }
+}
+
+[HarmonyPatch(typeof(NSimpleCardSelectScreen), nameof(NSimpleCardSelectScreen.Create),
+    new[] { typeof(IReadOnlyList<CardCreationResult>), typeof(CardSelectorPrefs) })]
+internal static class PatchSimpleCardSelectResults
+{
+    private static void Postfix(IReadOnlyList<CardCreationResult> cards, CardSelectorPrefs prefs)
+    {
+        if (cards == null || cards.Count == 0) return;
+        var list = cards.Where(o => o?.Card != null).Select(o => o.Card).ToList();
+        if (list.Count == 0) return;
+        var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
+        if (mode == "choose")
+            AssistantModEntry.OnCardChoicesPresented(list);
+        else
+            AssistantModEntry.OnDeckSelectionPresented(list, mode, header);
+    }
+}
+
+[HarmonyPatch(typeof(NDeckCardSelectScreen), nameof(NDeckCardSelectScreen.Create))]
+internal static class PatchDeckCardSelectCreate
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
+    {
+        if (cards == null || cards.Count == 0) return;
+        var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
+        var player = AssistantModEntry.GetLiveRunState()?.Players?.FirstOrDefault();
+        if (mode == "paels_tooth" || (player != null && prefs.MinSelect >= 4 && EventAndRelicAdvisor.HasRelic(player, "PAELS_TOOTH")))
         {
-            Log.Warn($"[STS2-AI-Assistant] Card reward rating error: {ex.Message}");
+            AssistantModEntry.OnDeckSelectionPresented(cards, "paels_tooth", "佩尔之牙 · 吞牌升级推荐");
+            return;
         }
+        if (mode == "choose") mode = "remove";
+        AssistantModEntry.OnDeckSelectionPresented(cards, mode, header);
+    }
+}
+
+[HarmonyPatch(typeof(NDeckUpgradeSelectScreen), nameof(NDeckUpgradeSelectScreen.ShowScreen))]
+internal static class PatchDeckUpgradeShowScreen
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards)
+    {
+        if (cards != null && cards.Count > 0)
+            AssistantModEntry.OnDeckSelectionPresented(cards, "upgrade", "升级推荐排序");
+    }
+}
+
+[HarmonyPatch(typeof(NDeckTransformSelectScreen), nameof(NDeckTransformSelectScreen.ShowScreen))]
+internal static class PatchDeckTransformShowScreen
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards)
+    {
+        if (cards != null && cards.Count > 0)
+            AssistantModEntry.OnDeckSelectionPresented(cards, "transform", "变化牌推荐排序");
+    }
+}
+
+[HarmonyPatch(typeof(NDeckEnchantSelectScreen), nameof(NDeckEnchantSelectScreen.ShowScreen))]
+internal static class PatchDeckEnchantShowScreen
+{
+    private static void Postfix(IReadOnlyList<CardModel> cards, EnchantmentModel enchantment)
+    {
+        if (cards == null || cards.Count == 0) return;
+        string eTitle = "";
+        try { eTitle = AncientBlessingEvaluator.SafeLoc(enchantment?.Title); } catch { }
+        string hdr = string.IsNullOrWhiteSpace(eTitle) ? "附魔推荐排序" : $"附魔[{eTitle}]推荐";
+        AssistantModEntry.OnDeckSelectionPresented(cards, "enchant", hdr);
     }
 }
 

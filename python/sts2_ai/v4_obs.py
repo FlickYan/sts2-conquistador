@@ -34,11 +34,25 @@ MAX_POTIONS = 5
 MAX_ACTIONS = 64
 
 GLOBAL_NUM_DIM = 44
+G_V5_DIM = 16
 CARD_NUM_DIM = CARD_FEAT_DIM + 6  # 34 (+can_play, live_cost, live_dmg, live_blk, has_enchant, ench_amt)
 ENEMY_NUM_DIM = 12
 RELIC_NUM_DIM = 4
 POTION_NUM_DIM = 8
 ACTION_NUM_DIM = 16
+ACT_V5_DIM = 12
+
+UNBLOCKABLE_CURSES = {"CARD.BECKON", "CARD.BAD_LUCK", "CARD.REGRET", "BECKON", "BAD_LUCK", "REGRET"}
+ETERNAL_CURSES = {
+    "CARD.ASCENDERS_BANE", "CARD.CURSE_OF_THE_BELL", "CARD.BAD_LUCK",
+    "CARD.CLUMSY", "CARD.ENTHRALLING", "CARD.GREED",
+    "ASCENDERS_BANE", "CURSE_OF_THE_BELL", "BAD_LUCK",
+}
+EOT_DMG_STATUSES = {
+    "CARD.BURN", "CARD.DECAY", "CARD.WITHER", "CARD.INFECTION", "CARD.TOXIC",
+    "BURN", "DECAY", "WITHER", "INFECTION", "TOXIC",
+}
+SPECIAL_REST_IDS = ("COOK", "DIG", "LIFT", "KINDLE", "HATCH", "EVOLVE", "RESTORE", "CLONE")
 
 MAP_NODE_TYPES = ("Monster", "Elite", "RestSite", "Shop", "Treasure", "Unknown", "Boss")
 MAP_NODE_TO_IDX = {t: i for i, t in enumerate(MAP_NODE_TYPES)}
@@ -117,6 +131,373 @@ def _map_branch_counts(map_data: dict[str, Any], start_coord: tuple[int, int]) -
         for ch in nd.get("children") or []:
             stack.append((int(ch["col"]), int(ch["row"])))
     return min(elites, 6) / 6.0, min(rests, 6) / 6.0, min(shops, 4) / 4.0, min(treas, 2) / 2.0
+
+
+def _map_lookahead_from_coord(
+    map_data: dict[str, Any] | None,
+    cur_coord: tuple[int, int] | None,
+    floor: float,
+) -> tuple[float, float, float, float, float]:
+    """Compute objective visible-map lookahead:
+    (is_pre_boss, floors_to_boss_norm, rem_elites_norm, rem_rests_norm, rem_shops_norm).
+    Uses ONLY the visible Act map (100% strict No-SL).
+    """
+    floors_to_boss = max(0.0, 16.0 - float(floor)) / 16.0
+    if not map_data or not map_data.get("rows"):
+        is_pre = 1.0 if floor >= 15.0 else 0.0
+        return is_pre, floors_to_boss, 0.0, 0.0, 0.0
+
+    nodes: dict[tuple[int, int], dict[str, Any]] = {}
+    max_row = 0
+    for row_nodes in map_data.get("rows") or []:
+        if isinstance(row_nodes, list):
+            for n in row_nodes:
+                c_xy = (int(n["col"]), int(n["row"]))
+                nodes[c_xy] = n
+                if c_xy[1] > max_row:
+                    max_row = c_xy[1]
+
+    if cur_coord is None:
+        cc = map_data.get("current_coord")
+        if isinstance(cc, dict) and "col" in cc and "row" in cc:
+            cur_coord = (int(cc["col"]), int(cc["row"]))
+
+    if cur_coord is not None and cur_coord in nodes:
+        cur_nd = nodes[cur_coord]
+        children = cur_nd.get("children") or []
+        is_pre = 1.0 if (
+            not children
+            or any(str(nodes.get((int(ch["col"]), int(ch["row"])), {}).get("type", "")) == "Boss" for ch in children)
+            or cur_coord[1] >= max(13, max_row - 1)
+        ) else 0.0
+        visited: set[tuple[int, int]] = set()
+        stack = [(int(ch["col"]), int(ch["row"])) for ch in children]
+        elites = rests = shops = 0
+        while stack:
+            xy = stack.pop()
+            if xy in visited:
+                continue
+            visited.add(xy)
+            nd = nodes.get(xy)
+            if not nd:
+                continue
+            t = str(nd.get("type", ""))
+            if t == "Elite":
+                elites += 1
+            elif t == "RestSite":
+                rests += 1
+            elif t == "Shop":
+                shops += 1
+            for ch in nd.get("children") or []:
+                stack.append((int(ch["col"]), int(ch["row"])))
+        rem_rows = max(0.0, float(max_row - cur_coord[1])) / max(1.0, float(max_row))
+        return is_pre, rem_rows, min(elites, 5) / 5.0, min(rests, 4) / 4.0, min(shops, 3) / 3.0
+
+    # Fallback: count remaining nodes strictly above current floor row
+    cur_row_est = max(0, int(floor) - 1)
+    is_pre = 1.0 if cur_row_est >= max(13, max_row - 1) else 0.0
+    elites = rests = shops = 0
+    for (_, r_idx), nd in nodes.items():
+        if r_idx <= cur_row_est:
+            continue
+        t = str(nd.get("type", ""))
+        if t == "Elite":
+            elites += 1
+        elif t == "RestSite":
+            rests += 1
+        elif t == "Shop":
+            shops += 1
+    return is_pre, floors_to_boss, min(elites, 8) / 8.0, min(rests, 6) / 6.0, min(shops, 4) / 4.0
+
+
+def _compute_v5_context(
+    state: dict[str, Any],
+    meta: GameMetadata,
+    cached_map: dict[str, Any] | None = None,
+    cur_coord: tuple[int, int] | None = None,
+) -> tuple[list[float], dict[str, Any]]:
+    """Compute v5.1 16-dim zero-shock global macro context `g_v5` + shared dict for `act_v5`."""
+    p = state.get("player") or {}
+    ctx = state.get("context") or {}
+    floor = float(ctx.get("floor", state.get("floor", 0)))
+    hp = float(p.get("hp", 50))
+    max_hp = max(1.0, float(p.get("max_hp", 80)))
+    deck = p.get("deck") or []
+    n_deck = max(1, len(deck))
+
+    n_basic = 0
+    n_curse_status = 0
+    n_upgraded = 0
+    n_powers = 0
+    n_draw = 0
+    n_unup_power_rare = 0
+    n_unup_nonbasic = 0
+    n_unup_draw = 0
+    for c in deck:
+        cid = str(c.get("id") or "")
+        cf = meta.get_card(cid)
+        ctype = str(c.get("type") or (cf.card_type if cf else ""))
+        rar = str(c.get("rarity") or (cf.rarity if cf else ""))
+        up = bool(c.get("upgraded"))
+        is_basic = rar == "Basic"
+        if is_basic and not up:
+            n_basic += 1
+        if ctype in ("Curse", "Status"):
+            n_curse_status += 1
+        if up:
+            n_upgraded += 1
+        if ctype == "Power":
+            n_powers += 1
+        has_draw = bool(cf and cf.draw > 0)
+        if has_draw:
+            n_draw += 1
+        if not up and ctype not in ("Curse", "Status"):
+            if not is_basic:
+                n_unup_nonbasic += 1
+                if ctype == "Power" or rar == "Rare":
+                    n_unup_power_rare += 1
+                if has_draw:
+                    n_unup_draw += 1
+
+    relics = p.get("relics") or []
+    relic_ids_upper: set[str] = set()
+    has_active_maw_bank = 0.0
+    candle_low_charge = 0.0
+    for r in relics:
+        rid = str(r.get("id") or "").upper()
+        relic_ids_upper.add(rid)
+        status = str(r.get("status") or "").lower()
+        is_used = bool(r.get("is_used_up")) or ("disabled" in status) or ("used" in status)
+        if "MAW_BANK" in rid and not is_used:
+            has_active_maw_bank = 1.0
+        if "PUMPKIN_CANDLE" in rid:
+            cnt = r.get("counter")
+            if isinstance(cnt, (int, float)) and cnt <= 1:
+                candle_low_charge = 1.0
+
+    has_pantograph = 1.0 if any("PANTOGRAPH" in r for r in relic_ids_upper) else 0.0
+    has_mini_tent = 1.0 if any("MINIATURE_TENT" in r for r in relic_ids_upper) else 0.0
+    has_sozu = 1.0 if any("SOZU" in r for r in relic_ids_upper) else 0.0
+    has_ecto = 1.0 if any("ECTOPLASM" in r for r in relic_ids_upper) else 0.0
+    has_paels_wing = 1.0 if any("PAELS_WING" in r for r in relic_ids_upper) else 0.0
+    has_regal_pillow = 1.0 if any("REGAL_PILLOW" in r for r in relic_ids_upper) else 0.0
+    sleep_syn = (
+        has_regal_pillow
+        + (1.0 if any("STONE_HUMIDIFIER" in r for r in relic_ids_upper) else 0.0)
+        + (1.0 if any("DREAM_CATCHER" in r for r in relic_ids_upper) else 0.0)
+        + (1.0 if (any("TINY_MAILBOX" in r for r in relic_ids_upper) and has_sozu < 0.5) else 0.0)
+    )
+
+    map_data = state.get("map") or cached_map
+    is_pre_boss, fl_to_boss, rem_el, rem_rs, rem_sh = _map_lookahead_from_coord(map_data, cur_coord, floor)
+
+    basic_ratio = n_basic / float(n_deck)
+    curse_ratio = n_curse_status / float(n_deck)
+    up_ratio = n_upgraded / float(n_deck)
+    deck_bloat = min(max(0.0, len(deck) - 18.0) / 20.0, 1.0)
+
+    g_v5 = [
+        min(n_basic, 12) / 12.0,
+        basic_ratio,
+        curse_ratio,
+        up_ratio,
+        min(n_powers, 8) / 8.0,
+        min(n_draw, 8) / 8.0,
+        deck_bloat,
+        is_pre_boss,
+        fl_to_boss,
+        rem_el,
+        rem_rs,
+        rem_sh,
+        has_pantograph,
+        has_mini_tent,
+        has_active_maw_bank,
+        1.0 if (has_sozu > 0.5 or has_ecto > 0.5) else 0.0,
+    ]
+    assert len(g_v5) == G_V5_DIM
+
+    info = {
+        "hp": hp,
+        "max_hp": max_hp,
+        "hp_ratio": hp / max_hp,
+        "gold": float(p.get("gold", 0)),
+        "n_basic": n_basic,
+        "basic_ratio": basic_ratio,
+        "n_curse_status": n_curse_status,
+        "deck_bloat": deck_bloat,
+        "n_unup_power_rare": n_unup_power_rare,
+        "n_unup_nonbasic": n_unup_nonbasic,
+        "n_unup_draw": n_unup_draw,
+        "is_pre_boss": is_pre_boss,
+        "rem_rests": rem_rs,
+        "has_pantograph": has_pantograph,
+        "has_mini_tent": has_mini_tent,
+        "has_active_maw_bank": has_active_maw_bank,
+        "has_paels_wing": has_paels_wing,
+        "has_regal_pillow": has_regal_pillow,
+        "sleep_syn": sleep_syn,
+        "candle_low_charge": candle_low_charge,
+    }
+    return g_v5, info
+
+
+def _build_act_v5_rows(
+    state: dict[str, Any],
+    meta: GameMetadata,
+    act_payloads: list[tuple[str, dict[str, Any] | None]],
+    v5_info: dict[str, Any],
+) -> list[list[float]]:
+    """Build `[MAX_ACTIONS, ACT_V5_DIM]` zero-shock v5.1 action-level semantic context."""
+    out = [[0.0] * ACT_V5_DIM for _ in range(MAX_ACTIONS)]
+    dec = str(state.get("decision") or "other")
+    hp = v5_info["hp"]
+    max_hp = v5_info["max_hp"]
+    hp_ratio = v5_info["hp_ratio"]
+    gold = v5_info["gold"]
+    is_pre_boss = v5_info["is_pre_boss"]
+    has_panto = v5_info["has_pantograph"]
+    has_tent = v5_info["has_mini_tent"]
+
+    if dec == "rest_site":
+        opt_by_idx = {int(o["index"]): o for o in (state.get("options") or [])}
+        raw_heal = max_hp * 0.30 + (15.0 if v5_info["has_regal_pillow"] > 0.5 else 0.0)
+        eff_heal = min(raw_heal, max(0.0, max_hp - hp))
+        overflow = max(0.0, raw_heal - eff_heal)
+        panto_hp = min(max_hp, hp + 25.0) if (is_pre_boss > 0.5 and has_panto > 0.5) else hp
+        panto_hp_ratio = panto_hp / max_hp
+        panto_overflow = max(0.0, (hp + 25.0 + raw_heal) - max_hp) / max_hp if (is_pre_boss > 0.5 and has_panto > 0.5) else (overflow / max_hp)
+
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if cmd != "choose_option" or not args:
+                continue
+            o = opt_by_idx.get(int(args.get("option_index", -1)))
+            if not o:
+                continue
+            oid = str(o.get("option_id") or "").upper()
+            if oid == "HEAL":
+                out[ai] = [
+                    eff_heal / max_hp,
+                    overflow / max_hp,
+                    is_pre_boss,
+                    panto_hp_ratio,
+                    min(panto_overflow, 1.0),
+                    v5_info["rem_rests"],
+                    has_tent,
+                    v5_info["sleep_syn"] / 4.0,
+                    has_panto,
+                    1.0 if panto_hp_ratio >= 0.85 else 0.0,
+                    0.0,
+                    0.0,
+                ]
+            elif oid == "SMITH":
+                out[ai] = [
+                    min(v5_info["n_unup_power_rare"], 6) / 6.0,
+                    min(v5_info["n_unup_nonbasic"], 12) / 12.0,
+                    is_pre_boss,
+                    panto_hp_ratio,
+                    1.0 if v5_info["n_unup_power_rare"] > 0 else 0.0,
+                    v5_info["rem_rests"],
+                    has_tent,
+                    min(v5_info["n_unup_draw"], 4) / 4.0,
+                    has_panto,
+                    1.0 if (is_pre_boss < 0.5 and v5_info["rem_rests"] > 0.0) else 0.0,
+                    0.0,
+                    0.0,
+                ]
+            else:
+                vec = [1.0 if s in oid else 0.0 for s in SPECIAL_REST_IDS]
+                out[ai] = vec + [has_tent, v5_info["candle_low_charge"], is_pre_boss, hp_ratio]
+
+    elif dec == "shop":
+        rem_cost = float(state.get("card_removal_cost") or 0)
+        has_maw = v5_info["has_active_maw_bank"]
+        cards_by_idx = {int(c["index"]): c for c in (state.get("cards") or [])}
+        rels_by_idx = {int(r["index"]): r for r in (state.get("relics") or [])}
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if cmd == "remove_card":
+                out[ai] = [
+                    min(v5_info["n_basic"], 10) / 10.0,
+                    v5_info["basic_ratio"],
+                    1.0 if rem_cost <= 75.0 else 0.0,
+                    1.0 if 75.0 < rem_cost <= 100.0 else 0.0,
+                    v5_info["deck_bloat"],
+                    min(max(0.0, gold - rem_cost), 300.0) / 300.0,
+                    has_maw,
+                    1.0 if v5_info["n_curse_status"] > 0 else 0.0,
+                    0.0, 0.0, 0.0, 0.0,
+                ]
+            elif cmd == "buy_relic" and args:
+                r = rels_by_idx.get(int(args.get("relic_index", -1))) or {}
+                rid = str(r.get("id") or "").upper()
+                is_fake_trap = 1.0 if ("FAKE_SNECKO_EYE" in rid or "FAKE_MERCHANTS_RUG" in rid) else 0.0
+                out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, is_fake_trap, 0.0, 0.0, 0.0]
+            elif cmd == "buy_card" and args:
+                c = cards_by_idx.get(int(args.get("card_index", -1))) or {}
+                cf = meta.get_card(str(c.get("id") or ""))
+                is_p_or_d = 1.0 if (cf and (cf.card_type == "Power" or cf.draw > 0)) else 0.0
+                out[ai] = [0.0, 0.0, 0.0, 0.0, v5_info["deck_bloat"], 0.0, has_maw, 0.0, 0.0, is_p_or_d, 0.0, 0.0]
+            elif cmd == "buy_potion":
+                out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, 0.0, 0.0, 0.0, 0.0]
+            elif cmd == "leave_room":
+                out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, 0.0, 0.0, 1.0 if has_maw > 0.5 else 0.0, 0.0]
+
+    elif dec == "card_reward":
+        cards = state.get("cards") or []
+        cards_by_idx = {int(c.get("index", i)): c for i, c in enumerate(cards)}
+        max_rar = 0.0
+        any_pd = 0.0
+        for c in cards:
+            cf = meta.get_card(str(c.get("id") or ""))
+            if cf:
+                rv = 1.0 if cf.rarity == "Rare" else (0.5 if cf.rarity == "Uncommon" else 0.2)
+                if rv > max_rar:
+                    max_rar = rv
+                if cf.card_type == "Power" or cf.draw > 0:
+                    any_pd = 1.0
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if cmd == "skip_card_reward":
+                out[ai] = [v5_info["deck_bloat"], v5_info["basic_ratio"], max_rar, any_pd, v5_info["has_paels_wing"], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            elif cmd == "select_card_reward" and args:
+                c = cards_by_idx.get(int(args.get("card_index", -1))) or {}
+                cf = meta.get_card(str(c.get("id") or ""))
+                if cf:
+                    out[ai] = [
+                        1.0 if cf.card_type == "Power" else 0.0,
+                        1.0 if cf.draw > 0 else 0.0,
+                        1.0 if cf.hits >= 2 else 0.0,
+                        1.0 if cf.is_aoe else 0.0,
+                        v5_info["deck_bloat"],
+                        v5_info["basic_ratio"],
+                        0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                    ]
+
+    elif dec in ("combat_play", "card_select"):
+        src_cards = (state.get("hand") or []) if dec == "combat_play" else (state.get("cards") or [])
+        c_by_idx = {int(c.get("index", i)): c for i, c in enumerate(src_cards)}
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if not args:
+                continue
+            c = None
+            if cmd == "play_card":
+                c = c_by_idx.get(int(args.get("card_index", -1)))
+            elif cmd == "select_cards":
+                first_idx = str(args.get("indices", "")).split(",")[0]
+                if first_idx.isdigit():
+                    c = c_by_idx.get(int(first_idx))
+            if not c:
+                continue
+            cid = str(c.get("id") or "").upper()
+            cf = meta.get_card(str(c.get("id") or ""))
+            out[ai] = [
+                1.0 if cid in UNBLOCKABLE_CURSES else 0.0,
+                1.0 if cid in ETERNAL_CURSES else 0.0,
+                1.0 if cid in EOT_DMG_STATUSES else 0.0,
+                1.0 if (cf and cf.card_type == "Power") else 0.0,
+                1.0 if (cf and cf.draw > 0) else 0.0,
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            ]
+
+    return out
 
 
 def _encode_card_slot(c: dict[str, Any], meta: GameMetadata, energy: int, in_hand: bool) -> list[float]:
@@ -678,6 +1059,8 @@ def encode_v4_obs(
     state: dict[str, Any],
     meta: GameMetadata,
     vocab: EntityVocab,
+    cached_map: dict[str, Any] | None = None,
+    cur_coord: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     """Encode ANY STS2 strict No-SL state into fixed-shape v4 entity tensors + exact legal action candidates."""
     dec = str(state.get("decision") or "other")
@@ -875,8 +1258,10 @@ def encode_v4_obs(
             min(prof.utility_combat_value, 85.0) / 85.0,
         ]
 
-    # Unified Candidate Actions
+    # Unified Candidate Actions + v5.1 Zero-Shock Macro & Action Context
     act_rows, act_payloads = build_candidate_actions(state, meta, vocab)
+    g_v5, v5_info = _compute_v5_context(state, meta, cached_map=cached_map, cur_coord=cur_coord)
+    act_v5 = _build_act_v5_rows(state, meta, act_payloads, v5_info)
     act_types = [0] * MAX_ACTIONS
     act_ent_kinds = [0] * MAX_ACTIONS
     act_ent_ids = [PAD_ID] * MAX_ACTIONS
@@ -893,6 +1278,7 @@ def encode_v4_obs(
 
     return {
         "g_num": g_num,
+        "g_v5": g_v5,
         "char_id": char_id,
         "card_ids": card_ids,
         "card_zones": card_zones,
@@ -912,6 +1298,7 @@ def encode_v4_obs(
         "act_ent_ids": act_ent_ids,
         "act_tgt_ids": act_tgt_ids,
         "act_feats": act_feats,
+        "act_v5": act_v5,
         "act_mask": act_mask,
         "act_payloads": act_payloads,
         "decision": dec,

@@ -3,6 +3,8 @@ using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace Sts2AssistantMod;
@@ -35,8 +37,65 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private bool _collapsed;
     private bool _dragging;
     private Vector2 _dragOffset;
+    private double _combatPollAccum;
+    private string _lastCombatSig = "";
     private string _lastSectionText = "等待进入先古之民、事件、选牌、商店、火堆或战斗...";
     private DeckEvalResult? _lastEval;
+
+    public override void _Process(double delta)
+    {
+        if (_collapsed || !CombatManager.Instance.IsInProgress)
+        {
+            _combatPollAccum = 0.0;
+            return;
+        }
+        _combatPollAccum += delta;
+        if (_combatPollAccum < 0.25) return;
+        _combatPollAccum = 0.0;
+
+        try
+        {
+            // Never overwrite an active combat overlay selection (e.g. ChoicesParadox, NCombatPileCardSelectScreen, NPlayerHand.SelectCards)
+            if ((NOverlayStack.Instance?.ScreenCount ?? 0) > 0 || NPlayerHand.Instance?.IsInCardSelection == true)
+                return;
+
+            var runState = AssistantModEntry.GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            var pcs = player?.PlayerCombatState;
+            if (runState == null || player == null || pcs == null || pcs.Phase != PlayerTurnPhase.Play)
+                return;
+
+            var cs = CombatManager.Instance.DebugOnlyGetState();
+            int round = cs?.RoundNumber ?? 0;
+            int eHp = 0, eBlk = 0;
+            if (cs?.Enemies != null)
+            {
+                foreach (var e in cs.Enemies)
+                {
+                    if (e != null && e.IsAlive) { eHp += e.CurrentHp; eBlk += e.Block; }
+                }
+            }
+            var handCards = pcs.Hand?.Cards;
+            int handCnt = handCards?.Count ?? 0;
+            int handHash = 17;
+            if (handCards != null)
+            {
+                foreach (var c in handCards)
+                {
+                    if (c == null) continue;
+                    handHash = unchecked(handHash * 31 + c.Id.GetHashCode() + (c.EnergyCost?.GetResolved() ?? 0));
+                }
+            }
+            int pots = player.Potions?.Count(p => p != null) ?? 0;
+            string sig = $"{round}|{pcs.Energy}|{player.Creature?.CurrentHp ?? 0}|{player.Creature?.Block ?? 0}|{handCnt}|{handHash}|{eHp}|{eBlk}|{pots}";
+            if (sig != _lastCombatSig)
+            {
+                _lastCombatSig = sig;
+                RefreshCombatSummary();
+            }
+        }
+        catch { }
+    }
 
     public AssistantOverlayHud()
     {
@@ -355,6 +414,34 @@ public sealed class AssistantOverlayHud : CanvasLayer
         _logBtn.AddThemeColorOverride("font_color", logOn ? new Color("#A5D6A7") : ColTextLight);
     }
 
+    public void ShowSelectionAdvice(
+        DeckEvalResult baseEval,
+        string header,
+        List<(string Title, string Badge, string ColorHex, string Note)> items)
+    {
+        _lastEval = baseEval;
+        var sb = new StringBuilder();
+        sb.AppendLine($"[color=#FFD54F][b]{EscapeBb(header)}[/b][/color] | 胜率 {FormatWinRateBold(baseEval.ExpectedWinRate)}");
+        if (items.Count == 0)
+        {
+            sb.AppendLine("[color=#B0BEC5]当前无可推荐目标。[/color]");
+        }
+        else
+        {
+            bool first = true;
+            foreach (var it in items)
+            {
+                string pfx = first ? "[color=#FFD54F][b]★[/b][/color] " : "• ";
+                first = false;
+                sb.AppendLine($"{pfx}[b]{EscapeBb(it.Title)}[/b] → [color={it.ColorHex}][b]{it.Badge}[/b][/color]");
+                if (!string.IsNullOrWhiteSpace(it.Note))
+                    sb.AppendLine($"   [color=#B0BEC5]{EscapeBb(it.Note)}[/color]");
+            }
+        }
+        _lastSectionText = sb.ToString();
+        RefreshDisplay();
+    }
+
     public void ShowCardRewardRatings(DeckEvalResult baseEval, List<CardOptionRating> ratings)
     {
         _lastEval = baseEval;
@@ -373,7 +460,9 @@ public sealed class AssistantOverlayHud : CanvasLayer
         }
         sb.AppendLine("[b]动态选牌评级:[/b]");
 
-        foreach (var r in ratings.OrderByDescending(x => x.DeltaWinRate))
+        var ordered = ratings.OrderByDescending(x => x.DeltaWinRate).ToList();
+        var shown = ordered.Count > 5 ? ordered.Take(5).ToList() : ordered;
+        foreach (var r in shown)
         {
             string tagPart = !string.IsNullOrWhiteSpace(r.ContextTag)
                 ? $" [color=#FFD54F]({EscapeBb(r.ContextTag)})[/color]"
@@ -389,6 +478,10 @@ public sealed class AssistantOverlayHud : CanvasLayer
                 });
                 sb.AppendLine($"   ({string.Join(" | ", parts)})");
             }
+        }
+        if (ordered.Count > 5)
+        {
+            sb.AppendLine($"[color=#B0BEC5]共{ordered.Count}张, 仅显示前5张优选, 其余建议跳过[/color]");
         }
 
         _lastSectionText = sb.ToString();
@@ -573,7 +666,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
         var pcs = player.PlayerCombatState;
         if (CombatManager.Instance.IsInProgress && pcs?.DrawPile?.Cards != null)
         {
-            string playAdvice = InGameEvaluator.RecommendCombatTurn(player);
+            string playAdvice = InGameEvaluator.RecommendCombatTurn(runState, player);
             if (!string.IsNullOrEmpty(playAdvice))
             {
                 sb.AppendLine($"[color=#A5D6A7]{playAdvice}[/color]");

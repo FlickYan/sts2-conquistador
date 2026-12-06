@@ -575,6 +575,9 @@ public static class ActStrategyPlanner
                 (player.Relics ?? Enumerable.Empty<RelicModel>())
                 .Where(r => r != null)
                 .Select(r => r.Id.Entry.ToUpperInvariant()));
+            var spoilsCoord = EventAndRelicAdvisor.GetSpoilsMapCoordForCurrentAct(runState, player);
+            bool hasActiveMawBank = EventAndRelicAdvisor.HasActiveRelic(player, "MAW_BANK");
+            bool hasWingedBoots = EventAndRelicAdvisor.HasActiveRelic(player, "WINGED_BOOTS");
 
             // Determine current desired macro stance
             bool lowHp = hpRatio < 0.50 || (act == 1 && asc >= 5 && hpRatio < 0.62);
@@ -599,52 +602,70 @@ public static class ActStrategyPlanner
                     ? "初始路线定调: 稳健保血进Boss"
                     : (needTech ? "初始路线定调: 优先补齐Boss对策" : "初始路线定调: 状态健康可贪发育");
             }
+            if (hasWingedBoots) transitionBanner += " | 🥾羽翼之靴可跨线飞";
+            if (spoilsCoord.HasValue && !owned.Contains("ECTOPLASM"))
+                transitionBanner += $" | 🗺藏宝图({spoilsCoord.Value.col},{spoilsCoord.Value.row})";
             _lastPlannedAct = act;
             _lastStance = curStance;
 
             // Node value function tailored to current live run state & owned relics!
             double NodeVal(MapPoint pt)
             {
+                double bonus = 0.0;
+                if (spoilsCoord.HasValue && !owned.Contains("ECTOPLASM")
+                    && pt.coord.col == spoilsCoord.Value.col && pt.coord.row == spoilsCoord.Value.row)
+                {
+                    bonus += 2.8;
+                }
                 switch (pt.PointType)
                 {
                     case MapPointType.Elite:
                     {
                         double v = eliteReady ? 2.1 : (lowHp ? -2.2 : -0.4);
                         if (act == 1 && asc >= 5 && pt.coord.row <= 6 && front < 0.58) v -= 1.4; // A10 Act1 early elite warning
-                        if (owned.Contains("BLACK_STAR") || owned.Contains("WAR_HAMMER")) v += eliteReady ? 1.1 : 0.2;
+                        if (owned.Contains("BLACK_STAR") || owned.Contains("WAR_HAMMER") || owned.Contains("WHITE_STAR"))
+                            v += eliteReady ? 1.1 : 0.2;
                         if (owned.Contains("BOOMING_CONCH") && eliteReady) v += 0.6;
-                        return v;
+                        return v + bonus;
                     }
                     case MapPointType.RestSite:
                     {
                         double v = lowHp ? 2.3 : 1.15;
+                        if (owned.Contains("MINIATURE_TENT")) v += 1.8;
                         if (owned.Contains("MEAT_CLEAVER") || owned.Contains("PAELS_GROWTH") || owned.Contains("PUMPKIN_CANDLE"))
                             v += 1.05;
-                        return v;
+                        if (owned.Contains("SHOVEL") || owned.Contains("GIRYA") || owned.Contains("STONE_HUMIDIFIER") || owned.Contains("DREAM_CATCHER"))
+                            v += 0.80;
+                        if (owned.Contains("TINY_MAILBOX") && !owned.Contains("SOZU"))
+                            v += 0.70;
+                        return v + bonus;
                     }
                     case MapPointType.Shop:
                     {
-                        if (owned.Contains("LORDS_PARASOL")) return -3.0; // Avoid 7-card shop junk flood!
-                        if (owned.Contains("ECTOPLASM") && gold < 120) return -0.6;
+                        if (owned.Contains("LORDS_PARASOL")) return -3.0 + bonus; // Avoid 7-card shop junk flood!
+                        if (owned.Contains("ECTOPLASM") && gold < 120) return -0.6 + bonus;
                         double v = gold >= 240 ? 1.85 : (gold >= 140 ? 1.05 : 0.25);
+                        if (hasActiveMawBank && gold < 240) v -= 1.25; // Keep Maw Bank ticking until rich!
+                        if (owned.Contains("MEMBERSHIP_CARD") || owned.Contains("THE_COURIER"))
+                            v += 1.0;
                         if (owned.Contains("SIGNET_RING") || owned.Contains("CURSED_PEARL") || owned.Contains("GOLDEN_PEARL"))
                             v += 1.15;
-                        if (bossReport.BossId == "THE_INSATIABLE_BOSS" && gold >= 80)
+                        if (bossReport.BossId == "THE_INSATIABLE_BOSS" && gold >= 80 && !owned.Contains("SOZU"))
                             v += 0.85; // Shop to hunt Swift/Draw potions!
-                        return v;
+                        return v + bonus;
                     }
                     case MapPointType.Treasure:
-                        return 1.65;
+                        return 1.65 + bonus;
                     case MapPointType.Unknown:
                     {
                         double v = lowHp ? 1.05 : 0.75;
                         if (owned.Contains("DOWSING_ROD")) v += 0.95;
-                        return v;
+                        return v + bonus;
                     }
                     case MapPointType.Monster:
-                        return lowHp ? 0.25 : (needTech ? 1.15 : 0.75);
+                        return (lowHp ? 0.25 : (needTech ? 1.15 : 0.75)) + bonus;
                     default:
-                        return 0.0;
+                        return bonus;
                 }
             }
 
@@ -665,8 +686,8 @@ public static class ActStrategyPlanner
                     if (ch != null && visited.Add((ch.coord.col, ch.coord.row))) q.Enqueue(ch);
             }
 
-            // DP stores (bestTotalScore, elitesOnBestPath, campsOnBestPath, shopsOnBestPath, unknownsOnBestPath)
-            var dp = new Dictionary<(int col, int row), (double Score, int El, int Ca, int Sh, int Un)>();
+            // DP stores (bestTotalScore, elitesOnBestPath, campsOnBestPath, shopsOnBestPath, unknownsOnBestPath, hitsSpoils)
+            var dp = new Dictionary<(int col, int row), (double Score, int El, int Ca, int Sh, int Un, bool Spoils)>();
             foreach (var pt in allNodes.OrderByDescending(x => x.coord.row))
             {
                 double selfVal = NodeVal(pt);
@@ -674,9 +695,10 @@ public static class ActStrategyPlanner
                 int sCa = pt.PointType == MapPointType.RestSite ? 1 : 0;
                 int sSh = pt.PointType == MapPointType.Shop ? 1 : 0;
                 int sUn = pt.PointType == MapPointType.Unknown ? 1 : 0;
+                bool sSp = spoilsCoord.HasValue && pt.coord.col == spoilsCoord.Value.col && pt.coord.row == spoilsCoord.Value.row;
 
                 bool hasChild = false;
-                (double Score, int El, int Ca, int Sh, int Un) best = (-1e9, 0, 0, 0, 0);
+                (double Score, int El, int Ca, int Sh, int Un, bool Spoils) best = (-1e9, 0, 0, 0, 0, false);
                 if (pt.Children != null)
                 {
                     foreach (var ch in pt.Children)
@@ -693,15 +715,39 @@ public static class ActStrategyPlanner
                 }
                 // Slight discount (0.94) so immediate needs slightly outweigh distant row 14 nodes
                 if (hasChild)
-                    dp[(pt.coord.col, pt.coord.row)] = (selfVal + 0.94 * best.Score, sEl + best.El, sCa + best.Ca, sSh + best.Sh, sUn + best.Un);
+                    dp[(pt.coord.col, pt.coord.row)] = (selfVal + 0.94 * best.Score, sEl + best.El, sCa + best.Ca, sSh + best.Sh, sUn + best.Un, sSp || best.Spoils);
                 else
-                    dp[(pt.coord.col, pt.coord.row)] = (selfVal, sEl, sCa, sSh, sUn);
+                    dp[(pt.coord.col, pt.coord.row)] = (selfVal, sEl, sCa, sSh, sUn, sSp);
+            }
+
+            // Blend V4 map_select policy probabilities when V4Engine is active
+            var v4MapProbs = new Dictionary<(int col, int row), double>();
+            if (InGameEvaluator.V4Engine != null && nextPoints.Count > 0)
+            {
+                try
+                {
+                    var mapObs = V4LiveEncoder.BuildMapSelectObs(InGameEvaluator.V4Engine, runState, player, nextPoints);
+                    var mapRes = InGameEvaluator.V4Engine.Forward(mapObs);
+                    for (int k = 0; k < mapObs.Actions.Count && k < mapRes.Probs.Length; k++)
+                    {
+                        if (mapObs.Actions[k].Payload is MapPoint mp)
+                            v4MapProbs[(mp.coord.col, mp.coord.row)] = mapRes.Probs[k];
+                    }
+                }
+                catch { v4MapProbs.Clear(); }
             }
 
             foreach (var pt in nextPoints)
             {
                 if (!dp.TryGetValue((pt.coord.col, pt.coord.row), out var info))
-                    info = (NodeVal(pt), 0, 0, 0, 0);
+                    info = (NodeVal(pt), 0, 0, 0, 0, false);
+                double totalScore = info.Score;
+                string aiPart = "";
+                if (v4MapProbs.TryGetValue((pt.coord.col, pt.coord.row), out double mProb))
+                {
+                    totalScore += mProb * 2.2;
+                    aiPart = $"AI:{mProb * 100.0:F0}% · ";
+                }
                 string ptypeZh = pt.PointType switch
                 {
                     MapPointType.Elite => "精英",
@@ -713,25 +759,28 @@ public static class ActStrategyPlanner
                     MapPointType.Boss => "Boss",
                     _ => pt.PointType.ToString(),
                 };
-                string preview = $"全线 {info.El}精·{info.Ca}火·{info.Sh}商";
+                string spoilsTag = info.Spoils && !owned.Contains("ECTOPLASM") ? "·★含藏宝图" : "";
+                string preview = $"{aiPart}全线 {info.El}精·{info.Ca}火·{info.Sh}商{spoilsTag}";
                 string stance = info.El >= 2 && eliteReady ? "贪发育" : (info.Ca >= 2 && lowHp ? "保血线" : "稳过渡");
                 string reason = pt.PointType switch
                 {
                     MapPointType.Elite when !eliteReady => act == 1 && asc >= 5 ? "A10前置精英极凶,慎入" : "血量/爆发不足风险大",
                     MapPointType.Elite => "状态达标,打精英滚雪球",
+                    MapPointType.RestSite when owned.Contains("MINIATURE_TENT") => "⛺微型帐篷全火堆选项通吃!",
                     MapPointType.RestSite when lowHp => "急需火堆回血保命",
                     MapPointType.RestSite => owned.Contains("MEAT_CLEAVER") ? "火堆烹饪删2牌+5上限!" : "锻造升级核心",
                     MapPointType.Shop when owned.Contains("LORDS_PARASOL") => "⚠️阳伞进店强塞7牌,绕行!",
+                    MapPointType.Shop when hasActiveMawBank && gold < 240 => $"储蓄罐生效中({gold}G), 建议晚点进店",
                     MapPointType.Shop when bossReport.BossId == "THE_INSATIABLE_BOSS" => $"进店找抽牌药/爆发({gold}G)",
                     MapPointType.Shop => gold >= 160 ? $"金币充足({gold}G)补强" : $"金币偏少({gold}G)",
                     MapPointType.Unknown when owned.Contains("DOWSING_ROD") => "踩?房推进寻龙尺",
-                    _ => preview,
+                    _ => info.Spoils && !owned.Contains("ECTOPLASM") ? "★路线直达600G藏宝图格!" : preview,
                 };
 
                 branches.Add(new PlannedRouteBranch(
                     $"({pt.coord.col},{pt.coord.row})",
                     ptypeZh,
-                    info.Score,
+                    totalScore,
                     stance,
                     preview,
                     reason));

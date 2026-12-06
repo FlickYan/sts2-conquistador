@@ -22,9 +22,11 @@ except ImportError:
     Categorical = None  # type: ignore
 
 from .v4_obs import (
+    ACT_V5_DIM,
     ACTION_NUM_DIM,
     CARD_NUM_DIM,
     ENEMY_NUM_DIM,
+    G_V5_DIM,
     GLOBAL_NUM_DIM,
     MAX_ACTIONS,
     MAX_CARDS,
@@ -78,6 +80,13 @@ if nn is not None:
                 nn.LayerNorm(d_model),
                 nn.GELU(),
             )
+            # v5.1 Zero-Shock ReZero macro context residual (deck purity, map lookahead, Pantograph/Tent/MawBank)
+            self.g_v5_proj = nn.Sequential(
+                nn.Linear(G_V5_DIM, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+            )
+            self.g_v5_gate = nn.Parameter(torch.zeros(1))
             self.card_proj = nn.Sequential(
                 nn.Linear(64 + 16 + CARD_NUM_DIM, d_model),
                 nn.LayerNorm(d_model),
@@ -141,6 +150,13 @@ if nn is not None:
                 nn.LayerNorm(d_model),
                 nn.GELU(),
             )
+            # v5.1 Zero-Shock ReZero action semantic context (rest heal overflow/Pantograph, shop removal purity, unblockable curses)
+            self.act_v5_proj = nn.Sequential(
+                nn.Linear(ACT_V5_DIM, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+            )
+            self.act_v5_gate = nn.Parameter(torch.zeros(1))
             self.act_norm1 = nn.LayerNorm(d_model)
             self.act_cross_attn = nn.MultiheadAttention(d_model, n_heads, dropout=0.05, batch_first=True)
             # v4.7 Boss-Breaker: Candidate-vs-Candidate Self-Attention (ReZero-gated) so actions directly
@@ -221,8 +237,10 @@ if nn is not None:
             bsz = g_num.shape[0]
             dev = g_num.device
 
-            # 1. Global token [B, 1, D]
+            # 1. Global token [B, 1, D] (+ v5.1 zero-shock ReZero macro context)
             g_tok = self.global_proj(torch.cat([g_num, self.char_emb(char_id.clamp(0, 9))], dim=-1)).unsqueeze(1)
+            if "g_v5" in batch and batch["g_v5"] is not None:
+                g_tok = g_tok + self.g_v5_gate * self.g_v5_proj(batch["g_v5"]).unsqueeze(1)
             g_tok = g_tok + self.seg_emb(torch.zeros((bsz, 1), dtype=torch.long, device=dev))
             g_pad = torch.zeros((bsz, 1), dtype=torch.bool, device=dev)
 
@@ -318,6 +336,8 @@ if nn is not None:
                 act_feats,
             ], dim=-1)
             a_tok = self.act_proj(a_in)
+            if "act_v5" in batch and batch["act_v5"] is not None:
+                a_tok = a_tok + self.act_v5_gate * self.act_v5_proj(batch["act_v5"])
 
             a_q = self.act_norm1(a_tok)
             a_attn, _ = self.act_cross_attn(a_q, enc, enc, key_padding_mask=pad_mask, need_weights=False)
@@ -370,7 +390,7 @@ if nn is not None:
 
 def collate_v4_obs(obs_list: list[dict[str, Any]], device: Any) -> dict[str, Any]:
     """Pack a list of `encode_v4_obs` dicts into batched PyTorch tensors."""
-    return {
+    out = {
         "g_num": torch.tensor([o["g_num"] for o in obs_list], dtype=torch.float32, device=device),
         "char_id": torch.tensor([o["char_id"] for o in obs_list], dtype=torch.long, device=device),
         "card_ids": torch.tensor([o["card_ids"] for o in obs_list], dtype=torch.long, device=device),
@@ -393,6 +413,11 @@ def collate_v4_obs(obs_list: list[dict[str, Any]], device: Any) -> dict[str, Any
         "act_feats": torch.tensor([o["act_feats"] for o in obs_list], dtype=torch.float32, device=device),
         "act_mask": torch.tensor([o["act_mask"] for o in obs_list], dtype=torch.bool, device=device),
     }
+    if "g_v5" in obs_list[0]:
+        out["g_v5"] = torch.tensor([o["g_v5"] for o in obs_list], dtype=torch.float32, device=device)
+    if "act_v5" in obs_list[0]:
+        out["act_v5"] = torch.tensor([o["act_v5"] for o in obs_list], dtype=torch.float32, device=device)
+    return out
 
 
 def load_v4_state_dict_compat(model: Any, state_dict: dict[str, Any]) -> None:
