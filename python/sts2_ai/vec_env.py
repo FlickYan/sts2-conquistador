@@ -38,6 +38,57 @@ def compute_gae(
     return adv, returns
 
 
+def compute_macro_micro_gae(
+    rewards: list[float],
+    values: list[float],
+    combat_ids: list[int],
+    gamma: float = 0.9995,
+    lam_micro: float = 0.96,
+    lam_macro: float = 0.99,
+) -> tuple[list[float], list[float]]:
+    """v6.0 Dual-Stream Macro/Micro GAE:
+      - Micro (combat_id >= 0): GAE trace cuts at combat exit (`cid[t+1] != cid[t]`) so combat
+        decisions get pure local fight+HP credit without noise from dying 20 floors later.
+      - Macro (combat_id < 0): GAE jumps directly from macro step to macro step, collapsing
+        intermediate combat rewards into `s_acc` so Floor 3 drafts/shops get direct Boss credit!
+    """
+    n = len(rewards)
+    adv = [0.0] * n
+    a_mu = 0.0
+    s_acc = 0.0
+    dist = 0.0
+    hv = 0.0
+    ha = 0.0
+    hm = False
+    k_mu = gamma * lam_micro
+
+    for t in reversed(range(n)):
+        cid = combat_ids[t]
+        is_micro = cid >= 0
+        next_v = values[t + 1] if t + 1 < n else 0.0
+        delta = rewards[t] + gamma * next_v - values[t]
+        cont = is_micro and (t + 1 < n) and (combat_ids[t + 1] == cid)
+        a_mu = delta + (k_mu * a_mu if cont else 0.0)
+
+        if not is_micro:
+            k = 1.0 + dist
+            disc = gamma ** k
+            a_mac = rewards[t] + gamma * s_acc + disc * hv - values[t] + (disc * lam_macro * ha if hm else 0.0)
+            adv[t] = a_mac
+            s_acc = 0.0
+            dist = 0.0
+            hv = values[t]
+            ha = a_mac
+            hm = True
+        else:
+            adv[t] = a_mu
+            s_acc = rewards[t] + gamma * s_acc
+            dist += 1.0
+
+    returns = [adv[t] + values[t] for t in range(n)]
+    return adv, returns
+
+
 class _SlotState:
     __slots__ = (
         "env", "active", "seed", "ascension", "restarted_fdr", "state",

@@ -31,7 +31,7 @@ except ImportError:
 from .env import Sts2HeadlessEnv
 from .metadata import GameMetadata
 from .entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward
-from .vec_env import compute_gae
+from .vec_env import compute_gae, compute_macro_micro_gae
 from .entity_vocab import EntityVocab
 
 OBS_TENSOR_KEYS = (
@@ -51,7 +51,7 @@ UINT8_KEYS = {"card_zones", "act_types", "act_ent_kinds"}
 BOOL_KEYS = {"act_mask"}
 FLOAT16_KEYS = {
     "g_num", "g_v5", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
-    "relic_feats", "potion_feats", "act_feats", "act_v5", "y_aux",
+    "relic_feats", "potion_feats", "act_feats", "act_v5", "y_aux", "hp_post", "hp_mask",
 }
 FLOAT32_KEYS = {"logp", "v", "adv", "ret", "ep_ret"}
 
@@ -76,7 +76,7 @@ def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
 def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
     if not transitions:
         return {}
-    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "pair_gid", "ep_ret"]
+    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "hp_post", "hp_mask", "pair_gid", "ep_ret"]
     if np is None:
         return {k: [t[k] for t in transitions] for k in all_keys}
     out: dict[str, Any] = {}
@@ -100,7 +100,7 @@ class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
-        "in_combat_prev", "last_saved_floor", "latest_save_json", "tmp_save",
+        "in_combat_prev", "combat_seq", "last_saved_floor", "latest_save_json", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
         "tel",
     )
@@ -120,6 +120,7 @@ class _WorkerSlot:
         self.prev_act = 0
         self.prev_room_type = "Monster"
         self.in_combat_prev = False
+        self.combat_seq = 0
         self.last_saved_floor = -1
         self.latest_save_json: str | None = None
         self.tmp_save = Path(f"/tmp/sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json")
@@ -248,7 +249,10 @@ def _worker_main(
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
 
-                if dec == "combat_play":
+                in_combat_now = (dec == "combat_play") or bool(sl.state.get("in_combat") or sl.state.get("hand"))
+                if in_combat_now:
+                    if not sl.in_combat_prev:
+                        sl.combat_seq += 1
                     sl.in_combat_prev = True
                     sl.prev_room_type = cur_room
                 elif sl.in_combat_prev:
@@ -295,6 +299,7 @@ def _worker_main(
         sl.prev_act = 0
         sl.prev_room_type = "Monster"
         sl.in_combat_prev = False
+        sl.combat_seq = 0
         sl.last_saved_floor = -1
         sl.latest_save_json = None
         sl.restarted_fdr = False
@@ -375,6 +380,34 @@ def _worker_main(
 
                     if record_transitions and sl.ep_steps:
                         sl.ep_steps[-1]["r"] += 12.0 if victory else -0.50
+                        # v6.0 Strict Potential-Based HP Shaping (Ng, Harada & Russell 1999):
+                        # Phi(s) = 0.35 * hp_frac (Phi(TERMINAL) = 0.0) -> telescopes to -Phi(s_0),
+                        # preserving exact return scale [-0.5, +17] while giving combat steps immediate HP credit!
+                        gamma_v6 = 0.9995
+                        hp_pot_coef = 0.35
+                        n_ep = len(sl.ep_steps)
+                        for ti in range(n_ep):
+                            phi_cur = hp_pot_coef * sl.ep_steps[ti]["hp_frac"]
+                            phi_nxt = (hp_pot_coef * sl.ep_steps[ti + 1]["hp_frac"]) if (ti + 1 < n_ep) else 0.0
+                            sl.ep_steps[ti]["r"] += gamma_v6 * phi_nxt - phi_cur
+
+                        # v6.0 Post-Combat HP auxiliary targets (for combat steps only)
+                        next_hp_after: float | None = None
+                        for ti in range(n_ep - 1, -1, -1):
+                            cid_i = sl.ep_steps[ti]["cid"]
+                            if cid_i < 0:
+                                sl.ep_steps[ti]["hp_post"] = 0.0
+                                sl.ep_steps[ti]["hp_mask"] = 0.0
+                                next_hp_after = sl.ep_steps[ti]["hp_frac"]
+                            else:
+                                if ti + 1 == n_ep:
+                                    # Episode ended inside this combat: 0.0 on death, last hp on victory
+                                    next_hp_after = sl.ep_steps[ti]["hp_frac"] if victory else 0.0
+                                elif sl.ep_steps[ti + 1]["cid"] != cid_i:
+                                    next_hp_after = sl.ep_steps[ti + 1]["hp_frac"]
+                                sl.ep_steps[ti]["hp_post"] = float(next_hp_after if next_hp_after is not None else 0.0)
+                                sl.ep_steps[ti]["hp_mask"] = 1.0
+
                         y_aux = [
                             1.0 if victory else 0.0,
                             1.0 if (act >= 2 or victory) else 0.0,
@@ -385,9 +418,13 @@ def _worker_main(
                         ep_ret_val = float(sum(t["r"] for t in sl.ep_steps))
                         ep_pgid = 0 if sl.restarted_fdr else int(sl.pair_gid)
                         if mode == "ppo_train":
-                            advs, rets = compute_gae(
-                                [t["r"] for t in sl.ep_steps], [t["v"] for t in sl.ep_steps],
-                                gamma=0.999, lam=0.98,
+                            advs, rets = compute_macro_micro_gae(
+                                [t["r"] for t in sl.ep_steps],
+                                [t["v"] for t in sl.ep_steps],
+                                [t["cid"] for t in sl.ep_steps],
+                                gamma=gamma_v6,
+                                lam_micro=0.96,
+                                lam_macro=0.99,
                             )
                             for t, adv, ret in zip(sl.ep_steps, advs, rets):
                                 t["adv"] = adv
@@ -398,7 +435,7 @@ def _worker_main(
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
-                                ret = t["r"] + 0.999 * ret
+                                ret = t["r"] + gamma_v6 * ret
                                 t["ret"] = ret
                                 t["adv"] = 0.0
                                 t["y_aux"] = y_aux
@@ -499,6 +536,8 @@ def _worker_main(
                         rec["logp"] = logp
                         rec["v"] = val
                         rec["r"] = r_step
+                        rec["cid"] = sl.combat_seq if obs["g_num"][22] > 0.5 else -1
+                        rec["hp_frac"] = float(min(1.0, max(0.0, obs["g_num"][0])))
                         sl.ep_steps.append(rec)
                     step_tasks.append((sl, cmd, act_args))
 
@@ -710,16 +749,13 @@ class MultiProcSts2Pool:
                             gid_stats[g_val] = (m_r, s_r)
                     if gid_stats:
                         adv_std = max(1e-6, float(np.std(adv_arr)))
-                        # v5.02 Macro-Only Seed-Paired GRPO:
-                        # Apply within-seed relative advantage ONLY to macro decisions (g_num[:, 29] < 0.5, i.e.
-                        # non-combat: rest_site/shop/card_reward/map/event/card_select). Keep combat_play 100% pure
-                        # local GAE so episode-level flat residuals never pollute tactical plays or wasted_end_turn!
-                        is_macro_step = merged_tr["g_num"][:, 29] < 0.5
+                        # v6.0 Light Macro-Only Seed-Paired GRPO (complements macro_micro GAE with 0.20 variance reduction):
+                        is_macro_step = merged_tr["g_num"][:, 22] < 0.5
                         for g_val, (m_r, s_r) in gid_stats.items():
                             mask = (pgids == g_val) & is_macro_step
                             if np.any(mask):
                                 rel = np.clip((ep_rets[mask] - m_r) / s_r, -2.5, 2.5) * adv_std
-                                adv_arr[mask] = 0.65 * adv_arr[mask] + 0.35 * rel
+                                adv_arr[mask] = 0.80 * adv_arr[mask] + 0.20 * rel
                         merged_tr["adv"] = adv_arr.astype(np.float32)
             else:
                 merged_tr = {k: [x for p in packed_parts for x in p[k]] for k in all_keys}

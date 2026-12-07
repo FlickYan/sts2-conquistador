@@ -257,6 +257,56 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
     return out
 
 
+def compute_behaviour_probs(
+    logits_f: Any,
+    g_num: Any,
+    act_types: Any,
+    act_mask: Any,
+) -> tuple[Any, Any]:
+    """v6.0 Choice-Uniform Behaviour Exploration Mixture with exact PPO importance accounting.
+
+    Returns `(beh_probs, beh_log_probs)` for:
+        b(a|s) = (1 - eps_k) * pi(a|s) + eps_k * U_choice(a|s)
+    where `U_choice` distributes `eps_k` equally across distinct legal `act_types` (e.g. shop
+    categories) and uniformly within each category. On combat steps (`eps_k = 0`) or single-action
+    states (`n_legal <= 1`), `b == pi` identically.
+    """
+    import torch
+
+    mask_f = act_mask.float()
+    masked_logits = logits_f.masked_fill(~act_mask, -1e9)
+    pi = torch.softmax(masked_logits, dim=-1) * mask_f
+    pi = pi / pi.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+
+    # Per-decision-kind exploration epsilon from g_num[:, 29..35]
+    # 29=combat(0.0), 30=card_reward(0.025), 31=map(0.015), 32=rest_site(0.030),
+    # 33=shop(0.030), 34=event(0.020), 35=card_select(0.015, out-of-combat only)
+    in_combat = g_num[:, 22] > 0.5
+    eps = (
+        0.025 * (g_num[:, 30] > 0.5).float()
+        + 0.015 * (g_num[:, 31] > 0.5).float()
+        + 0.030 * (g_num[:, 32] > 0.5).float()
+        + 0.030 * (g_num[:, 33] > 0.5).float()
+        + 0.020 * (g_num[:, 34] > 0.5).float()
+        + 0.015 * ((g_num[:, 35] > 0.5) & (~in_combat)).float()
+    )
+    has_choice = (mask_f.sum(dim=-1) > 1.5).float()
+    eps = (eps * has_choice).unsqueeze(-1)
+
+    n_act_types = 24
+    at_clamped = act_types.clamp(0, n_act_types - 1)
+    type_counts = torch.zeros((act_types.shape[0], n_act_types), device=logits_f.device, dtype=torch.float32)
+    type_counts.scatter_add_(1, at_clamped, mask_f)
+    n_distinct_types = (type_counts > 0.5).float().sum(dim=-1, keepdim=True).clamp(min=1.0)
+    per_act_type_cnt = type_counts.gather(1, at_clamped).clamp(min=1.0)
+    u_choice = mask_f / (n_distinct_types * per_act_type_cnt)
+
+    beh_p = ((1.0 - eps) * pi + eps * u_choice) * mask_f
+    beh_p = beh_p / beh_p.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+    beh_logp = torch.log(beh_p.clamp(min=1e-8))
+    return beh_p, beh_logp
+
+
 def packed_np_to_torch_obs(packed: dict[str, Any], device: Any) -> dict[str, Any]:
     import torch
 
@@ -285,8 +335,13 @@ def train_ppo_with_kl_stop(
     combat_ent_weight: float = 0.045,
     sil_buf: EliteSilBuffer | None = None,
     sil_weight: float = 0.12,
+    ema_model: Any | None = None,
+    ema_decay: float = 0.9985,
+    rem_teach_coef: float = 0.0,
 ) -> dict[str, Any]:
-    """PPO update with Target-KL early stopping, combat Target-Entropy pull, macro anti-collapse & Elite SIL."""
+    """v6.0 PPO update: Target-KL early stop, choice-uniform exact importance sampling,
+    step-level EMA, aux post-combat HP head, fading Curse-first / Basic-equal removal teaching,
+    combat Target-Entropy pull & Elite SIL."""
     import torch
     import torch.nn as nn
     from torch.distributions import Categorical
@@ -310,7 +365,7 @@ def train_ppo_with_kl_stop(
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
     mse_none = nn.MSELoss(reduction="none")
 
-    last_pi = last_v = last_aux = last_ent = last_c_ent = last_m_ent = last_kl = last_sil = 0.0
+    last_pi = last_v = last_aux = last_hp = last_rem_t = last_ent = last_c_ent = last_m_ent = last_kl = last_sil = 0.0
     ep_done = 0
     kl_stopped = False
     non_block = device.type == "cuda"
@@ -319,7 +374,7 @@ def train_ppo_with_kl_stop(
 
     for ep in range(epochs):
         perm = torch.randperm(n)
-        pi_s = v_s = aux_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = sil_s = 0.0
+        pi_s = v_s = aux_s = hp_s = rem_t_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = sil_s = 0.0
         nb = 0
         for i in range(0, n, batch_size):
             idx = perm[i : i + batch_size]
@@ -335,16 +390,19 @@ def train_ppo_with_kl_stop(
             badv = data["adv"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
             bret = data["ret"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
             by_aux = data["y_aux"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+            has_hp_targets = ("hp_post" in data) and ("hp_mask" in data)
+            bhp_post = data["hp_post"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
+            bhp_mask = data["hp_mask"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
-                logits, val, aux_logits = model(batch)
+                logits, val, aux_logits, hp_logit = model(batch, return_hp=True)
                 logits_f = logits.float()
                 val_f = val.float()
                 aux_f = aux_logits.float()
+                hp_logit_f = hp_logit.float()
 
                 dist = Categorical(logits=logits_f)
                 ent_per = dist.entropy()
-                new_logp = dist.log_prob(ba)
 
                 # Decision-type masks from g_num[29..37]:
                 # 29=combat, 30=card_reward, 31=map, 32=rest_site, 33=shop, 34=event, 35=card_select
@@ -355,6 +413,10 @@ def train_ppo_with_kl_stop(
                 step_w = 1.0 + 3.0 * is_rest_shop + 1.0 * is_other_macro
                 step_w = step_w / step_w.mean().clamp(min=1e-6)
 
+                # v6.0 Exact importance sampling against the choice-uniform behaviour mixture b(a|s)
+                _, beh_logp_all = compute_behaviour_probs(logits_f, g, batch["act_types"], batch["act_mask"])
+                new_logp = beh_logp_all.gather(1, ba.unsqueeze(-1)).squeeze(-1)
+
                 log_ratio = (new_logp - bold).clamp(-8.0, 8.0)
                 ratio = torch.exp(log_ratio)
                 approx_kl = ((ratio - 1.0) - log_ratio).mean()
@@ -363,10 +425,6 @@ def train_ppo_with_kl_stop(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * badv
                 pi_loss = -(torch.min(surr1, surr2) * step_w).mean()
 
-                # v4.6 Combat Target-Entropy Quadratic Pull + Macro Anti-Collapse:
-                # Batch-mean quadratic pull steers combat_play entropy smoothly from ~1.03 -> 0.45 nats
-                # (so stochastic rollouts reach Act 3 & feed +5.0 wins into PPO while obvious lethal plays
-                # stay sharp and close tactical turns stay exploratory!), while keeping macro exploration alive.
                 log_p_all = torch.log_softmax(logits_f, dim=-1)
                 mask_f = batch["act_mask"].float()
                 n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
@@ -390,77 +448,40 @@ def train_ppo_with_kl_stop(
                 )
                 ent = ent_per.mean()
 
-                # v5.02 Fair Per-Action Anti-Collapse + One-Sided `remove_card` Hinge Floor:
-                # 1) Standard per-action KL(Uniform || pi) on rest/shop avoids biasing single-button `leave_room`
-                #    over 7-button `buy_card` or 3-button `buy_relic`/`buy_potion`.
-                # 2) One-sided hinge floor on `remove_card` is EXACTLY 0.0 whenever P(remove_card) >= 8.2%
-                #    (-log(p) <= 2.5), only activating if `remove_card` tries to collapse toward 0%!
-                is_shop = (g[:, 33] > 0.5).float()
+                # v6.0 Gentle `uniform_kl_by_kind` safety net (0.002-0.003; ZERO logit-distorting floor losses!)
+                # Paired with `compute_behaviour_probs` rollout exploration, this keeps every macro decision
+                # alive without distorting greedy argmax play.
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
-                ).clamp(min=0.0)
-                rs_cnt = (is_rest_shop * has_choice).sum()
-                macro_anti_collapse = (
-                    ((kl_uni_per * is_rest_shop * has_choice).sum() / rs_cnt.clamp(min=1.0)).clamp(max=6.0)
-                    if float(rs_cnt.item()) > 0.5
-                    else torch.tensor(0.0, device=device)
-                )
+                ).clamp(min=0.0, max=6.0)
+                ukl_w = (
+                    0.003 * ((g[:, 30] > 0.5) | (g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
+                    + 0.001 * ((g[:, 31] > 0.5) | (g[:, 34] > 0.5)).float()
+                ) * has_choice
+                uniform_kl_loss = (kl_uni_per * ukl_w).mean()
 
-                # v5.04 Selective & Gentle One-Sided Hinge Exploration Floors (strict No-SL economics):
-                # - ZERO forced `buy_relic` floor! Relics come naturally from Treasures/Elites/known bargains;
-                #   pure RL decides when a specific build-defining shop relic beats removal/cards/counter-potions.
-                # 1) `remove_card`: 0.0 loss whenever P(remove_card) >= 8.2% (-log(p) <= 2.5)
-                # 2) Act 2-3 `skip_card_reward`: ONLY when all-plain-common OR Act 3 deck>=22
-                #                   (act_v5[:,:,6] > 0.5 or act_v5[:,:,7] > 0.5); NEVER skips Rare/Power/Draw!
-                #                   0.0 loss whenever P(skip) >= 8.2% (-log(p) <= 2.5)
-                # 3) High-HP campfire `SMITH`: ONLY at rest_site when panto_hp_ratio >= 0.82 AND
-                #                   unupgraded non-basic cards exist; cures v5.03's 98.5%-only SMITH timidity!
-                #                   0.0 loss whenever P(SMITH) >= 12.2% (-log(p) <= 2.1)
-                probs_all = torch.softmax(logits_f, dim=-1)
+                # v6.0 Fading Out-of-Combat Removal Teaching:
+                #   Tier 0: Removable Curses (slot 6) ALWAYS first!
+                #   Tier 1: First non-curse removal is Strike (slot 8, active when unup Strikes >= 5 or > Defends)!
+                #   Tier 2: Subsequent basic removals treat {unup Strike, unup Defend} as an EQUAL pool (slot 7)!
+                # Fades linearly to 0.0 at Iter 17 so RL takes full control after warmup.
+                rem_teach_loss = torch.tensor(0.0, device=device)
                 act_v5_b = batch.get("act_v5")
-
-                rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
-                has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
-                rem_cnt = has_rem.sum()
-                if float(rem_cnt.item()) > 0.5:
-                    rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
-                    remove_floor_loss = (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0)
-                else:
-                    remove_floor_loss = torch.tensor(0.0, device=device)
-
-                is_card_rw_a23 = ((g[:, 30] > 0.5) & (g[:, 4] >= 0.55)).float()  # g[:, 4] == act / 3.0 -> Act 2/3
-                skip_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["skip_card_reward"]) & batch["act_mask"]
-                if act_v5_b is not None:
-                    # Only floor skip when Act 2-3 all-plain-common (slot 6) or Act 3 bloated deck>=22 (slot 7)
-                    skip_mask = skip_mask & ((act_v5_b[:, :, 6] > 0.5) | (act_v5_b[:, :, 7] > 0.5))
-                has_skip_a23 = skip_mask.any(dim=-1).float() * is_card_rw_a23 * has_choice
-                skip_cnt = has_skip_a23.sum()
-                if float(skip_cnt.item()) > 0.5:
-                    skip_p = (probs_all * skip_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    skip_hinge = ((-torch.log(skip_p)) - 2.5).clamp(min=0.0, max=4.0)
-                    skip_a23_floor_loss = (skip_hinge * has_skip_a23).sum() / skip_cnt.clamp(min=1.0)
-                else:
-                    skip_a23_floor_loss = torch.tensor(0.0, device=device)
-
-                is_rest = (g[:, 32] > 0.5).float()
-                smith_mask = (
-                    (batch["act_types"] == ACTION_TYPE_TO_IDX["rest_option"])
-                    & (batch["act_feats"][:, :, 1] > 0.5)  # SMITH one-hot in act_feats[:, :, 1]
-                    & batch["act_mask"]
-                )
-                if act_v5_b is not None:
-                    # Only floor SMITH when panto_hp_ratio >= 0.82 (slot 3) AND unupgraded non-basic cards > 0 (slot 1)
-                    smith_mask = smith_mask & (act_v5_b[:, :, 3] >= 0.82) & (act_v5_b[:, :, 1] > 0.01)
-                has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
-                smith_cnt = has_smith_hi.sum()
-                if float(smith_cnt.item()) > 0.5:
-                    smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    smith_hinge = ((-torch.log(smith_p)) - 2.1).clamp(min=0.0, max=4.0)
-                    smith_floor_loss = (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0)
-                else:
-                    smith_floor_loss = torch.tensor(0.0, device=device)
+                if rem_teach_coef > 0.0 and act_v5_b is not None:
+                    is_ooc_rem = (act_v5_b[:, :, 5] > 0.5) & batch["act_mask"]
+                    curse_m = (act_v5_b[:, :, 6] > 0.5) & is_ooc_rem
+                    first_strike_m = (act_v5_b[:, :, 8] > 0.5) & is_ooc_rem
+                    basic_m = (act_v5_b[:, :, 7] > 0.5) & is_ooc_rem
+                    has_curse = curse_m.any(dim=-1, keepdim=True)
+                    has_first_strike = first_strike_m.any(dim=-1, keepdim=True)
+                    tgt_m = torch.where(has_curse, curse_m, torch.where(has_first_strike, first_strike_m, basic_m))
+                    valid_rem = tgt_m.any(dim=-1).float() * has_choice
+                    rem_t_cnt = valid_rem.sum()
+                    if float(rem_t_cnt.item()) > 0.5:
+                        probs_all = torch.softmax(logits_f, dim=-1)
+                        tgt_p = (probs_all * tgt_m.float()).sum(dim=-1).clamp(min=1e-6)
+                        rem_teach_loss = ((-torch.log(tgt_p)) * valid_rem).sum() / rem_t_cnt.clamp(min=1.0)
 
                 v_loss = huber(val_f, bret)
 
@@ -474,6 +495,13 @@ def train_ppo_with_kl_stop(
                     )
                     * w_aux
                 ).mean()
+
+                # v6.0 Zero-Shock Post-Combat HP Auxiliary Loss (sharpens combat damage/block valuation)
+                hp_loss = torch.tensor(0.0, device=device)
+                if bhp_post is not None and bhp_mask is not None:
+                    hp_cnt = bhp_mask.sum()
+                    if float(hp_cnt.item()) > 0.5:
+                        hp_loss = (mse_none(torch.sigmoid(hp_logit_f), bhp_post) * bhp_mask).sum() / hp_cnt.clamp(min=1.0)
 
                 kl_pen = torch.tensor(0.0, device=device)
                 if ref_model is not None:
@@ -513,12 +541,11 @@ def train_ppo_with_kl_stop(
                     pi_loss
                     + 0.5 * v_loss
                     + 0.35 * aux_loss
+                    + 0.15 * hp_loss
                     + combat_ent_pen
                     - ent_coef * macro_ent
-                    + 0.020 * macro_anti_collapse
-                    + 0.008 * remove_floor_loss
-                    + 0.004 * skip_a23_floor_loss
-                    + 0.005 * smith_floor_loss
+                    + uniform_kl_loss
+                    + rem_teach_coef * rem_teach_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )
@@ -528,9 +555,16 @@ def train_ppo_with_kl_stop(
             nn.utils.clip_grad_norm_(model.parameters(), 0.5)
             opt.step()
 
+            if ema_model is not None:
+                with torch.no_grad():
+                    for p_ema, p_src in zip(ema_model.parameters(), model.parameters()):
+                        p_ema.lerp_(p_src, 1.0 - ema_decay)
+
             pi_s += float(pi_loss.item())
             v_s += float(v_loss.item())
             aux_s += float(aux_loss.item())
+            hp_s += float(hp_loss.item())
+            rem_t_s += float(rem_teach_loss.item())
             ent_s += float(ent.item())
             c_ent_s += float(combat_ent.item())
             m_ent_s += float(macro_ent.item())
@@ -547,6 +581,8 @@ def train_ppo_with_kl_stop(
         last_pi = pi_s / max(1, nb)
         last_v = v_s / max(1, nb)
         last_aux = aux_s / max(1, nb)
+        last_hp = hp_s / max(1, nb)
+        last_rem_t = rem_t_s / max(1, nb)
         last_ent = ent_s / max(1, nb)
         last_c_ent = c_ent_s / max(1, nb)
         last_m_ent = m_ent_s / max(1, nb)
@@ -571,6 +607,8 @@ def train_ppo_with_kl_stop(
         "pi_loss": round(last_pi, 4),
         "v_loss": round(last_v, 4),
         "aux_loss": round(last_aux, 4),
+        "hp_loss": round(last_hp, 4),
+        "rem_teach": round(last_rem_t, 4),
         "entropy": round(last_ent, 4),
         "combat_ent": round(last_c_ent, 4),
         "macro_ent": round(last_m_ent, 4),
@@ -681,9 +719,13 @@ def run_v4_training(
         ).to(device)
         load_v4_state_dict_compat(model, payload["state_dict"])
         model.eval()
+        ema_model = copy.deepcopy(model).eval()
+        if "ema_state_dict" in payload:
+            load_v4_state_dict_compat(ema_model, payload["ema_state_dict"])
+            ema_model.eval()
         print(
             f"[AUTO-RESUME] Resumed {run_tag}_{stage} from iter {start_iter - 1} "
-            f"(best={best_score:.2f}, lr={cur_lr:.6f}, fdr={fdr_enabled})",
+            f"(best={best_score:.2f}, lr={cur_lr:.6f}, fdr={fdr_enabled}, ema={'loaded' if 'ema_state_dict' in payload else 'cloned'})",
             flush=True,
         )
     elif init_ckpt:
@@ -709,6 +751,7 @@ def run_v4_training(
             torch.nn.init.zeros_(model.value_head.bias)
             print("[INIT] Reset value_head for new reward scale!", flush=True)
         model.eval()
+        ema_model = copy.deepcopy(model).eval()
         print(f"[INIT] Loaded init_ckpt={init_p}", flush=True)
     else:
         model = Sts2UnifiedEntityAgent(
@@ -719,7 +762,11 @@ def run_v4_training(
             ff_dim=512,
         ).to(device)
         model.eval()
+        ema_model = copy.deepcopy(model).eval()
         print("[INIT] Fresh Pure-PPO from scratch", flush=True)
+
+    for p_ema in ema_model.parameters():
+        p_ema.requires_grad_(False)
 
     n_params = sum(p.numel() for p in model.parameters())
     print(
@@ -728,16 +775,26 @@ def run_v4_training(
         flush=True,
     )
 
-    def make_gpu_fn(deterministic: bool):
+    def make_gpu_fn(deterministic: bool, use_ema: bool = False):
+        net = ema_model if use_ema else model
+
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
             with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 batch = packed_np_to_torch_obs(packed_obs, device)
-                logits, vals, _ = model(batch)
+                logits, vals, _ = net(batch)
                 logits_f = logits.float()
-                dist = Categorical(logits=logits_f)
-                aids_t = logits_f.argmax(dim=-1) if deterministic else dist.sample()
-                logps_t = dist.log_prob(aids_t)
+                if deterministic:
+                    aids_t = logits_f.argmax(dim=-1)
+                    logps_t = Categorical(logits=logits_f).log_prob(aids_t)
+                else:
+                    # v6.0 Choice-Uniform Behaviour Exploration Mixture (exact importance sampling in learner!)
+                    beh_p, beh_logp = compute_behaviour_probs(
+                        logits_f, batch["g_num"], batch["act_types"], batch["act_mask"]
+                    )
+                    aids_t = Categorical(probs=beh_p).sample()
+                    logps_t = beh_logp.gather(1, aids_t.unsqueeze(-1)).squeeze(-1)
             return aids_t.cpu().tolist(), logps_t.cpu().tolist(), vals.float().cpu().tolist()
+
         return _fn
 
     def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> float:
@@ -871,6 +928,8 @@ def run_v4_training(
                     flush=True,
                 )
 
+            # v6.0 Fading 16-iter Curse-First / Basic-Equal Removal Teaching (fades linearly to 0.0 at IT17)
+            rem_teach_coef = 0.03 * max(0.0, 1.0 - (it - 1) / 16.0)
             metrics = train_ppo_with_kl_stop(
                 model=model,
                 packed_tr=packed_tr,
@@ -887,8 +946,11 @@ def run_v4_training(
                 combat_ent_weight=0.14,
                 sil_buf=sil_buf,
                 sil_weight=0.02,
+                ema_model=ema_model,
+                ema_decay=0.9985,
+                rem_teach_coef=rem_teach_coef,
             )
-            print(f"[{device.type.upper()} V4 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
+            print(f"[{device.type.upper()} V6 PPO Iter {it}] {json.dumps(metrics, ensure_ascii=False)}", flush=True)
             del packed_tr, res
             gc.collect()
 
@@ -901,14 +963,19 @@ def run_v4_training(
                 cur_lr = min(lr_cap, cur_lr * 1.08)
             cur_lr = max(lr_floor, min(lr_cap, cur_lr))
 
-            save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
+            ema_sd_cpu = {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}
+            save_v4_checkpoint(
+                latest_ckpt,
+                model,
+                vocab,
+                extra={"stage": stage, "iter": it, "metrics": metrics, "ema_state_dict": ema_sd_cpu},
+            )
             do_eval = (it % eval_every == 0) or (it == iters)
             if do_eval or it % 4 == 0:
                 sil_buf.save()
             dirty_since_hf_push = True
 
-            # Strict No-SL Held-Out Eval (v4.9: close train_pool first so eval_pool NEVER fights 16 .NET procs
-            # on 4 Kaggle vCPUs and .NET RSS memory resets cleanly every 4 iters!)
+            # Strict No-SL Held-Out Eval using EMA weights (v6.0 smooth greedy evaluation!)
             eval_rec: dict[str, Any] = {"iter": it, "stage": stage, "metrics": metrics}
             if do_eval:
                 if train_pool is not None:
@@ -927,14 +994,14 @@ def run_v4_training(
                 ) as eval_pool:
                     e_res = eval_pool.run_batch(
                         jobs=eval_jobs,
-                        gpu_batch_fn=make_gpu_fn(deterministic=True),
+                        gpu_batch_fn=make_gpu_fn(deterministic=True, use_ema=True),
                         record_transitions=False,
                         mode="eval",
                         character=character,
                         seed_rng=9000 + it,
                     )
                 e_s = time.perf_counter() - t_e
-                print(f"[V4 PPO{it} Eval] {len(e_res['summaries'])} held-out runs in {e_s:.1f}s", flush=True)
+                print(f"[V6 PPO{it} EMA Eval] {len(e_res['summaries'])} held-out runs in {e_s:.1f}s", flush=True)
                 sa0 = summarize_runs([s for s in e_res["summaries"] if s["ascension"] == 0], f"{run_tag.upper()} PPO{it} HELD-OUT A0 (Strict No-SL)")
                 sa10 = summarize_runs([s for s in e_res["summaries"] if s["ascension"] == 10], f"{run_tag.upper()} PPO{it} HELD-OUT A10 (Strict No-SL)")
 
@@ -948,15 +1015,24 @@ def run_v4_training(
                     print(f"[WARN] Ignoring abnormal infra-glitch eval (avg_floor={sa0['avg_floor']})", flush=True)
                 elif sc >= best_score:
                     best_score = sc
-                    save_v4_checkpoint(best_ckpt, model, vocab, extra={"stage": stage, "iter": it, "score": sc, "a0": sa0, "a10": sa10})
+                    # Save EMA weights directly as best_ckpt's `state_dict` so diagnose/export/warm-start use EMA seamlessly!
+                    save_v4_checkpoint(best_ckpt, ema_model, vocab, extra={"stage": stage, "iter": it, "score": sc, "a0": sa0, "a10": sa10, "is_ema": True})
                     gated = "new_best"
                 elif best_ckpt.exists() and best_score > 300.0 and sc < 0.50 * best_score and sa0["act2_pct"] < 60.0:
-                    # Catastrophic-eval safety net: roll back to best_ckpt and damp LR so one outlier iter never wastes GPU time
+                    # Catastrophic-eval safety net: roll back both raw & EMA to best_ckpt and damp LR
                     rb = torch.load(best_ckpt, map_location=device, weights_only=True)
                     load_v4_state_dict_compat(model, rb["state_dict"])
+                    load_v4_state_dict_compat(ema_model, rb["state_dict"])
                     model.eval()
-                    cur_lr = max(2.0e-5, cur_lr * 0.70)
-                    save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics, "rollback": True})
+                    ema_model.eval()
+                    cur_lr = max(1.2e-5, cur_lr * 0.70)
+                    ema_sd_cpu = {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}
+                    save_v4_checkpoint(
+                        latest_ckpt,
+                        model,
+                        vocab,
+                        extra={"stage": stage, "iter": it, "metrics": metrics, "rollback": True, "ema_state_dict": ema_sd_cpu},
+                    )
                     gated = "rollback_to_best"
                     print(
                         f"[ROLLBACK] Catastrophic drop detected (score={sc:.2f}, act2={sa0['act2_pct']}%) -> restored {best_ckpt.name}, lr={cur_lr:.6f}",

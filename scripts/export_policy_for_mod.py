@@ -49,7 +49,7 @@ def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None
     import torch
 
     payload = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    sd: dict[str, torch.Tensor] = payload["state_dict"]
+    sd: dict[str, torch.Tensor] = payload.get("ema_state_dict") or payload["state_dict"]
     cfg: dict[str, Any] = payload["config"]
     vocab: dict[str, dict[str, int]] = payload["vocab"]
 

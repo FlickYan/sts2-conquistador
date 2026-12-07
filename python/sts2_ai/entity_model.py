@@ -183,6 +183,10 @@ if nn is not None:
             )
             self.value_head = nn.Linear(d_model, 1)
             self.aux_head = nn.Linear(d_model, 5)  # [win, act1, act2, act3, progress]
+            # v6.0 Zero-Shock Post-Combat HP Auxiliary Head (predicts post-combat hp_frac on combat steps)
+            self.aux_hp_head = nn.Linear(d_model, 1)
+            nn.init.zeros_(self.aux_hp_head.weight)
+            nn.init.zeros_(self.aux_hp_head.bias)
 
         def _embed_action_primary(
             self, ent_kinds: torch.Tensor, ent_ids: torch.Tensor
@@ -217,7 +221,11 @@ if nn is not None:
 
             return out
 
-        def forward(self, batch: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        def forward(
+            self,
+            batch: dict[str, torch.Tensor],
+            return_hp: bool = False,
+        ) -> tuple[Any, ...]:
             g_num = batch["g_num"]                 # [B, 44]
             char_id = batch["char_id"]             # [B]
             card_ids = batch["card_ids"]           # [B, 48]
@@ -366,6 +374,9 @@ if nn is not None:
             c_hid = self.critic_trunk(torch.cat([g_out, mean_out + self.critic_pool_gate * c_pool.squeeze(1)], dim=-1))
             value = self.value_head(c_hid).squeeze(-1)
             aux_logits = self.aux_head(c_hid)
+            if return_hp:
+                hp_logit = self.aux_hp_head(c_hid).squeeze(-1)
+                return logits, value, aux_logits, hp_logit
             return logits, value, aux_logits
 
         def act_single(
