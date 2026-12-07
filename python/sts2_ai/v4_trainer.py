@@ -213,10 +213,16 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
         r_hl = sum(int(t.get("rest_heal", 0)) for t in tels)
         et_all = sum(int(t.get("end_turns", 0)) for t in tels)
         et_wst = sum(int(t.get("wasted_et", 0)) for t in tels)
+        c_pk = sum(int(t.get("card_pick", 0)) for t in tels)
+        c_sk = sum(int(t.get("card_skip", 0)) for t in tels)
+        c_pk23 = sum(int(t.get("card_pick_a23", 0)) for t in tels)
+        c_sk23 = sum(int(t.get("card_skip_a23", 0)) for t in tels)
         death_golds = [int(s["tel"].get("last_gold", 0)) for s in summaries if not s["victory"] and isinstance(s.get("tel"), dict)]
         avg_gold = round(sum(death_golds) / max(1, len(death_golds)), 1)
         smith_pct = round(r_sm / max(1, r_sm + r_hl) * 100.0, 1)
         wasted_pct = round(et_wst / max(1, et_all) * 100.0, 2)
+        skip_pct = round(c_sk / max(1, c_pk + c_sk) * 100.0, 1)
+        skip_a23_pct = round(c_sk23 / max(1, c_pk23 + c_sk23) * 100.0, 1)
         beh = {
             "shop_rem": s_rem,
             "shop_rel": s_rel,
@@ -227,6 +233,8 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
             "smith": r_sm,
             "heal": r_hl,
             "smith_pct": smith_pct,
+            "skip_pct": skip_pct,
+            "skip_a23_pct": skip_a23_pct,
             "wasted_et_pct": wasted_pct,
         }
         out["behavior"] = beh
@@ -237,6 +245,8 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
                 alerts.append(f"SHOP_BUY_COLLAPSE(buys/run={buys_per_run:.2f}, gold={avg_gold})")
             if s_rem == 0:
                 alerts.append("SHOP_ZERO_REMOVAL")
+            if s_rel / max(1, len(summaries)) < 0.25:
+                alerts.append(f"LOW_SHOP_RELICS({s_rel}/{len(summaries)})")
             if wasted_pct > 3.5:
                 alerts.append(f"HIGH_WASTED_ET({wasted_pct}%)")
         print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
@@ -397,16 +407,43 @@ def train_ppo_with_kl_stop(
                     else torch.tensor(0.0, device=device)
                 )
 
+                # v5.03 One-Sided Hinge Exploration Floors (ZERO distortion above threshold!):
+                # 1) `remove_card` floor: 0.0 loss whenever P(remove_card) >= 8.2% (-log(p) <= 2.5)
+                # 2) `buy_relic` floor:   0.0 loss whenever sum P(buy_relic) >= 12.2% (-log(p) <= 2.1)
+                # 3) Act 2-3 `skip_card_reward` floor: 0.0 loss in Act 1 (freely take Act 1 frontload!),
+                #    and 0.0 loss in Act 2/3 whenever P(skip_card_reward) >= 13.5% (-log(p) <= 2.0)!
+                probs_all = torch.softmax(logits_f, dim=-1)
+
                 rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
                 has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
                 rem_cnt = has_rem.sum()
                 if float(rem_cnt.item()) > 0.5:
-                    probs_all = torch.softmax(logits_f, dim=-1)
                     rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
                     rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
                     remove_floor_loss = (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0)
                 else:
                     remove_floor_loss = torch.tensor(0.0, device=device)
+
+                rel_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["buy_relic"]) & batch["act_mask"]
+                has_rel = rel_mask.any(dim=-1).float() * is_shop * has_choice
+                rel_cnt = has_rel.sum()
+                if float(rel_cnt.item()) > 0.5:
+                    rel_p = (probs_all * rel_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    rel_hinge = ((-torch.log(rel_p)) - 2.1).clamp(min=0.0, max=4.0)
+                    relic_floor_loss = (rel_hinge * has_rel).sum() / rel_cnt.clamp(min=1.0)
+                else:
+                    relic_floor_loss = torch.tensor(0.0, device=device)
+
+                is_card_rw_a23 = ((g[:, 30] > 0.5) & (g[:, 4] >= 0.55)).float()  # g[:, 4] == act / 3.0 -> Act 2/3
+                skip_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["skip_card_reward"]) & batch["act_mask"]
+                has_skip_a23 = skip_mask.any(dim=-1).float() * is_card_rw_a23 * has_choice
+                skip_cnt = has_skip_a23.sum()
+                if float(skip_cnt.item()) > 0.5:
+                    skip_p = (probs_all * skip_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    skip_hinge = ((-torch.log(skip_p)) - 2.0).clamp(min=0.0, max=4.0)
+                    skip_a23_floor_loss = (skip_hinge * has_skip_a23).sum() / skip_cnt.clamp(min=1.0)
+                else:
+                    skip_a23_floor_loss = torch.tensor(0.0, device=device)
 
                 v_loss = huber(val_f, bret)
 
@@ -463,6 +500,8 @@ def train_ppo_with_kl_stop(
                     - ent_coef * macro_ent
                     + 0.020 * macro_anti_collapse
                     + 0.012 * remove_floor_loss
+                    + 0.014 * relic_floor_loss
+                    + 0.012 * skip_a23_floor_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )

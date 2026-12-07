@@ -307,6 +307,7 @@ def _worker_main(
         sl.tel = {
             "shop_rem": 0, "shop_rel": 0, "shop_pot": 0, "shop_card": 0, "shop_leave": 0,
             "rest_smith": 0, "rest_heal": 0, "end_turns": 0, "wasted_et": 0, "last_gold": 0,
+            "card_pick": 0, "card_skip": 0, "card_pick_a23": 0, "card_skip_a23": 0,
         }
         try:
             # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
@@ -471,6 +472,16 @@ def _worker_main(
                             sl.tel["rest_smith"] += 1
                         elif oid_c == "HEAL":
                             sl.tel["rest_heal"] += 1
+                    elif dec_now == "card_reward":
+                        is_a23 = int((sl.state.get("context") or {}).get("act", sl.state.get("act", 1))) >= 2
+                        if cmd == "skip_card_reward":
+                            sl.tel["card_skip"] += 1
+                            if is_a23:
+                                sl.tel["card_skip_a23"] += 1
+                        elif cmd == "select_card_reward":
+                            sl.tel["card_pick"] += 1
+                            if is_a23:
+                                sl.tel["card_pick_a23"] += 1
                     elif dec_now == "combat_play" and cmd == "end_turn":
                         sl.tel["end_turns"] += 1
                         if obs["act_feats"][aid][1] > 0.5:

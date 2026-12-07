@@ -317,6 +317,8 @@ def _compute_v5_context(
     assert len(g_v5) == G_V5_DIM
 
     info = {
+        "act": float(ctx.get("act", state.get("act", 1))),
+        "deck_len": len(deck),
         "hp": hp,
         "max_hp": max_hp,
         "hp_ratio": hp / max_hp,
@@ -429,8 +431,24 @@ def _build_act_v5_rows(
             elif cmd == "buy_relic" and args:
                 r = rels_by_idx.get(int(args.get("relic_index", -1))) or {}
                 rid = str(r.get("id") or "").upper()
+                rcost = float(r.get("cost", 150))
+                rm = meta.relics.get(str(r.get("id") or "")) or {}
+                rrar = str(rm.get("rarity", ""))
+                rar_v = 1.0 if rrar in ("Rare", "Shop", "Boss") else (0.55 if rrar == "Uncommon" else 0.25)
                 is_fake_trap = 1.0 if ("FAKE_SNECKO_EYE" in rid or "FAKE_MERCHANTS_RUG" in rid) else 0.0
-                out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, is_fake_trap, 0.0, 0.0, 0.0]
+                act_v = v5_info["act"]
+                out[ai] = [
+                    rar_v,
+                    min(max(0.0, gold - rcost), 300.0) / 300.0,
+                    1.0 if act_v <= 2.0 else 0.5,
+                    1.0 if rcost <= 180.0 else 0.0,
+                    0.0 if is_fake_trap > 0.5 else 1.0,
+                    0.0,
+                    has_maw,
+                    0.0,
+                    is_fake_trap,
+                    0.0, 0.0, 0.0,
+                ]
             elif cmd == "buy_card" and args:
                 c = cards_by_idx.get(int(args.get("card_index", -1))) or {}
                 cf = meta.get_card(str(c.get("id") or ""))
@@ -444,8 +462,11 @@ def _build_act_v5_rows(
     elif dec == "card_reward":
         cards = state.get("cards") or []
         cards_by_idx = {int(c.get("index", i)): c for i, c in enumerate(cards)}
+        act_v = v5_info["act"]
+        deck_len = v5_info["deck_len"]
         max_rar = 0.0
         any_pd = 0.0
+        all_plain_common = 1.0 if cards else 0.0
         for c in cards:
             cf = meta.get_card(str(c.get("id") or ""))
             if cf:
@@ -454,13 +475,26 @@ def _build_act_v5_rows(
                     max_rar = rv
                 if cf.card_type == "Power" or cf.draw > 0:
                     any_pd = 1.0
+                if cf.rarity != "Common" or cf.card_type == "Power" or cf.draw > 0:
+                    all_plain_common = 0.0
         for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
             if cmd == "skip_card_reward":
-                out[ai] = [v5_info["deck_bloat"], v5_info["basic_ratio"], max_rar, any_pd, v5_info["has_paels_wing"], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                out[ai] = [
+                    v5_info["deck_bloat"],
+                    v5_info["basic_ratio"],
+                    max_rar,
+                    any_pd,
+                    v5_info["has_paels_wing"],
+                    act_v / 3.0,
+                    1.0 if (act_v >= 2.0 and all_plain_common > 0.5) else 0.0,
+                    1.0 if (act_v >= 3.0 and deck_len >= 22) else 0.0,
+                    0.0, 0.0, 0.0, 0.0,
+                ]
             elif cmd == "select_card_reward" and args:
                 c = cards_by_idx.get(int(args.get("card_index", -1))) or {}
                 cf = meta.get_card(str(c.get("id") or ""))
                 if cf:
+                    is_plain_com = 1.0 if (cf.rarity == "Common" and cf.card_type != "Power" and cf.draw == 0) else 0.0
                     out[ai] = [
                         1.0 if cf.card_type == "Power" else 0.0,
                         1.0 if cf.draw > 0 else 0.0,
@@ -468,7 +502,10 @@ def _build_act_v5_rows(
                         1.0 if cf.is_aoe else 0.0,
                         v5_info["deck_bloat"],
                         v5_info["basic_ratio"],
-                        0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                        is_plain_com,
+                        act_v / 3.0,
+                        1.0 if c.get("upgraded") else 0.0,
+                        0.0, 0.0, 0.0,
                     ]
 
     elif dec in ("combat_play", "card_select"):
