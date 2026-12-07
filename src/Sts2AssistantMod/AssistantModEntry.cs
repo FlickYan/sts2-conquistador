@@ -61,7 +61,9 @@ public static class AssistantModEntry
         var labelsPath = Path.Combine(_modDir, "rating_labels.json");
         var ancientRulesPath = Path.Combine(_modDir, "ancient_rules.json");
         var bossRulesPath = Path.Combine(_modDir, "boss_counter_rules.json");
-        var v4WeightsPath = Path.Combine(_modDir, "v4_policy.sts2w");
+        var policyWeightsPath = Path.Combine(_modDir, "policy.sts2w");
+        if (!File.Exists(policyWeightsPath))
+            policyWeightsPath = Path.Combine(_modDir, "v4_policy.sts2w");
         var weightsPath = Path.Combine(_modDir, "entity_value.sts2w");
 
         Settings = ModSettings.LoadOrDefault(_settingsPath);
@@ -77,17 +79,17 @@ public static class AssistantModEntry
 
         try
         {
-            InGameEvaluator.V4Engine = V4PolicyEngine.TryLoad(v4WeightsPath);
-            if (InGameEvaluator.V4Engine != null)
+            InGameEvaluator.PolicyEngine = EntityPolicyEngine.TryLoad(policyWeightsPath);
+            if (InGameEvaluator.PolicyEngine != null)
             {
                 Log.Info(
-                    $"[STS2-AI-Assistant] Loaded V4PolicyEngine [{InGameEvaluator.V4Engine.ModelTag}] from {v4WeightsPath} " +
-                    $"(d={InGameEvaluator.V4Engine.DModel}, layers={InGameEvaluator.V4Engine.NLayers}, heads={InGameEvaluator.V4Engine.NHeads})");
+                    $"[STS2-AI-Assistant] Loaded EntityPolicyEngine [{InGameEvaluator.PolicyEngine.ModelTag}] from {policyWeightsPath} " +
+                    $"(d={InGameEvaluator.PolicyEngine.DModel}, layers={InGameEvaluator.PolicyEngine.NLayers}, heads={InGameEvaluator.PolicyEngine.NHeads}, v5Gates={InGameEvaluator.PolicyEngine.HasV5Gates})");
             }
         }
         catch (Exception ex)
         {
-            Log.Warn($"[STS2-AI-Assistant] Failed to load V4 weights ({v4WeightsPath}): {ex.Message}");
+            Log.Warn($"[STS2-AI-Assistant] Failed to load policy weights ({policyWeightsPath}): {ex.Message}");
         }
 
         try
@@ -117,8 +119,8 @@ public static class AssistantModEntry
         var harmony = new Harmony("com.sts2mod.nosl_ai_assistant");
         harmony.PatchAll(typeof(AssistantModEntry).Assembly);
 
-        string activeBrain = InGameEvaluator.V4Engine != null
-            ? InGameEvaluator.V4Engine.ModelTag
+        string activeBrain = InGameEvaluator.PolicyEngine != null
+            ? InGameEvaluator.PolicyEngine.ModelTag
             : (InGameEvaluator.NeuralEngine != null ? "V2-Value" : "Analytical");
         Log.Info(
             $"[STS2-AI-Assistant] Initialized v0.5.0 | Brain={activeBrain} | " +
@@ -134,7 +136,7 @@ public static class AssistantModEntry
         ActStrategyPlanner.ResetRunTracking();
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
-        string brainName = InGameEvaluator.V4Engine?.ModelTag
+        string brainName = InGameEvaluator.PolicyEngine?.ModelTag
             ?? (InGameEvaluator.NeuralEngine != null ? "V2-Value" : "Analytical");
         _runReviewLines.Add(
             $"- 模式: {runState.GameMode} | 进阶: A{runState.AscensionLevel} | 玩家数: {runState.Players.Count} | " +

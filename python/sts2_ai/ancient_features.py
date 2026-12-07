@@ -18,7 +18,7 @@ What this module removes from the RL blindfold (ZERO architecture change; 100% v
      or rebalanced Ancient relic is parsed dynamically from its live `vars` and text.
   4. Boss Signature Power Preview (`get_boss_signature_powers`): feeds each Act Boss's verified
      `sts2.dll` signature powers (e.g. `SLIPPERY_POWER`, `SANDPIT_POWER`, `PAINFUL_STABS_POWER`,
-     `ARTIFACT_POWER`) into `v4_obs.py`'s existing `enemy_pw_ids` preview slots outside combat.
+     `ARTIFACT_POWER`) into `entity_obs.py`'s existing `enemy_pw_ids` preview slots outside combat.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from .metadata import GameMetadata
-from .v4_vocab import UNK_ID, EntityVocab
+from .entity_vocab import UNK_ID, EntityVocab
 
 _DEFAULT_BOSS_RULES_PATH = Path(__file__).resolve().parents[2] / "configs" / "boss_counter_rules.json"
 _BOSS_RULES_CACHE: dict[str, dict[str, Any]] | None = None
@@ -94,7 +94,7 @@ def load_boss_rules(path: Path | None = None) -> dict[str, dict[str, Any]]:
 
 
 def get_boss_signature_powers(boss_id: str | None) -> list[str]:
-    """Return `sts2.dll`-verified signature Power IDs for out-of-combat Boss preview in `v4_obs.py`."""
+    """Return `sts2.dll`-verified signature Power IDs for out-of-combat Boss preview in `entity_obs.py`."""
     if not boss_id:
         return []
     key = str(boss_id).upper().replace("ENCOUNTER.", "")
@@ -247,7 +247,7 @@ def encode_event_options(
       - Keeps `entity_kind="event"`, `entity_id=ev_id`, and exact v4.9 16-dim `feats` semantics
         so Step 0 of v4.10 is BIT-FOR-BIT identical to `v49_best.pt` (zero OOD shock!).
       - Passes the exact Ancient Relic vocab ID in the previously unused `act_tgt_ids` slot
-        (0 for non-relic events), routed in `v4_model.py` through ReZero `event_relic_gate` (init 0.0).
+        (0 for non-relic events), routed in `entity_model.py` through ReZero `event_relic_gate` (init 0.0).
       - Purely factual observables — ZERO subjective human opinion scores!
     """
     ev_id = vocab.event_id(state.get("event_name") or state.get("event_id") or "")

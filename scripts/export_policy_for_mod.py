@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Export a trained v4 Unified Entity Transformer checkpoint (.pt) into pure-C# `.sts2w` (S2V4 v1).
+"""Export a trained Unified Entity Transformer checkpoint (.pt) into pure-C# `.sts2w` (S2V4 format).
 
-Binary format (`S2V4` v1) matched 1:1 by `src/Sts2AssistantMod/V4PolicyEngine.cs`:
+Binary format (`S2V4` v1, carrying all 7 ReZero gates including v5 `g_v5` / `act_v5` tensors)
+matched 1:1 by `src/Sts2AssistantMod/EntityPolicyEngine.cs`:
   - 4 bytes ASCII magic: b"S2V4"
   - int32 version = 1
   - int32 d_model, n_heads, n_layers, ff_dim
   - int32 global_num_dim, card_num_dim, enemy_num_dim, relic_num_dim, potion_num_dim, action_num_dim
-  - UTF-8 length-prefixed string: model_tag (e.g. "v4.10-PPO28")
+  - UTF-8 length-prefixed string: model_tag (e.g. "Brain-v5.03-it28")
   - UTF-8 length-prefixed string: vocab_json (`{"cards":..., "monsters":..., "relics":..., "powers":..., "potions":..., "events":...}`)
   - UTF-8 length-prefixed string: meta_json (`{"potions": {...}, "relic_rarities": {...}}` for exact feature parity)
   - int32 num_tensors
@@ -16,10 +17,10 @@ Binary format (`S2V4` v1) matched 1:1 by `src/Sts2AssistantMod/V4PolicyEngine.cs
       float32[prod(dims)] raw little-endian payload
 
 Usage:
-  python scripts/export_v4_for_mod.py \
-      --ckpt checkpoints/universal_runs/ckpts_v410_a0/v410_best.pt \
-      --out checkpoints/v4_policy.sts2w \
-      --tag v4.10-PPO28
+  python scripts/export_policy_for_mod.py \
+      --ckpt checkpoints/universal_runs/ckpts_v5_02_a0/v5_02_best.pt \
+      --out checkpoints/policy.sts2w \
+      --tag Brain-v5.02-it28
 """
 from __future__ import annotations
 
@@ -162,13 +163,13 @@ def main() -> int:
     ap.add_argument(
         "--ckpt",
         type=Path,
-        default=REPO_ROOT / "checkpoints/universal_runs/ckpts_v410_a0/v410_best.pt",
-        help="Input v4 .pt checkpoint",
+        default=REPO_ROOT / "checkpoints/universal_runs/ckpts_v5_02_a0/v5_02_best.pt",
+        help="Input Unified Entity Transformer .pt checkpoint",
     )
     ap.add_argument(
         "--out",
         type=Path,
-        default=REPO_ROOT / "checkpoints/v4_policy.sts2w",
+        default=REPO_ROOT / "checkpoints/policy.sts2w",
         help="Output S2V4 binary weights path",
     )
     ap.add_argument("--tag", type=str, default=None, help="Short human-readable version tag")

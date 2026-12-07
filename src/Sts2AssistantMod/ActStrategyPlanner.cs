@@ -720,14 +720,14 @@ public static class ActStrategyPlanner
                     dp[(pt.coord.col, pt.coord.row)] = (selfVal, sEl, sCa, sSh, sUn, sSp);
             }
 
-            // Blend V4 map_select policy probabilities when V4Engine is active
+            // Blend V4 map_select policy probabilities when PolicyEngine is active
             var v4MapProbs = new Dictionary<(int col, int row), double>();
-            if (InGameEvaluator.V4Engine != null && nextPoints.Count > 0)
+            if (InGameEvaluator.PolicyEngine != null && nextPoints.Count > 0)
             {
                 try
                 {
-                    var mapObs = V4LiveEncoder.BuildMapSelectObs(InGameEvaluator.V4Engine, runState, player, nextPoints);
-                    var mapRes = InGameEvaluator.V4Engine.Forward(mapObs);
+                    var mapObs = PolicyLiveEncoder.BuildMapSelectObs(InGameEvaluator.PolicyEngine, runState, player, nextPoints);
+                    var mapRes = InGameEvaluator.PolicyEngine.Forward(mapObs);
                     for (int k = 0; k < mapObs.Actions.Count && k < mapRes.Probs.Length; k++)
                     {
                         if (mapObs.Actions[k].Payload is MapPoint mp)

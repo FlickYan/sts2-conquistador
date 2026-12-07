@@ -8,7 +8,7 @@
 [![语言: 简体中文](https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-red.svg)](./README.zh-CN.md)
 [![STS2 版本](https://img.shields.io/badge/STS2-v0.114.0%2B-brightgreen.svg)](#)
 [![Mod 版本](https://img.shields.io/badge/Mod-v0.5.0-orange.svg)](#游戏内置辅助-mod-功能介绍sts2assistantmod-v050)
-[![最强权重](https://img.shields.io/badge/%E6%9C%80%E5%BC%BA%E6%9D%83%E9%87%8D-v4.10%20(7.33%25%20A0%20%7C%20A10%E9%80%9A%E5%85%B3)-gold.svg)](#模型各版本升级与最佳战绩严格-no-sl)
+[![最强权重](https://img.shields.io/badge/%E6%9C%80%E5%BC%BA%E6%9D%83%E9%87%8D-v5.02%20(8.67%25%20A0%20%7C%20A10%E9%80%9A%E5%85%B3)-gold.svg)](#模型各版本升级与最佳战绩严格-no-sl)
 [![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4.svg)](#快速开始)
 
 </div>
@@ -27,8 +27,8 @@
 
 基于 **Godot 4.5 / C# .NET 9** 原生开发的轻量可拖动/可折叠悬浮面板（宽度仅 `296px`，不挡遗物/Buff/目标框），基于对 `sts2.dll` 的全量源码审计（**101 位先古之民、62 个事件与 7 条跨事件链、316 件遗物、720 张卡牌、321 种能力**）打造，接入 **21 处反射校验通过的 Harmony UI 钩子**：
 
-- **纯 C# 零依赖端到端 V4 Entity Transformer 引擎（`V4PolicyEngine` + `V4LiveEncoder`）**
-  - 游戏内直接运行完整的 **224 万参数**端到端神经网络（`v4_policy.sts2w`，约 9 MB），内置 `Vector<float>` SIMD 加速——**无需安装 Python**，与 PyTorch 数值精度误差仅 **`1.91e-06`**，推理延迟 `5–21 ms`，全程严格只读（绝不修改游戏内实时卡牌状态）。
+- **纯 C# 零依赖端到端 Entity Transformer 引擎（`EntityPolicyEngine` + `PolicyLiveEncoder`）**
+  - 游戏内直接运行完整的 **225 万参数**端到端神经网络（`v4_policy.sts2w`，约 9 MB），内置 `Vector<float>` SIMD 加速——**无需安装 Python**，与 PyTorch 数值精度误差仅 **`1.91e-06`**，推理延迟 `5–21 ms`，全程严格只读（绝不修改游戏内实时卡牌状态）。
   - 未放置权重时自动平滑回退至内置解析式评估器。
 - **醒目校准胜率 + 原生 JOJO 六维战力雷达图**
   - 实时显示校准预期通关率、`ΔWR` 变化与可自定义社区黑话评级（`configs/rating_labels.json`），一键展开/收起 **JOJO 风格双环六边形六维雷达图**（**爆发 / 清杂 / 防御 / 运转 / 成长 / Boss 对策**）。
@@ -64,8 +64,9 @@
 | **`v4.7`** *(PPO24)* | Boss 破壁架构：ReZero 精确敌人能力槽 + 候选动作自注意力 + Critic 注意力池化（胜局 `+12.0`） | `3.33%` (5/150) | `86.0%` / `38.0%` / `34.63` | `864.58` | `进二幕 43.3%` / `均层 22.43` *(X-Ray)* |
 | **`v4.8`** *(PPO32)* | 纯胜局有界 SIL（`24,000` 步）+ KL 安全离线保护（战斗空过率压至 `1.7%`） | `5.33%` (8/150) | `92.0%` / `49.0%` / `38.30` | `1182.62` | `进二幕 43.3%` / `均层 23.43` *(X-Ray)* |
 | **`v4.9`** *(PPO44)* | 深层 Boss 定向 FDR（`≥30层`）+ 零泄漏进程池回收（45 轮 100% 稳定完赛） | `6.00%` (9/150) | `90.0%` / `45.0%` / `36.60` | `1221.16` | **首次零样本通关 A10 双 Boss：`3.33%` (1/30)** · `二幕 56.7%` · `均层 25.00` |
-| **`v4.10`** *(PPO28)* | 零休克 ReZero 接入 **先古遗物 ID** + **Boss 机制预告** + 空过根治（死时留药率 A0 `1.0%` / A10 `0.0%`） | **`7.33%` (11/150)** | **`92.7%` / `52.0%` / `38.39`** | **`1364.79`** | **再度零样本通关 A10：`3.33%` (1/30)** · 留出峰值 `二幕 51.0%` / `三幕 13.0%` / `均层 23.21` |
-| **`v5.01`** *(进行中)* | 零休克宏观/火堆路线前瞻/缩放仪/商店通道 + **商店 5 类均衡防塌缩** + **同种子双局 GRPO 降噪** + **20% A10 混合课程** | *训练中* | *从 `v4.10` 0.00% 零休克热启* | *待出炉* | *20% A10 配对种子 + A10 优先留存 SIL* |
+| **`v4.10`** *(PPO28)* | 零休克 ReZero 接入 **先古遗物 ID** + **Boss 机制预告** + 空过根治（死时留药率 A0 `1.0%` / A10 `0.0%`） | `7.33%` (11/150) | `92.7%` / `52.0%` / `38.39` | `1364.79` | **再度零样本通关 A10：`3.33%` (1/30)** · 留出峰值 `二幕 51.0%` / `三幕 13.0%` / `均层 23.21` |
+| **`v5.02`** *(PPO28)* | 零休克宏观/火堆路线前瞻/缩放仪/商店通道 + **单边删牌铰链** + **仅宏观同种子 GRPO** + **10% A10 课程**（局均删牌 `1.42` 次、精英胜率 `97.6%`） | **`8.67%` (13/150)** *(X-Ray **`7.0%`**)* | **`92.0%` / `56.7%` (PPO20) / `39.21` (PPO20)** | **`1520.90`** | `二幕 50.0%` / `三幕 10.0%` / `均层 23.53`（死时留药 `0.0%` / 空过 `2.3%`） |
+| **`v5.03`** *(进行中)* | 商店 **`buy_relic`** + 二三幕 **`skip_card_reward`** 单边铰链 + 实时行为体检面板（局均 `1.43` 遗物、二三幕跳过 `27.7%`） | *PPO16: `8.00%` (12/150)* | *PPO4: `94.7%` / `55.3%` / **`39.49`*** | *PPO16: `1450.2`* | *PPO12: `二幕 45.0%` / `三幕 9.0%` / `均层 21.72`* |
 
 ---
 
@@ -85,7 +86,7 @@
 - **端到端统一 Entity Transformer PPO（`Sts2UnifiedEntityAgent`，约 225 万参数）**：
   - 单一 4 层 Pre-LN 实体 Transformer + 候选动作交叉注意力 + 7 路 ReZero 零休克残差门控，端到端统一掌管战斗出牌、选牌、路线、火堆、商店、事件与战利品全部决策。
   - **同种子双局对照 GRPO 降噪（`--paired-seeds`）**：在训练阶段对同一训练种子独立跑两局随机轨迹，以同种子相对优势剥离烂种子方差噪音（仅限训练梯度，留出集与实战保持 100% 严格单局 No-SL）。
-  - **跨平台训练与同步**：支持 CUDA、MPS 与 CPU 平台（`scripts/train_v4_universal.py` 与 `notebooks/kaggle_v4_runner.ipynb`），可选通过 Hugging Face Dataset 自动同步 Checkpoint、SIL 与 FDR（`scripts/hf_relay.py`）。
+  - **跨平台训练与同步**：支持 CUDA、MPS 与 CPU 平台（`scripts/train_universal.py` 与 `notebooks/kaggle_runner.ipynb`），可选通过 Hugging Face Dataset 自动同步 Checkpoint、SIL 与 FDR（`scripts/hf_relay.py`）。
 
 ---
 
@@ -97,10 +98,10 @@ src/
   Sts2Inspector/       # sts2.dll 反射与 IL 探针
   GodotStubs/          # 无头运行所需的轻量化 Godot 4 Stub
   Sts2Headless/        # 真引擎 JSON-Line 无头宿主机 + 元数据导出器
-  Sts2AssistantMod/    # Godot 4.5 C# 辅助 Mod + 纯 C# V4PolicyEngine (.sts2w) + 全事件/遗物/Boss 顾问
-python/sts2_ai/        # 无头环境、v4/v5 统一观测与模型、无 GIL 多进程池、PPO + GRPO + SIL 训练引擎
-scripts/               # 跨平台通用训练器、本地 X-Ray 诊断、V4->C# 权重导出、Mod 部署、HF 接力
-notebooks/             # 云端 GPU 训练 Notebook (kaggle_v4_runner.ipynb)
+  Sts2AssistantMod/    # Godot 4.5 C# 辅助 Mod + 纯 C# EntityPolicyEngine (.sts2w) + 全事件/遗物/Boss 顾问
+python/sts2_ai/        # 无头环境、统一实体观测与模型、无 GIL 多进程池、PPO + GRPO + SIL 训练引擎
+scripts/               # 跨平台通用训练器、本地 X-Ray 诊断、策略权重导出、Mod 部署、HF 接力
+notebooks/             # 云端 GPU 训练 Notebook (kaggle_runner.ipynb)
 configs/               # 可自定义社区黑话评级、101 先古规则、12 Boss 对策表
 data/                  # 已导出的 v0.114.0 元数据与 6 角色数据包（不含任何专有游戏二进制）
 tests/                 # 严格 No-SL 屏障、特征评级、药水奖励与全角色自动化测试
@@ -122,11 +123,11 @@ ROADMAP.md             # 完整分阶段开发路线图
    ```
 3. **启动训练（CUDA / MPS / CPU）**：
    ```bash
-   python3 scripts/train_v4_universal.py --profile auto --run-tag v51 --stage a0 --iters 48 --a10-mix 0.20 --paired-seeds
+   python3 scripts/train_universal.py --profile auto --run-tag v5_03 --stage a0 --iters 64 --a10-mix 0.12 --paired-seeds
    ```
 4. **导出纯 C# 权重并一键构建部署游戏内 Mod**（支持 macOS / Windows）：
    ```bash
-   python3 scripts/export_v4_for_mod.py --ckpt checkpoints/universal_runs/ckpts_v410_a0/v410_best.pt
+   python3 scripts/export_policy_for_mod.py --ckpt checkpoints/universal_runs/ckpts_v5_02_a0/v5_02_best.pt
    python3 scripts/deploy_mod.py
    ```
 

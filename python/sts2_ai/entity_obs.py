@@ -16,7 +16,7 @@ from .ancient_features import encode_event_options, get_boss_signature_powers
 from .features import CARD_FEAT_DIM, encode_card
 from .metadata import GameMetadata
 from .potions import profile_potion, should_drink_out_of_combat
-from .v4_vocab import (
+from .entity_vocab import (
     ACTION_TYPE_TO_IDX,
     CHAR_TO_IDX,
     DECISION_TO_IDX,

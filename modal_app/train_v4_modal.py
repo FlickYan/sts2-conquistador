@@ -394,9 +394,9 @@ def run_v41_mp_ppo(
     sys.path.insert(0, "/workspace/python")
     import cost_guard
     from sts2_ai.metadata import GameMetadata
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
-    from sts2_ai.v4_mp_pool import MultiProcSts2Pool
-    from sts2_ai.v4_vocab import EntityVocab
+    from sts2_ai.entity_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
+    from sts2_ai.mp_pool import MultiProcSts2Pool
+    from sts2_ai.entity_vocab import EntityVocab
 
     _link_gamebin()
     runs_vol.reload()
@@ -678,9 +678,9 @@ def diagnose_v41_modal(
     import cost_guard
     from sts2_ai.env import Sts2HeadlessEnv
     from sts2_ai.metadata import GameMetadata
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat
-    from sts2_ai.v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
-    from sts2_ai.v4_vocab import EntityVocab
+    from sts2_ai.entity_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat
+    from sts2_ai.entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward
+    from sts2_ai.entity_vocab import EntityVocab
 
     _link_gamebin()
     runs_vol.reload()

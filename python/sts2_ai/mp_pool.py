@@ -30,9 +30,9 @@ except ImportError:
 
 from .env import Sts2HeadlessEnv
 from .metadata import GameMetadata
-from .v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
-from .v4_vec_env import compute_gae
-from .v4_vocab import EntityVocab
+from .entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward
+from .vec_env import compute_gae
+from .entity_vocab import EntityVocab
 
 OBS_TENSOR_KEYS = (
     "g_num", "g_v5", "char_id", "card_ids", "card_zones", "card_feats",

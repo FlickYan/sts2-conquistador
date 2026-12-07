@@ -25,9 +25,9 @@ sys.path.insert(0, str(REPO_ROOT / "python"))
 
 from sts2_ai.env import Sts2HeadlessEnv  # noqa: E402
 from sts2_ai.metadata import GameMetadata  # noqa: E402
-from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat  # noqa: E402
-from sts2_ai.v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward  # noqa: E402
-from sts2_ai.v4_vocab import EntityVocab  # noqa: E402
+from sts2_ai.entity_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat  # noqa: E402
+from sts2_ai.entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward  # noqa: E402
+from sts2_ai.entity_vocab import EntityVocab  # noqa: E402
 
 
 def _worker_eval(args: tuple[Any, ...]) -> list[dict[str, Any]]:

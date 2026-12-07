@@ -69,7 +69,7 @@ public sealed record EventOptionRecommendation(
 /// </summary>
 public static class InGameEvaluator
 {
-    public static V4PolicyEngine? V4Engine { get; set; }
+    public static EntityPolicyEngine? PolicyEngine { get; set; }
     public static NeuralValueEngine? NeuralEngine { get; set; }
 
     private static double Sigmoid(double x) => x >= 0 ? 1.0 / (1.0 + Math.Exp(-x)) : Math.Exp(x) / (1.0 + Math.Exp(x));
@@ -229,12 +229,12 @@ public static class InGameEvaluator
 
         var baseWr = Sigmoid(logit);
 
-        if (V4Engine != null)
+        if (PolicyEngine != null)
         {
             try
             {
-                var obs = V4LiveEncoder.BuildMacroEvalObs(V4Engine, runState, player, deck, goldDelta, hpDelta, maxHpDelta, extraRelic);
-                var res = V4Engine.Forward(obs);
+                var obs = PolicyLiveEncoder.BuildMacroEvalObs(PolicyEngine, runState, player, deck, goldDelta, hpDelta, maxHpDelta, extraRelic);
+                var res = PolicyEngine.Forward(obs);
                 // Calibrate V4 RL Critic Value + Aux Progress onto realistic human win-rate scale
                 // (raw aux[0] was trained on stochastic exploration rollouts ~0.3% WR, so never display raw aux[0]!)
                 double expectedVal = 0.70 + (act - 1) * 0.45 + (floor / 17.0) * 0.35;
@@ -294,14 +294,14 @@ public static class InGameEvaluator
         bool hasPaelsWing = EventAndRelicAdvisor.HasRelic(player, "PAELS_WING");
 
         // Run real v4 policy actor over [card_0..N, (optional skip)] in one ~1.5ms pass
-        V4InferenceResult? v4Res = null;
+        PolicyInferenceResult? v4Res = null;
         int skipIdx = -1;
-        if (V4Engine != null && optList.Count > 0)
+        if (PolicyEngine != null && optList.Count > 0)
         {
             try
             {
-                var obs = V4LiveEncoder.BuildCardRewardObs(V4Engine, runState, player, optList, canSkip: canSkip);
-                v4Res = V4Engine.Forward(obs);
+                var obs = PolicyLiveEncoder.BuildCardRewardObs(PolicyEngine, runState, player, optList, canSkip: canSkip);
+                v4Res = PolicyEngine.Forward(obs);
                 skipIdx = canSkip ? obs.Actions.Count - 1 : -1;
             }
             catch { v4Res = null; }
@@ -407,12 +407,12 @@ public static class InGameEvaluator
         // Run real v4 shop policy once (~1.5ms) over Leave / Remove / Buy Card / Buy Relic / Buy Potion
         var v4ShopMap = new Dictionary<object, (double RelDelta, double ProbPct)>();
         double v4LeavePct = 0.0;
-        if (V4Engine != null)
+        if (PolicyEngine != null)
         {
             try
             {
-                var shopObs = V4LiveEncoder.BuildShopObs(V4Engine, runState, player, inv);
-                var shopRes = V4Engine.Forward(shopObs);
+                var shopObs = PolicyLiveEncoder.BuildShopObs(PolicyEngine, runState, player, inv);
+                var shopRes = PolicyEngine.Forward(shopObs);
                 float leaveLogit = shopRes.Logits.Length > 0 ? shopRes.Logits[0] : 0f;
                 v4LeavePct = shopRes.Probs.Length > 0 ? shopRes.Probs[0] * 100.0 : 0.0;
                 for (int ai = 1; ai < shopObs.Actions.Count && ai < shopRes.Logits.Length; ai++)
@@ -648,12 +648,12 @@ public static class InGameEvaluator
             ? $"血量偏低 ({hp}/{maxHp}, {hpRatio * 100:F0}%) → 推荐先睡觉回血"
             : $"血量健康 ({hp}/{maxHp}, {hpRatio * 100:F0}%) → 推荐锻造升级";
 
-        if (V4Engine != null)
+        if (PolicyEngine != null)
         {
             try
             {
-                var restObs = V4LiveEncoder.BuildRestSiteObs(V4Engine, runState, player);
-                var restRes = V4Engine.Forward(restObs);
+                var restObs = PolicyLiveEncoder.BuildRestSiteObs(PolicyEngine, runState, player);
+                var restRes = PolicyEngine.Forward(restObs);
                 if (restRes.Probs.Length >= 2)
                 {
                     double healPct = restRes.Probs[0] * 100.0;
@@ -732,12 +732,12 @@ public static class InGameEvaluator
 
         // Run real v4 upgrade policy once over all unique upgradable cards (~1.5ms)
         var v4UpProbs = new Dictionary<CardModel, (double RelDelta, double ProbPct)>();
-        if (V4Engine != null && uniqueUpgradable.Count > 0)
+        if (PolicyEngine != null && uniqueUpgradable.Count > 0)
         {
             try
             {
-                var upObs = V4LiveEncoder.BuildUpgradeSelectObs(V4Engine, runState, player, uniqueUpgradable.Select(x => x.Card).ToList());
-                var upRes = V4Engine.Forward(upObs);
+                var upObs = PolicyLiveEncoder.BuildUpgradeSelectObs(PolicyEngine, runState, player, uniqueUpgradable.Select(x => x.Card).ToList());
+                var upRes = PolicyEngine.Forward(upObs);
                 double avgLogit = upRes.Logits.Length > 0 ? upRes.Logits.Average() : 0.0;
                 for (int k = 0; k < upObs.Actions.Count && k < upRes.Logits.Length; k++)
                 {
@@ -899,14 +899,14 @@ public static class InGameEvaluator
             if (pcs == null) return "";
 
             int energy = pcs.Energy;
-            if (V4Engine != null && runState != null)
+            if (PolicyEngine != null && runState != null)
             {
                 try
                 {
-                    var obs = V4LiveEncoder.BuildCombatObs(V4Engine, runState, player);
+                    var obs = PolicyLiveEncoder.BuildCombatObs(PolicyEngine, runState, player);
                     if (obs.Actions.Count > 0)
                     {
-                        var res = V4Engine.Forward(obs);
+                        var res = PolicyEngine.Forward(obs);
                         var ranked = Enumerable.Range(0, obs.Actions.Count)
                             .OrderByDescending(i => res.Probs[i])
                             .Take(2)
@@ -1001,12 +1001,12 @@ public static class InGameEvaluator
         if (mode == "upgrade")
         {
             var v4Probs = new Dictionary<CardModel, (double Rel, double Pct)>();
-            if (V4Engine != null)
+            if (PolicyEngine != null)
             {
                 try
                 {
-                    var obs = V4LiveEncoder.BuildUpgradeSelectObs(V4Engine, runState, player, uniqueCards);
-                    var res = V4Engine.Forward(obs);
+                    var obs = PolicyLiveEncoder.BuildUpgradeSelectObs(PolicyEngine, runState, player, uniqueCards);
+                    var res = PolicyEngine.Forward(obs);
                     double avg = res.Logits.Length > 0 ? res.Logits.Average() : 0.0;
                     for (int i = 0; i < obs.Actions.Count && i < res.Logits.Length; i++)
                     {

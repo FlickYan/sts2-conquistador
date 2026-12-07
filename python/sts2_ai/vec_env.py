@@ -16,8 +16,8 @@ from typing import Any, Callable
 
 from .env import Sts2HeadlessEnv
 from .metadata import GameMetadata
-from .v4_obs import encode_v4_obs, maybe_auto_step_trivial_reward
-from .v4_vocab import EntityVocab
+from .entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward
+from .entity_vocab import EntityVocab
 
 
 def compute_gae(

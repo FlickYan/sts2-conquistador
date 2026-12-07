@@ -87,12 +87,14 @@ def main() -> int:
         shutil.copy2(src, dest / fname)
         print(f"  [DEPLOYED] {fname} -> {dest / fname}")
 
-    v4_weights_src = REPO_ROOT / "checkpoints/v4_policy.sts2w"
-    if v4_weights_src.exists():
-        shutil.copy2(v4_weights_src, dest / "v4_policy.sts2w")
-        print(f"  [DEPLOYED] v4_policy.sts2w ({v4_weights_src.stat().st_size / 1e6:.2f} MB) -> {dest / 'v4_policy.sts2w'}")
+    policy_weights_src = REPO_ROOT / "checkpoints/policy.sts2w"
+    if not policy_weights_src.exists():
+        policy_weights_src = REPO_ROOT / "checkpoints/v4_policy.sts2w"
+    if policy_weights_src.exists():
+        shutil.copy2(policy_weights_src, dest / policy_weights_src.name)
+        print(f"  [DEPLOYED] {policy_weights_src.name} ({policy_weights_src.stat().st_size / 1e6:.2f} MB) -> {dest / policy_weights_src.name}")
     else:
-        print("  [INFO] No checkpoints/v4_policy.sts2w found yet; run scripts/export_v4_for_mod.py to export.")
+        print("  [INFO] No checkpoints/policy.sts2w found yet; run scripts/export_policy_for_mod.py to export.")
 
     weights_src = REPO_ROOT / "checkpoints/entity_value.sts2w"
     if weights_src.exists():

@@ -155,6 +155,7 @@ public sealed class V4ActionToken
     public int EntId;
     public int TgtId;
     public float[] Feats = new float[16];
+    public float[] ActV5 = new float[12];
     public string Label = "";
     public string SubTag = "";
     public object? Payload;
@@ -163,6 +164,7 @@ public sealed class V4ActionToken
 public sealed class V4ObsInput
 {
     public float[] GNum = new float[44];
+    public float[] GV5 = new float[16];
     public int CharId = 1;
     public List<V4CardToken> Cards = new();
     public List<V4EnemyToken> Enemies = new();
@@ -172,7 +174,7 @@ public sealed class V4ObsInput
     public List<V4ActionToken> Actions = new();
 }
 
-public sealed record V4InferenceResult(
+public sealed record PolicyInferenceResult(
     float[] Logits,
     double[] Probs,
     float Value,
@@ -180,12 +182,12 @@ public sealed record V4InferenceResult(
 );
 
 /// <summary>
-/// Zero-dependency pure C# float32 inference engine for Sts2UnifiedEntityAgent (S2V4 v1 format).
-/// Mathematically identical to python/sts2_ai/v4_model.py (including all 5 ReZero gates:
-/// act_self_gate, enemy_pw_gate, critic_pool_gate, boss_pw_preview_gate, event_relic_gate),
-/// with exact active-token pruning for ~1-2 ms latency per live game decision.
+/// Zero-dependency pure C# float32 inference engine for Sts2UnifiedEntityAgent (S2V4 binary format).
+/// Mathematically identical to python/sts2_ai/entity_model.py (including all 7 ReZero gates:
+/// act_self_gate, enemy_pw_gate, critic_pool_gate, boss_pw_preview_gate, event_relic_gate,
+/// g_v5_gate, act_v5_gate), with exact active-token pruning for ~1-2 ms latency per decision.
 /// </summary>
-public sealed class V4PolicyEngine
+public sealed class EntityPolicyEngine
 {
     public const string Magic = "S2V4";
 
@@ -223,8 +225,14 @@ public sealed class V4PolicyEngine
     private readonly float _eventRelicGate;
     private readonly float _actSelfGate;
     private readonly float _criticPoolGate;
+    private readonly float _gV5Gate;
+    private readonly float _actV5Gate;
+    private readonly int _gV5Dim;
+    private readonly int _actV5Dim;
 
-    private V4PolicyEngine(
+    public bool HasV5Gates => _gV5Dim > 0 && _actV5Dim > 0;
+
+    private EntityPolicyEngine(
         string modelTag,
         string sourcePath,
         int dModel,
@@ -274,12 +282,16 @@ public sealed class V4PolicyEngine
         _eventRelicGate = GetScalar("event_relic_gate");
         _actSelfGate = GetScalar("act_self_gate");
         _criticPoolGate = GetScalar("critic_pool_gate");
+        _gV5Gate = GetScalar("g_v5_gate");
+        _actV5Gate = GetScalar("act_v5_gate");
+        _gV5Dim = shapes.TryGetValue("g_v5_proj.0.weight", out var gv5Shape) && gv5Shape.Length == 2 ? gv5Shape[1] : 0;
+        _actV5Dim = shapes.TryGetValue("act_v5_proj.0.weight", out var av5Shape) && av5Shape.Length == 2 ? av5Shape[1] : 0;
     }
 
     private float GetScalar(string key) =>
         _t.TryGetValue(key, out var arr) && arr.Length > 0 ? arr[0] : 0f;
 
-    public static V4PolicyEngine? TryLoad(string path)
+    public static EntityPolicyEngine? TryLoad(string path)
     {
         if (!File.Exists(path)) return null;
         using var fs = File.OpenRead(path);
@@ -333,7 +345,7 @@ public sealed class V4PolicyEngine
             shapes[name] = dims;
         }
 
-        return new V4PolicyEngine(
+        return new EntityPolicyEngine(
             modelTag, path, dModel, nHeads, nLayers, ffDim,
             globalNumDim, cardNumDim, enemyNumDim, relicNumDim, potionNumDim, actionNumDim,
             vocab, meta, tensors, shapes);
@@ -345,7 +357,7 @@ public sealed class V4PolicyEngine
         return len <= 0 ? "" : Encoding.UTF8.GetString(br.ReadBytes(len));
     }
 
-    public V4InferenceResult Forward(V4ObsInput obs)
+    public PolicyInferenceResult Forward(V4ObsInput obs)
     {
         int d = DModel;
         var segEmb = _t["seg_emb.weight"];
@@ -353,12 +365,19 @@ public sealed class V4PolicyEngine
         // Build ONLY non-padded state tokens (exact equivalence to masked 103-token PyTorch batch!)
         var seqList = new List<float[]>(64);
 
-        // 1. Global token (seg 0)
+        // 1. Global token (seg 0) + optional v5 zero-shock macro context residual
         {
             var gIn = new float[GlobalNumDim + 16];
             CopyFit(obs.GNum, gIn, 0, GlobalNumDim);
             CopyEmb(_t["char_emb.weight"], Clamp(obs.CharId, _charVocabRows), 16, gIn, GlobalNumDim);
             var tok = ProjectLnGelu(gIn, "global_proj", GlobalNumDim + 16, d);
+            if (_gV5Gate != 0f && _gV5Dim > 0 && obs.GV5 != null)
+            {
+                var gv5Buf = new float[_gV5Dim];
+                CopyFit(obs.GV5, gv5Buf, 0, _gV5Dim);
+                var gv5Tok = ProjectLnGelu(gv5Buf, "g_v5_proj", _gV5Dim, d);
+                for (int j = 0; j < d; j++) tok[j] += _gV5Gate * gv5Tok[j];
+            }
             AddSeg(tok, segEmb, 0, d);
             seqList.Add(tok);
         }
@@ -577,7 +596,7 @@ public sealed class V4PolicyEngine
         int nAct = obs.Actions.Count;
         if (nAct == 0)
         {
-            return new V4InferenceResult(Array.Empty<float>(), Array.Empty<double>(), valArr[0], auxScore);
+            return new PolicyInferenceResult(Array.Empty<float>(), Array.Empty<double>(), valArr[0], auxScore);
         }
 
         var actTypeEmb = _t["act_type_emb.weight"];
@@ -641,7 +660,15 @@ public sealed class V4PolicyEngine
             Array.Copy(primBuf, 0, actBuf, 48, 64);
             CopyEmb(monsterEmb, Clamp(monsterTid, _monsterVocabRows), 48, actBuf, 112);
             CopyFit(a.Feats, actBuf, 160, ActionNumDim);
-            aTok[ai] = ProjectLnGelu(actBuf, "act_proj", actInDim, d);
+            var tok = ProjectLnGelu(actBuf, "act_proj", actInDim, d);
+            if (_actV5Gate != 0f && _actV5Dim > 0 && a.ActV5 != null)
+            {
+                var av5Buf = new float[_actV5Dim];
+                CopyFit(a.ActV5, av5Buf, 0, _actV5Dim);
+                var av5Tok = ProjectLnGelu(av5Buf, "act_v5_proj", _actV5Dim, d);
+                for (int j = 0; j < d; j++) tok[j] += _actV5Gate * av5Tok[j];
+            }
+            aTok[ai] = tok;
         }
 
         // Cross-attention over encoded state
@@ -718,7 +745,7 @@ public sealed class V4PolicyEngine
         }
 
         var probs = Softmax(logits);
-        return new V4InferenceResult(logits, probs, valArr[0], auxScore);
+        return new PolicyInferenceResult(logits, probs, valArr[0], auxScore);
     }
 
     // ─── Pure C# Math Kernels (PyTorch Float32 Exact) ───

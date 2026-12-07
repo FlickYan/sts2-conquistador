@@ -458,7 +458,7 @@ public static class AncientBlessingEvaluator
 
         // Run real V4 event_choice policy once across unlocked options (routes Ancient relics via v4.10 event_relic_gate!)
         var v4EventProbs = new Dictionary<int, (double RelDelta, double ProbPct)>();
-        if (InGameEvaluator.V4Engine != null)
+        if (InGameEvaluator.PolicyEngine != null)
         {
             try
             {
@@ -475,8 +475,8 @@ public static class AncientBlessingEvaluator
                 }
                 if (unlockedMeta.Count > 0)
                 {
-                    var evObs = V4LiveEncoder.BuildEventChoiceObs(InGameEvaluator.V4Engine, runState, player, ev, unlockedMeta);
-                    var evRes = InGameEvaluator.V4Engine.Forward(evObs);
+                    var evObs = PolicyLiveEncoder.BuildEventChoiceObs(InGameEvaluator.PolicyEngine, runState, player, ev, unlockedMeta);
+                    var evRes = InGameEvaluator.PolicyEngine.Forward(evObs);
                     double avgLogit = evRes.Logits.Length > 0 ? evRes.Logits.Average() : 0.0;
                     for (int k = 0; k < evObs.Actions.Count && k < evRes.Logits.Length; k++)
                     {
@@ -557,7 +557,7 @@ public static class AncientBlessingEvaluator
             }
 
             // Counterfactual relic boost (capped so unseen STS2 relics stay stable)
-            if (optRelic != null && (InGameEvaluator.V4Engine != null || InGameEvaluator.NeuralEngine != null))
+            if (optRelic != null && (InGameEvaluator.PolicyEngine != null || InGameEvaluator.NeuralEngine != null))
             {
                 try
                 {

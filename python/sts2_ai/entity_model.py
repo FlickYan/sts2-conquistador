@@ -21,7 +21,7 @@ except ImportError:
     nn = None     # type: ignore
     Categorical = None  # type: ignore
 
-from .v4_obs import (
+from .entity_obs import (
     ACT_V5_DIM,
     ACTION_NUM_DIM,
     CARD_NUM_DIM,
@@ -38,7 +38,7 @@ from .v4_obs import (
     POTION_NUM_DIM,
     RELIC_NUM_DIM,
 )
-from .v4_vocab import ACTION_TYPE_TO_IDX, ACTION_TYPES, ENTITY_KIND_TO_IDX, ENTITY_KINDS, EntityVocab
+from .entity_vocab import ACTION_TYPE_TO_IDX, ACTION_TYPES, ENTITY_KIND_TO_IDX, ENTITY_KINDS, EntityVocab
 
 
 if nn is not None:

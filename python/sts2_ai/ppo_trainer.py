@@ -1,7 +1,7 @@
 """Platform-Agnostic v4 Pure-PPO Training Engine (Apple M5 MPS / Kaggle T4 / Modal A10G).
 
 Single source of truth shared by:
-  - `scripts/train_v4_universal.py` (Local Mac M5, Kaggle, any Linux GPU)
+  - `scripts/train_universal.py` (Local Mac M5, Kaggle, any Linux GPU)
   - `modal_app/train_v4_modal.py` (Modal serverless A10G)
 
 Features:
@@ -24,9 +24,9 @@ from typing import Any, Callable
 
 from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_state
 from .metadata import GameMetadata
-from .v4_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
-from .v4_mp_pool import MultiProcSts2Pool
-from .v4_vocab import ACTION_TYPE_TO_IDX, EntityVocab
+from .entity_model import Sts2UnifiedEntityAgent, load_v4_state_dict_compat, save_v4_checkpoint
+from .mp_pool import MultiProcSts2Pool
+from .entity_vocab import ACTION_TYPE_TO_IDX, EntityVocab
 
 
 FLOAT_KEYS = (

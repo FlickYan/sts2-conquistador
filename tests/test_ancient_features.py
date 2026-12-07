@@ -27,8 +27,8 @@ from sts2_ai.ancient_features import (
     scan_act_map,
 )
 from sts2_ai.metadata import GameMetadata
-from sts2_ai.v4_obs import ACTION_NUM_DIM, encode_v4_obs
-from sts2_ai.v4_vocab import UNK_ID, EntityVocab
+from sts2_ai.entity_obs import ACTION_NUM_DIM, encode_v4_obs
+from sts2_ai.entity_vocab import UNK_ID, EntityVocab
 
 
 def _make_branching_map_two_shops() -> dict:
@@ -90,7 +90,7 @@ def _opt(idx: int, relic_id: str | None, title: str = "", desc: str = "") -> dic
 
 def run_unit_and_zero_shock_tests(meta: GameMetadata, vocab: EntityVocab) -> None:
     import torch
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat
+    from sts2_ai.entity_model import Sts2UnifiedEntityAgent, collate_v4_obs, load_v4_state_dict_compat
 
     # 1. External configs valid
     anc_cfg = json.loads((REPO_ROOT / "configs/ancient_rules.json").read_text(encoding="utf-8"))
@@ -186,7 +186,7 @@ def run_unit_and_zero_shock_tests(meta: GameMetadata, vocab: EntityVocab) -> Non
 def run_live_headless_integration(meta: GameMetadata, vocab: EntityVocab) -> None:
     import torch
     from sts2_ai.env import Sts2HeadlessEnv
-    from sts2_ai.v4_model import Sts2UnifiedEntityAgent, collate_v4_obs
+    from sts2_ai.entity_model import Sts2UnifiedEntityAgent, collate_v4_obs
 
     model = Sts2UnifiedEntityAgent(vocab.sizes())
     model.eval()

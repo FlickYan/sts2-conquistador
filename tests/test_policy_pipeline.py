@@ -13,7 +13,7 @@ sys.path.insert(0, str(REPO_ROOT / "python"))
 from sts2_ai.baseline_agent import HeuristicNoSlAgent
 from sts2_ai.env import Sts2HeadlessEnv
 from sts2_ai.metadata import GameMetadata
-from sts2_ai.v4_obs import (
+from sts2_ai.entity_obs import (
     ACTION_NUM_DIM,
     CARD_NUM_DIM,
     ENEMY_NUM_DIM,
@@ -30,7 +30,7 @@ from sts2_ai.v4_obs import (
     match_expert_candidate,
     maybe_auto_step_trivial_reward,
 )
-from sts2_ai.v4_vocab import UNK_ID, EntityVocab
+from sts2_ai.entity_vocab import UNK_ID, EntityVocab
 
 
 class TestV4UnifiedPipeline(unittest.TestCase):

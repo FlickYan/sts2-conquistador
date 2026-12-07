@@ -8,7 +8,7 @@
 [![语言: 简体中文](https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-red.svg)](./README.zh-CN.md)
 [![STS2 Version](https://img.shields.io/badge/STS2-v0.114.0%2B-brightgreen.svg)](#)
 [![Mod Version](https://img.shields.io/badge/Mod-v0.5.0-orange.svg)](#companion-mod-features-sts2assistantmod-v050)
-[![Best Brain](https://img.shields.io/badge/Best%20Brain-v4.10%20(7.33%25%20A0%20%7C%20A10%20Win)-gold.svg)](#model-evolution--best-benchmarks-strict-no-sl)
+[![Best Brain](https://img.shields.io/badge/Best%20Brain-v5.02%20(8.67%25%20A0%20%7C%20A10%20Win)-gold.svg)](#model-evolution--best-benchmarks-strict-no-sl)
 [![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4.svg)](#quick-start)
 
 </div>
@@ -27,8 +27,8 @@
 
 A compact (`296px` wide), draggable, collapsible **Godot 4.5 / C# .NET 9** in-game overlay built from a complete source audit of `sts2.dll` (**101 Ancients, 62 Events & 7 Cross-Event Chains, 316 Relics, 720 Cards, and 321 Powers**), verified across **21 live Harmony UI hooks**:
 
-- **Zero-Dependency Pure C# V4 Entity Transformer (`V4PolicyEngine` + `V4LiveEncoder`)**
-  - Runs the full **2.24M-parameter** unified Entity Transformer (`v4_policy.sts2w`, ~9 MB) natively inside the game using `System.Numerics.Vector<float>` SIMD — **no Python runtime required**, `1.91e-06` numerical parity with PyTorch, `~5–21 ms` latency, and strictly read-only (zero mutation of live game cards).
+- **Zero-Dependency Pure C# Entity Transformer (`EntityPolicyEngine` + `PolicyLiveEncoder`)**
+  - Runs the full **2.25M-parameter** unified Entity Transformer (`v4_policy.sts2w`, ~9 MB) natively inside the game using `System.Numerics.Vector<float>` SIMD — **no Python runtime required**, `1.91e-06` numerical parity with PyTorch, `~5–21 ms` latency, and strictly read-only (zero mutation of live game cards).
   - Gracefully falls back to `NeuralValueEngine` or the built-in analytical evaluator if weights are omitted.
 - **Bold Calibrated Win-Rate & JoJo 6-Dimension Hex Radar**
   - Displays calibrated expected win rate (`ΔWR` + customizable `S+ / S / A / B / C / D` badges & community slang in `configs/rating_labels.json`) alongside a collapsible **JoJo-style double-ring hexagonal radar** (**Frontload / AoE / Defense / Cycle / Scaling / Boss Tech**).
@@ -64,8 +64,9 @@ All evaluations below run on the **true compiled `sts2.dll` headless engine** un
 | **`v4.7`** *(PPO24)* | Boss-Breaker: ReZero exact Enemy Power slots + Action Self-Attn + Critic Pooling (`+12.0` Win) | `3.33%` (5/150) | `86.0%` / `38.0%` / `34.63` | `864.58` | `Act2 43.3%` / `AvgFl 22.43` *(X-Ray)* |
 | **`v4.8`** *(PPO32)* | Pure-Victory Bounded SIL (`24k` steps) + KL-safe off-policy guard (`wasted_end_turn 1.7%`) | `5.33%` (8/150) | `92.0%` / `49.0%` / `38.30` | `1182.62` | `Act2 43.3%` / `AvgFl 23.43` *(X-Ray)* |
 | **`v4.9`** *(PPO44)* | Boss-Focused FDR (`Fl≥30`) + zero-leak pool recycle (`100%` completion across 45 iters) | `6.00%` (9/150) | `90.0%` / `45.0%` / `36.60` | `1221.16` | **First Zero-Shot A10 Win: `3.33%` (1/30)** · `Act2 56.7%` · `AvgFl 25.00` |
-| **`v4.10`** *(PPO28)* | Zero-Shock ReZero **Ancient Relic ID** + **Boss Power Preview** + Wasted-ET cure (`1.0%` A0 / `0.0%` A10 held-potion death) | **`7.33%` (11/150)** | **`92.7%` / `52.0%` / `38.39`** | **`1364.79`** | **Zero-Shot A10 Win: `3.33%` (1/30)** · Eval peak `Act2 51.0%` / `Act3 13.0%` / `AvgFl 23.21` |
-| **`v5.01`** *(In Progress)* | Zero-Shock Macro/Campfire/Pantograph/Shop channels + **5-Category Shop Removal** + **Seed-Paired GRPO** + **20% A10 Mixed Curriculum** | *In Progress* | *Warm-started from `v4.10` (`0.00%` shock)* | *TBD* | *20% A10 paired seeds + A10-priority Victory SIL* |
+| **`v4.10`** *(PPO28)* | Zero-Shock ReZero **Ancient Relic ID** + **Boss Power Preview** + Wasted-ET cure (`1.0%` A0 / `0.0%` A10 held-potion death) | `7.33%` (11/150) | `92.7%` / `52.0%` / `38.39` | `1364.79` | **Zero-Shot A10 Win: `3.33%` (1/30)** · Eval peak `Act2 51.0%` / `Act3 13.0%` / `AvgFl 23.21` |
+| **`v5.02`** *(PPO28)* | Zero-Shock Macro/Campfire/Pantograph/Shop channels + **One-Sided Removal Hinge** + **Macro-Only Seed-Paired GRPO** + **10% A10 Curriculum** (`1.42` removals/run, `97.6%` Elite WR) | **`8.67%` (13/150)** *(X-Ray **`7.0%`**)* | **`92.0%` / `56.7%` (PPO20) / `39.21` (PPO20)** | **`1520.90`** | `Act2 50.0%` / `Act3 10.0%` / `AvgFl 23.53` (`0.0%` held-potion death, `2.3%` wasted ET) |
+| **`v5.03`** *(In Progress)* | Shop **`buy_relic`** + Act 2–3 **`skip_card_reward`** one-sided hinges + live eval behavioral telemetry (`1.43` relics/run, `27.7%` Act 2–3 skip) | *PPO16: `8.00%` (12/150)* | *PPO4: `94.7%` / `55.3%` / **`39.49`*** | *PPO16: `1450.2`* | *PPO12: `Act2 45.0%` / `Act3 9.0%` / `AvgFl 21.72`* |
 
 ---
 
@@ -85,7 +86,7 @@ To keep AI checkpoints and companion Mod releases unmistakable:
 - **Unified End-to-End Entity Transformer PPO (`Sts2UnifiedEntityAgent`, ~2.25M params)**:
   - Single 4-layer Pre-LN Entity Transformer + Candidate-Action Cross-Attention + ReZero-gated zero-shock residual channels (7 gates in `v5.01`) governing **all** combat and macro decisions end-to-end.
   - **Seed-Paired GRPO Variance Reduction** (`--paired-seeds`): Runs twin stochastic rollouts on identical training seeds to separate action quality from unwinnable-seed RNG noise (strictly training-only; 0% SL leakage).
-  - **Cross-Platform Training**: Runs on CUDA, MPS, or CPU (`scripts/train_v4_universal.py` and `notebooks/kaggle_v4_runner.ipynb`) with optional Hugging Face Dataset checkpoint synchronization (`scripts/hf_relay.py`).
+  - **Cross-Platform Training**: Runs on CUDA, MPS, or CPU (`scripts/train_universal.py` and `notebooks/kaggle_runner.ipynb`) with optional Hugging Face Dataset checkpoint synchronization (`scripts/hf_relay.py`).
 
 ---
 
@@ -97,10 +98,10 @@ src/
   Sts2Inspector/       # Reflection / IL metadata inspector
   GodotStubs/          # Minimal Godot 4 stubs for headless execution
   Sts2Headless/        # True-engine JSON-line headless runner + metadata exporter
-  Sts2AssistantMod/    # Godot 4.5 C# Mod HUD + pure C# V4PolicyEngine (.sts2w) + full Event/Relic/Boss advisor
-python/sts2_ai/        # Headless env, v4/v5 unified obs & model, GIL-free MP pool, PPO + GRPO + SIL trainer
-scripts/               # Universal trainer, local X-Ray diagnostic, V4->C# exporter, Mod deployer, HF relay
-notebooks/             # Cloud GPU notebook runner (kaggle_v4_runner.ipynb)
+  Sts2AssistantMod/    # Godot 4.5 C# Mod HUD + pure C# EntityPolicyEngine (.sts2w) + full Event/Relic/Boss advisor
+python/sts2_ai/        # Headless env, unified entity obs & model, GIL-free MP pool, PPO + GRPO + SIL trainer
+scripts/               # Universal trainer, local X-Ray diagnostic, policy->C# exporter, Mod deployer, HF relay
+notebooks/             # Cloud GPU notebook runner (kaggle_runner.ipynb)
 configs/               # Customizable rating labels, 101 Ancient rules, 12-Boss counter rules
 data/                  # Exported v0.114.0 metadata & 6-character data packs (no proprietary binaries)
 tests/                 # Strict No-SL barrier, features/rating, potions/rewards & all-character tests
@@ -122,11 +123,11 @@ ROADMAP.md             # Full phased development plan
    ```
 3. **Train locally (CUDA / MPS / CPU) or via notebook**:
    ```bash
-   python3 scripts/train_v4_universal.py --profile auto --run-tag v51 --stage a0 --iters 48 --a10-mix 0.20 --paired-seeds
+   python3 scripts/train_universal.py --profile auto --run-tag v5_03 --stage a0 --iters 64 --a10-mix 0.12 --paired-seeds
    ```
-4. **Export V4 weights to pure C# `.sts2w` & deploy the in-game Mod**:
+4. **Export weights to pure C# `.sts2w` & deploy the in-game Mod**:
    ```bash
-   python3 scripts/export_v4_for_mod.py --ckpt checkpoints/universal_runs/ckpts_v410_a0/v410_best.pt
+   python3 scripts/export_policy_for_mod.py --ckpt checkpoints/universal_runs/ckpts_v5_02_a0/v5_02_best.pt
    python3 scripts/deploy_mod.py
    ```
 

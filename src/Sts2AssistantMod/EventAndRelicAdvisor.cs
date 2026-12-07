@@ -695,12 +695,12 @@ public static class EventAndRelicAdvisor
         {
             targetCard = baseDeck.FirstOrDefault(c =>
             {
-                var ct = V4LiveEncoder.SafeCardTitle(c);
+                var ct = PolicyLiveEncoder.SafeCardTitle(c);
                 return !string.IsNullOrWhiteSpace(ct) && desc.Contains(ct, StringComparison.OrdinalIgnoreCase);
             });
         }
 
-        string cardTitle = targetCard != null ? V4LiveEncoder.SafeCardTitle(targetCard) : "随机牌";
+        string cardTitle = targetCard != null ? PolicyLiveEncoder.SafeCardTitle(targetCard) : "随机牌";
         string tk = (opt.TextKey ?? "").ToUpperInvariant();
         bool isOvercome = tk.Contains("OVERCOME") || title.Contains("跨越") || desc.Contains("将被移除");
         bool isHoldOn = tk.Contains("HOLD_ON") || title.Contains("撑") || desc.Contains("重新随机");
@@ -951,7 +951,7 @@ public static class EventAndRelicAdvisor
         foreach (var pr in potRewards)
         {
             var pot = pr.Potion!;
-            string pName = V4LiveEncoder.SafePotionTitle(pot);
+            string pName = PolicyLiveEncoder.SafePotionTitle(pot);
             bool isBossKiller = ActStrategyPlanner.Rules.BossKillerPotions.ContainsKey(pot.Id.Entry.ToUpperInvariant());
             if (hasSozu)
             {
@@ -970,7 +970,7 @@ public static class EventAndRelicAdvisor
             {
                 // Belt full: compare against weakest held potion
                 var weakest = heldPots.OrderBy(p => ActStrategyPlanner.Rules.BossKillerPotions.TryGetValue(p.Id.Entry.ToUpperInvariant(), out var r) ? r.Priority : 0.0).FirstOrDefault();
-                string wName = weakest != null ? V4LiveEncoder.SafePotionTitle(weakest) : "旧药水";
+                string wName = weakest != null ? PolicyLiveEncoder.SafePotionTitle(weakest) : "旧药水";
                 bool swapWorth = isBossKiller && (weakest == null || !ActStrategyPlanner.Rules.BossKillerPotions.ContainsKey(weakest.Id.Entry.ToUpperInvariant()));
                 items.Add(($"[药水] {pName}", swapWorth ? "建议换药!" : "栏位已满", swapWorth ? "#FFD54F" : "#B0BEC5",
                     swapWorth ? $"丢掉[{wName}]换这瓶Boss关键药!" : $"栏满({heldPots.Count}/{maxPots}), 非必需可不换"));

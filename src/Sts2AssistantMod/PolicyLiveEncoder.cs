@@ -15,16 +15,60 @@ namespace Sts2AssistantMod;
 
 /// <summary>
 /// Read-only, zero-mutation live STS2 state -> V4ObsInput encoder aligned 1:1 with
-/// python/sts2_ai/v4_obs.py & python/sts2_ai/ancient_features.py.
+/// python/sts2_ai/entity_obs.py & python/sts2_ai/ancient_features.py (including v5 g_v5 & act_v5).
 /// Never mutates live CardModel previews, never peeks RNG or draw-pile order (strict No-SL).
 /// </summary>
-public static class V4LiveEncoder
+public static class PolicyLiveEncoder
 {
     private const int MaxCards = 56;
     private const int MaxEnemies = 5;
     private const int MaxPlayerPowers = 12;
     private const int MaxRelics = 24;
     private const int MaxPotions = 5;
+
+    private static readonly HashSet<string> UnblockableCurses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CARD.BECKON", "CARD.BAD_LUCK", "CARD.REGRET", "BECKON", "BAD_LUCK", "REGRET"
+    };
+
+    private static readonly HashSet<string> EternalCurses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CARD.ASCENDERS_BANE", "CARD.CURSE_OF_THE_BELL", "CARD.BAD_LUCK",
+        "CARD.CLUMSY", "CARD.ENTHRALLING", "CARD.GREED",
+        "ASCENDERS_BANE", "CURSE_OF_THE_BELL", "BAD_LUCK"
+    };
+
+    private static readonly HashSet<string> EotDmgStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CARD.BURN", "CARD.DECAY", "CARD.WITHER", "CARD.INFECTION", "CARD.TOXIC",
+        "BURN", "DECAY", "WITHER", "INFECTION", "TOXIC"
+    };
+
+    private sealed class V5MacroInfo
+    {
+        public float Act;
+        public int DeckLen;
+        public float Hp;
+        public float MaxHp;
+        public float HpRatio;
+        public float Gold;
+        public int NBasic;
+        public float BasicRatio;
+        public int NCurseStatus;
+        public float DeckBloat;
+        public int NUnupPowerRare;
+        public int NUnupNonbasic;
+        public int NUnupDraw;
+        public float IsPreBoss;
+        public float RemRests;
+        public float HasPantograph;
+        public float HasMiniTent;
+        public float HasActiveMawBank;
+        public float HasPaelsWing;
+        public float HasRegalPillow;
+        public float SleepSyn;
+        public float CandleLowCharge;
+    }
 
     private static readonly string[] DecisionTypes =
     {
@@ -51,7 +95,7 @@ public static class V4LiveEncoder
     // ─── Public Scene Builders ───
 
     public static V4ObsInput BuildMacroEvalObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         IReadOnlyList<CardModel> deck,
@@ -62,14 +106,14 @@ public static class V4LiveEncoder
     {
         var obs = BuildBaseState(
             engine, runState, player, decision: "map_select", inCombat: false,
-            deckOverride: deck, goldDelta: goldDelta, hpDelta: hpDelta, maxHpDelta: maxHpDelta,
+            out _, deckOverride: deck, goldDelta: goldDelta, hpDelta: hpDelta, maxHpDelta: maxHpDelta,
             extraRelic: extraRelic, removalCost: 0);
         return obs;
     }
 
-    public static V4ObsInput BuildCombatObs(V4PolicyEngine engine, RunState runState, Player player)
+    public static V4ObsInput BuildCombatObs(EntityPolicyEngine engine, RunState runState, Player player)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "combat_play", inCombat: true);
+        var obs = BuildBaseState(engine, runState, player, decision: "combat_play", inCombat: true, out _);
         var pcs = player.PlayerCombatState;
         var combatState = CombatManager.Instance.DebugOnlyGetState();
         if (pcs == null || combatState == null) return obs;
@@ -135,6 +179,7 @@ public static class V4LiveEncoder
             bool weak = GetCardVar(c, "weakpower", "weak") > 0;
             bool exh = c.Keywords?.Contains(CardKeyword.Exhaust) ?? false;
             string cTitle = SafeCardTitle(c);
+            var cardActV5 = BuildCardCombatSelectActV5(c, isPwr, draw > 0);
 
             if (c.TargetType == TargetType.AnyEnemy)
             {
@@ -181,6 +226,7 @@ public static class V4LiveEncoder
                             Math.Min(ehp + eblk, 200f) / 200f,
                             Math.Min(incD, 60f) / 60f,
                             eVuln ? 1f : 0f),
+                        ActV5 = cardActV5,
                         Label = $"{cTitle}{targetPart}",
                         SubTag = kill > 0.5f ? $"{cost}费·斩杀" : $"{cost}费",
                         Payload = c,
@@ -210,6 +256,7 @@ public static class V4LiveEncoder
                         weak ? 1f : 0f,
                         exh ? 1f : 0f,
                         c.IsUpgraded ? 1f : 0f),
+                    ActV5 = cardActV5,
                     Label = cTitle,
                     SubTag = $"{cost}费",
                     Payload = c,
@@ -289,20 +336,36 @@ public static class V4LiveEncoder
     }
 
     public static V4ObsInput BuildCardRewardObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         IReadOnlyList<CardModel> options,
         bool canSkip = true)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "card_reward", inCombat: false);
+        var obs = BuildBaseState(engine, runState, player, decision: "card_reward", inCombat: false, out var v5);
         int deckCount = player.Deck?.Cards?.Count(c => c != null) ?? 0;
+
+        float maxRar = 0f;
+        float anyPd = 0f;
+        float allPlainCommon = options.Count > 0 ? 1f : 0f;
+        foreach (var c in options)
+        {
+            float rv = c.Rarity == CardRarity.Rare ? 1.0f : (c.Rarity == CardRarity.Uncommon ? 0.5f : 0.2f);
+            if (rv > maxRar) maxRar = rv;
+            bool hasDraw = GetCardVar(c, "cards", "carddraw", "draw") > 0f;
+            if (c.Type == CardType.Power || hasDraw) anyPd = 1f;
+            if (c.Rarity != CardRarity.Common || c.Type == CardType.Power || hasDraw) allPlainCommon = 0f;
+        }
 
         foreach (var c in options)
         {
             var cv = EncodeCardBase28(c);
             var f16 = new float[16];
             Array.Copy(cv, 0, f16, 0, 16);
+            bool hasDraw = GetCardVar(c, "cards", "carddraw", "draw") > 0f;
+            float hits = Math.Max(1f, GetCardVar(c, "repeat", "hits"));
+            bool isAoe = c.TargetType is TargetType.AllEnemies or TargetType.RandomEnemy;
+            float isPlainCom = (c.Rarity == CardRarity.Common && c.Type != CardType.Power && !hasDraw) ? 1f : 0f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActSelectCardReward,
@@ -310,6 +373,16 @@ public static class V4LiveEncoder
                 EntId = engine.Vocab.CardId(c.Id.ToString()),
                 TgtId = 0,
                 Feats = f16,
+                ActV5 = Pad12(
+                    c.Type == CardType.Power ? 1f : 0f,
+                    hasDraw ? 1f : 0f,
+                    hits >= 2f ? 1f : 0f,
+                    isAoe ? 1f : 0f,
+                    v5.DeckBloat,
+                    v5.BasicRatio,
+                    isPlainCom,
+                    v5.Act / 3f,
+                    c.IsUpgraded ? 1f : 0f),
                 Label = SafeCardTitle(c),
                 Payload = c,
             });
@@ -323,6 +396,15 @@ public static class V4LiveEncoder
                 EntId = 0,
                 TgtId = 0,
                 Feats = Pad16(deckCount / 40f),
+                ActV5 = Pad12(
+                    v5.DeckBloat,
+                    v5.BasicRatio,
+                    maxRar,
+                    anyPd,
+                    v5.HasPaelsWing,
+                    v5.Act / 3f,
+                    (v5.Act >= 2f && allPlainCommon > 0.5f) ? 1f : 0f,
+                    (v5.Act >= 3f && v5.DeckLen >= 22) ? 1f : 0f),
                 Label = "跳过选牌",
                 SubTag = "skip",
             });
@@ -331,16 +413,17 @@ public static class V4LiveEncoder
     }
 
     public static V4ObsInput BuildShopObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         MerchantInventory inv)
     {
         int remCost = (inv.CardRemovalEntry != null && inv.CardRemovalEntry.IsStocked)
             ? inv.CardRemovalEntry.Cost : 0;
-        var obs = BuildBaseState(engine, runState, player, decision: "shop", inCombat: false, removalCost: remCost);
+        var obs = BuildBaseState(engine, runState, player, decision: "shop", inCombat: false, out var v5, removalCost: remCost);
         int gold = player.Gold;
         var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
+        float hasMaw = v5.HasActiveMawBank;
 
         // 0: leave_room
         obs.Actions.Add(new V4ActionToken
@@ -350,6 +433,7 @@ public static class V4LiveEncoder
             EntId = 0,
             TgtId = 0,
             Feats = Pad16(Math.Min(gold, 600) / 600f),
+            ActV5 = Pad12(0f, 0f, 0f, 0f, 0f, 0f, hasMaw, 0f, 0f, 0f, hasMaw > 0.5f ? 1f : 0f, 0f),
             Label = "保留金币离开",
             SubTag = "leave",
         });
@@ -372,6 +456,15 @@ public static class V4LiveEncoder
                     remCost >= 200 ? 1f : 0f,
                     Math.Min(nCurses, 4) / 4f,
                     deck.Count / 40f),
+                ActV5 = Pad12(
+                    Math.Min(v5.NBasic, 10) / 10f,
+                    v5.BasicRatio,
+                    remCost <= 75 ? 1f : 0f,
+                    (remCost > 75 && remCost <= 100) ? 1f : 0f,
+                    v5.DeckBloat,
+                    Math.Min(Math.Max(0f, gold - remCost), 300f) / 300f,
+                    hasMaw,
+                    v5.NCurseStatus > 0 ? 1f : 0f),
                 Label = "[删牌]",
                 SubTag = "remove_card",
                 Payload = inv.CardRemovalEntry,
@@ -389,6 +482,7 @@ public static class V4LiveEncoder
             f[1] = entry.Cost / Math.Max(1f, gold);
             f[2] = entry.IsOnSale ? 1f : 0f;
             Array.Copy(cv, 0, f, 3, 13);
+            bool isPOrD = card.Type == CardType.Power || GetCardVar(card, "cards", "carddraw", "draw") > 0f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActBuyCard,
@@ -396,6 +490,7 @@ public static class V4LiveEncoder
                 EntId = engine.Vocab.CardId(card.Id.ToString()),
                 TgtId = 0,
                 Feats = f,
+                ActV5 = Pad12(0f, 0f, 0f, 0f, v5.DeckBloat, 0f, hasMaw, 0f, 0f, isPOrD ? 1f : 0f, 0f, 0f),
                 Label = $"[买牌] {SafeCardTitle(card)}",
                 SubTag = "buy_card",
                 Payload = entry,
@@ -408,13 +503,30 @@ public static class V4LiveEncoder
             if (!r.IsStocked || r.Model == null || r.Cost > gold) continue;
             string rName = AncientBlessingEvaluator.SafeLoc(r.Model.Title);
             if (string.IsNullOrWhiteSpace(rName)) rName = r.Model.Id.Entry;
+            string ridFull = r.Model.Id.ToString();
+            string ridUpper = ridFull.ToUpperInvariant();
+            string rrar = r.Model.Rarity.ToString();
+            if (engine.Meta.RelicRarities.TryGetValue(ridFull, out var metaRar) && !string.IsNullOrEmpty(metaRar))
+                rrar = metaRar;
+            float rarV = (rrar is "Rare" or "Shop" or "Boss" or "Ancient") ? 1.0f : (rrar == "Uncommon" ? 0.55f : 0.25f);
+            float isFakeTrap = (ridUpper.Contains("FAKE_SNECKO_EYE") || ridUpper.Contains("FAKE_MERCHANTS_RUG")) ? 1f : 0f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActBuyRelic,
                 EntKind = V4VocabConst.KindRelic,
-                EntId = engine.Vocab.RelicId(r.Model.Id.ToString()),
+                EntId = engine.Vocab.RelicId(ridFull),
                 TgtId = 0,
                 Feats = Pad16(Math.Min(r.Cost, 400) / 400f, r.Cost / Math.Max(1f, gold)),
+                ActV5 = Pad12(
+                    rarV,
+                    Math.Min(Math.Max(0f, gold - r.Cost), 300f) / 300f,
+                    v5.Act <= 2f ? 1f : 0.5f,
+                    r.Cost <= 180 ? 1f : 0f,
+                    isFakeTrap > 0.5f ? 0f : 1f,
+                    0f,
+                    hasMaw,
+                    0f,
+                    isFakeTrap),
                 Label = $"[遗物] {rName}",
                 SubTag = "buy_relic",
                 Payload = r,
@@ -441,6 +553,7 @@ public static class V4LiveEncoder
                         Math.Min(p.Cost, 150) / 150f,
                         p.Cost / Math.Max(1f, gold),
                         Math.Min(prof.TierValue, 12f) / 12f),
+                    ActV5 = Pad12(0f, 0f, 0f, 0f, 0f, 0f, hasMaw),
                     Label = $"[药水] {pName}",
                     SubTag = "buy_potion",
                     Payload = p,
@@ -451,12 +564,21 @@ public static class V4LiveEncoder
         return obs;
     }
 
-    public static V4ObsInput BuildRestSiteObs(V4PolicyEngine engine, RunState runState, Player player)
+    public static V4ObsInput BuildRestSiteObs(EntityPolicyEngine engine, RunState runState, Player player)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "rest_site", inCombat: false);
-        float hp = player.Creature?.CurrentHp ?? 50;
-        float maxHp = Math.Max(1f, player.Creature?.MaxHp ?? 80);
-        float hpRatio = hp / maxHp;
+        var obs = BuildBaseState(engine, runState, player, decision: "rest_site", inCombat: false, out var v5);
+        float hp = v5.Hp;
+        float maxHp = v5.MaxHp;
+        float hpRatio = v5.HpRatio;
+
+        float rawHeal = maxHp * 0.30f + (v5.HasRegalPillow > 0.5f ? 15f : 0f);
+        float effHeal = Math.Min(rawHeal, Math.Max(0f, maxHp - hp));
+        float overflow = Math.Max(0f, rawHeal - effHeal);
+        float pantoHp = (v5.IsPreBoss > 0.5f && v5.HasPantograph > 0.5f) ? Math.Min(maxHp, hp + 25f) : hp;
+        float pantoHpRatio = pantoHp / maxHp;
+        float pantoOverflow = (v5.IsPreBoss > 0.5f && v5.HasPantograph > 0.5f)
+            ? Math.Max(0f, (hp + 25f + rawHeal) - maxHp) / maxHp
+            : (overflow / maxHp);
 
         // Option 0: HEAL, Option 1: SMITH
         obs.Actions.Add(new V4ActionToken
@@ -466,6 +588,17 @@ public static class V4LiveEncoder
             EntId = 0,
             TgtId = 0,
             Feats = Pad16(1f, 0f, 0f, hpRatio, (maxHp - hp) / maxHp),
+            ActV5 = Pad12(
+                effHeal / maxHp,
+                overflow / maxHp,
+                v5.IsPreBoss,
+                pantoHpRatio,
+                Math.Min(pantoOverflow, 1f),
+                v5.RemRests,
+                v5.HasMiniTent,
+                v5.SleepSyn / 4f,
+                v5.HasPantograph,
+                pantoHpRatio >= 0.85f ? 1f : 0f),
             Label = "睡觉回血",
             SubTag = "HEAL",
         });
@@ -476,6 +609,17 @@ public static class V4LiveEncoder
             EntId = 1,
             TgtId = 0,
             Feats = Pad16(0f, 1f, 0f, hpRatio, (maxHp - hp) / maxHp),
+            ActV5 = Pad12(
+                Math.Min(v5.NUnupPowerRare, 6) / 6f,
+                Math.Min(v5.NUnupNonbasic, 12) / 12f,
+                v5.IsPreBoss,
+                pantoHpRatio,
+                v5.NUnupPowerRare > 0 ? 1f : 0f,
+                v5.RemRests,
+                v5.HasMiniTent,
+                Math.Min(v5.NUnupDraw, 4) / 4f,
+                v5.HasPantograph,
+                (v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 1f : 0f),
             Label = "锻造升级",
             SubTag = "SMITH",
         });
@@ -483,12 +627,12 @@ public static class V4LiveEncoder
     }
 
     public static V4ObsInput BuildUpgradeSelectObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         IReadOnlyList<CardModel> upgradableCards)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "card_select", inCombat: false);
+        var obs = BuildBaseState(engine, runState, player, decision: "card_select", inCombat: false, out _);
         foreach (var c in upgradableCards.Take(63))
         {
             var cv = EncodeCardBase28(c);
@@ -521,6 +665,7 @@ public static class V4LiveEncoder
             f[4] = Math.Min(Math.Max(upGain, 0f), 1.5f);
             Array.Copy(cv, 0, f, 5, 11);
 
+            bool hasDraw = GetCardVar(c, "cards", "carddraw", "draw") > 0f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActSelectCard,
@@ -528,6 +673,7 @@ public static class V4LiveEncoder
                 EntId = engine.Vocab.CardId(c.Id.ToString()),
                 TgtId = 0,
                 Feats = f,
+                ActV5 = BuildCardCombatSelectActV5(c, c.Type == CardType.Power, hasDraw),
                 Label = SafeCardTitle(c) + "+",
                 Payload = c,
             });
@@ -536,12 +682,12 @@ public static class V4LiveEncoder
     }
 
     public static V4ObsInput BuildMapSelectObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         IReadOnlyList<MapPoint> choices)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "map_select", inCombat: false);
+        var obs = BuildBaseState(engine, runState, player, decision: "map_select", inCombat: false, out _);
         float hp = player.Creature?.CurrentHp ?? 50;
         float maxHp = Math.Max(1f, player.Creature?.MaxHp ?? 80);
         float hpRatio = hp / maxHp;
@@ -580,13 +726,13 @@ public static class V4LiveEncoder
     }
 
     public static V4ObsInput BuildEventChoiceObs(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         EventModel ev,
         IReadOnlyList<(EventOption Option, int Index, string Title, string Desc, string RelicEntry)> unlockedOptions)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "event_choice", inCombat: false);
+        var obs = BuildBaseState(engine, runState, player, decision: "event_choice", inCombat: false, out _);
         int evId = engine.Vocab.EventId(ev.Id.ToString());
         if (evId == V4EntityVocab.UnkId)
         {
@@ -636,14 +782,15 @@ public static class V4LiveEncoder
         return obs;
     }
 
-    // ─── Base Entity State Encoder (1:1 with python/sts2_ai/v4_obs.py) ───
+    // ─── Base Entity State Encoder (1:1 with python/sts2_ai/entity_obs.py) ───
 
     private static V4ObsInput BuildBaseState(
-        V4PolicyEngine engine,
+        EntityPolicyEngine engine,
         RunState runState,
         Player player,
         string decision,
         bool inCombat,
+        out V5MacroInfo v5Info,
         IReadOnlyList<CardModel>? deckOverride = null,
         int goldDelta = 0,
         int hpDelta = 0,
@@ -721,6 +868,9 @@ public static class V4LiveEncoder
         g[28] = Math.Min(hand.Count, 10f) / 10f;
         for (int i = 0; i < DecisionTypes.Length; i++) g[29 + i] = decision == DecisionTypes[i] ? 1f : 0f;
         for (int i = 0; i < RoomTypes.Length; i++) g[38 + i] = roomType == RoomTypes[i] ? 1f : 0f;
+
+        // v5 16-dim zero-shock global macro context (deck purity, visible map lookahead, key relics)
+        v5Info = ComputeV5Context(runState, deck, relics, hp, maxHp, gold, act, floor, obs.GV5);
 
         // Cards (strict No-SL: draw pile sorted canonically so draw order is NEVER leaked!)
         int slot = 0;
@@ -1094,7 +1244,7 @@ public static class V4LiveEncoder
         return f;
     }
 
-    private static V4PotionProfile GetPotionProfile(V4PolicyEngine engine, PotionModel pot)
+    private static V4PotionProfile GetPotionProfile(EntityPolicyEngine engine, PotionModel pot)
     {
         var pid = pot.Id.ToString();
         if (engine.Meta.Potions.TryGetValue(pid, out var prof))
@@ -1141,6 +1291,232 @@ public static class V4LiveEncoder
         var f = new float[16];
         Array.Copy(vals, 0, f, 0, Math.Min(vals.Length, 16));
         return f;
+    }
+
+    private static float[] Pad12(params float[] vals)
+    {
+        var f = new float[12];
+        Array.Copy(vals, 0, f, 0, Math.Min(vals.Length, 12));
+        return f;
+    }
+
+    private static float[] BuildCardCombatSelectActV5(CardModel c, bool isPower, bool hasDraw)
+    {
+        string cid = c.Id.ToString();
+        string entry = c.Id.Entry ?? "";
+        return Pad12(
+            (UnblockableCurses.Contains(cid) || UnblockableCurses.Contains(entry)) ? 1f : 0f,
+            (EternalCurses.Contains(cid) || EternalCurses.Contains(entry)) ? 1f : 0f,
+            (EotDmgStatuses.Contains(cid) || EotDmgStatuses.Contains(entry)) ? 1f : 0f,
+            isPower ? 1f : 0f,
+            hasDraw ? 1f : 0f);
+    }
+
+    private static (float IsPreBoss, float FlToBoss, float RemEl, float RemRs, float RemSh) ComputeMapLookahead(
+        RunState runState, float floor)
+    {
+        float flToBossFallback = Math.Max(0f, 16f - floor) / 16f;
+        try
+        {
+            var map = runState.Map;
+            if (map == null)
+                return (floor >= 15f ? 1f : 0f, flToBossFallback, 0f, 0f, 0f);
+
+            int maxRow = 15;
+            for (int r = 17; r >= 0; r--)
+            {
+                var rowPts = map.GetPointsInRow(r);
+                if (rowPts != null && rowPts.Any())
+                {
+                    maxRow = r;
+                    break;
+                }
+            }
+
+            if (runState.CurrentMapCoord.HasValue)
+            {
+                var cur = map.GetPoint(runState.CurrentMapCoord.Value);
+                if (cur != null)
+                {
+                    var children = cur.Children?.Where(ch => ch != null).ToList() ?? new List<MapPoint>();
+                    bool isPre = children.Count == 0
+                        || children.Any(ch => ch.PointType == MapPointType.Boss)
+                        || cur.coord.row >= Math.Max(13, maxRow - 1);
+
+                    var visited = new HashSet<MapCoord>();
+                    var stack = new Stack<MapPoint>(children);
+                    int elites = 0, rests = 0, shops = 0;
+                    while (stack.Count > 0)
+                    {
+                        var nd = stack.Pop();
+                        if (nd == null || !visited.Add(nd.coord)) continue;
+                        switch (nd.PointType)
+                        {
+                            case MapPointType.Elite: elites++; break;
+                            case MapPointType.RestSite: rests++; break;
+                            case MapPointType.Shop: shops++; break;
+                        }
+                        if (nd.Children != null)
+                        {
+                            foreach (var ch in nd.Children)
+                                if (ch != null && !visited.Contains(ch.coord)) stack.Push(ch);
+                        }
+                    }
+
+                    float remRows = Math.Max(0f, maxRow - cur.coord.row) / Math.Max(1f, maxRow);
+                    return (
+                        isPre ? 1f : 0f,
+                        remRows,
+                        Math.Min(elites, 5) / 5f,
+                        Math.Min(rests, 4) / 4f,
+                        Math.Min(shops, 3) / 3f);
+                }
+            }
+
+            // Fallback: count remaining nodes strictly above current floor row
+            int curRowEst = Math.Max(0, (int)floor - 1);
+            bool isPreFb = curRowEst >= Math.Max(13, maxRow - 1);
+            int fbElites = 0, fbRests = 0, fbShops = 0;
+            for (int r = curRowEst + 1; r <= maxRow; r++)
+            {
+                var rowPts = map.GetPointsInRow(r);
+                if (rowPts == null) continue;
+                foreach (var nd in rowPts)
+                {
+                    if (nd == null) continue;
+                    switch (nd.PointType)
+                    {
+                        case MapPointType.Elite: fbElites++; break;
+                        case MapPointType.RestSite: fbRests++; break;
+                        case MapPointType.Shop: fbShops++; break;
+                    }
+                }
+            }
+            return (
+                isPreFb ? 1f : 0f,
+                flToBossFallback,
+                Math.Min(fbElites, 8) / 8f,
+                Math.Min(fbRests, 6) / 6f,
+                Math.Min(fbShops, 4) / 4f);
+        }
+        catch
+        {
+            return (floor >= 15f ? 1f : 0f, flToBossFallback, 0f, 0f, 0f);
+        }
+    }
+
+    private static V5MacroInfo ComputeV5Context(
+        RunState runState,
+        IReadOnlyList<CardModel> deck,
+        IReadOnlyList<RelicModel> relics,
+        float hp,
+        float maxHp,
+        float gold,
+        float act,
+        float floor,
+        float[] gv5Out)
+    {
+        int nDeck = Math.Max(1, deck.Count);
+        int nBasic = 0, nCurseStatus = 0, nUpgraded = 0, nPowers = 0, nDraw = 0;
+        int nUnupPowerRare = 0, nUnupNonbasic = 0, nUnupDraw = 0;
+
+        foreach (var c in deck)
+        {
+            bool up = c.IsUpgraded;
+            bool isBasic = c.Rarity == CardRarity.Basic;
+            if (isBasic && !up) nBasic++;
+            if (c.Type is CardType.Curse or CardType.Status) nCurseStatus++;
+            if (up) nUpgraded++;
+            if (c.Type == CardType.Power) nPowers++;
+            bool hasDraw = GetCardVar(c, "cards", "carddraw", "draw") > 0f;
+            if (hasDraw) nDraw++;
+            if (!up && c.Type is not (CardType.Curse or CardType.Status))
+            {
+                if (!isBasic)
+                {
+                    nUnupNonbasic++;
+                    if (c.Type == CardType.Power || c.Rarity == CardRarity.Rare) nUnupPowerRare++;
+                    if (hasDraw) nUnupDraw++;
+                }
+            }
+        }
+
+        float hasActiveMawBank = 0f, candleLowCharge = 0f;
+        float hasPantograph = 0f, hasMiniTent = 0f, hasSozu = 0f, hasEcto = 0f;
+        float hasPaelsWing = 0f, hasRegalPillow = 0f;
+        bool hasStoneHumidifier = false, hasDreamCatcher = false, hasTinyMailbox = false;
+
+        foreach (var r in relics)
+        {
+            string rid = r.Id.ToString().ToUpperInvariant();
+            bool isUsed = r.IsUsedUp || r.IsMelted;
+            if (rid.Contains("MAW_BANK") && !isUsed) hasActiveMawBank = 1f;
+            if (rid.Contains("PUMPKIN_CANDLE") && r.DisplayAmount >= 0 && r.DisplayAmount <= 1) candleLowCharge = 1f;
+            if (rid.Contains("PANTOGRAPH")) hasPantograph = 1f;
+            if (rid.Contains("MINIATURE_TENT")) hasMiniTent = 1f;
+            if (rid.Contains("SOZU")) hasSozu = 1f;
+            if (rid.Contains("ECTOPLASM")) hasEcto = 1f;
+            if (rid.Contains("PAELS_WING")) hasPaelsWing = 1f;
+            if (rid.Contains("REGAL_PILLOW")) hasRegalPillow = 1f;
+            if (rid.Contains("STONE_HUMIDIFIER")) hasStoneHumidifier = true;
+            if (rid.Contains("DREAM_CATCHER")) hasDreamCatcher = true;
+            if (rid.Contains("TINY_MAILBOX")) hasTinyMailbox = true;
+        }
+
+        float sleepSyn = hasRegalPillow
+            + (hasStoneHumidifier ? 1f : 0f)
+            + (hasDreamCatcher ? 1f : 0f)
+            + ((hasTinyMailbox && hasSozu < 0.5f) ? 1f : 0f);
+
+        var (isPreBoss, flToBoss, remEl, remRs, remSh) = ComputeMapLookahead(runState, floor);
+
+        float basicRatio = nBasic / (float)nDeck;
+        float curseRatio = nCurseStatus / (float)nDeck;
+        float upRatio = nUpgraded / (float)nDeck;
+        float deckBloat = Math.Min(Math.Max(0f, deck.Count - 18f) / 20f, 1f);
+
+        gv5Out[0] = Math.Min(nBasic, 12) / 12f;
+        gv5Out[1] = basicRatio;
+        gv5Out[2] = curseRatio;
+        gv5Out[3] = upRatio;
+        gv5Out[4] = Math.Min(nPowers, 8) / 8f;
+        gv5Out[5] = Math.Min(nDraw, 8) / 8f;
+        gv5Out[6] = deckBloat;
+        gv5Out[7] = isPreBoss;
+        gv5Out[8] = flToBoss;
+        gv5Out[9] = remEl;
+        gv5Out[10] = remRs;
+        gv5Out[11] = remSh;
+        gv5Out[12] = hasPantograph;
+        gv5Out[13] = hasMiniTent;
+        gv5Out[14] = hasActiveMawBank;
+        gv5Out[15] = (hasSozu > 0.5f || hasEcto > 0.5f) ? 1f : 0f;
+
+        return new V5MacroInfo
+        {
+            Act = act,
+            DeckLen = deck.Count,
+            Hp = hp,
+            MaxHp = maxHp,
+            HpRatio = hp / maxHp,
+            Gold = gold,
+            NBasic = nBasic,
+            BasicRatio = basicRatio,
+            NCurseStatus = nCurseStatus,
+            DeckBloat = deckBloat,
+            NUnupPowerRare = nUnupPowerRare,
+            NUnupNonbasic = nUnupNonbasic,
+            NUnupDraw = nUnupDraw,
+            IsPreBoss = isPreBoss,
+            RemRests = remRs,
+            HasPantograph = hasPantograph,
+            HasMiniTent = hasMiniTent,
+            HasActiveMawBank = hasActiveMawBank,
+            HasPaelsWing = hasPaelsWing,
+            HasRegalPillow = hasRegalPillow,
+            SleepSyn = sleepSyn,
+            CandleLowCharge = candleLowCharge,
+        };
     }
 
     internal static string SafeCardTitle(CardModel c)
