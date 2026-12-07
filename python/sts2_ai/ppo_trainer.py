@@ -407,12 +407,18 @@ def train_ppo_with_kl_stop(
                     else torch.tensor(0.0, device=device)
                 )
 
-                # v5.03 One-Sided Hinge Exploration Floors (ZERO distortion above threshold!):
-                # 1) `remove_card` floor: 0.0 loss whenever P(remove_card) >= 8.2% (-log(p) <= 2.5)
-                # 2) `buy_relic` floor:   0.0 loss whenever sum P(buy_relic) >= 12.2% (-log(p) <= 2.1)
-                # 3) Act 2-3 `skip_card_reward` floor: 0.0 loss in Act 1 (freely take Act 1 frontload!),
-                #    and 0.0 loss in Act 2/3 whenever P(skip_card_reward) >= 13.5% (-log(p) <= 2.0)!
+                # v5.04 Selective & Gentle One-Sided Hinge Exploration Floors (strict No-SL economics):
+                # - ZERO forced `buy_relic` floor! Relics come naturally from Treasures/Elites/known bargains;
+                #   pure RL decides when a specific build-defining shop relic beats removal/cards/counter-potions.
+                # 1) `remove_card`: 0.0 loss whenever P(remove_card) >= 8.2% (-log(p) <= 2.5)
+                # 2) Act 2-3 `skip_card_reward`: ONLY when all-plain-common OR Act 3 deck>=22
+                #                   (act_v5[:,:,6] > 0.5 or act_v5[:,:,7] > 0.5); NEVER skips Rare/Power/Draw!
+                #                   0.0 loss whenever P(skip) >= 8.2% (-log(p) <= 2.5)
+                # 3) High-HP campfire `SMITH`: ONLY at rest_site when panto_hp_ratio >= 0.82 AND
+                #                   unupgraded non-basic cards exist; cures v5.03's 98.5%-only SMITH timidity!
+                #                   0.0 loss whenever P(SMITH) >= 12.2% (-log(p) <= 2.1)
                 probs_all = torch.softmax(logits_f, dim=-1)
+                act_v5_b = batch.get("act_v5")
 
                 rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
                 has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
@@ -424,26 +430,37 @@ def train_ppo_with_kl_stop(
                 else:
                     remove_floor_loss = torch.tensor(0.0, device=device)
 
-                rel_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["buy_relic"]) & batch["act_mask"]
-                has_rel = rel_mask.any(dim=-1).float() * is_shop * has_choice
-                rel_cnt = has_rel.sum()
-                if float(rel_cnt.item()) > 0.5:
-                    rel_p = (probs_all * rel_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    rel_hinge = ((-torch.log(rel_p)) - 2.1).clamp(min=0.0, max=4.0)
-                    relic_floor_loss = (rel_hinge * has_rel).sum() / rel_cnt.clamp(min=1.0)
-                else:
-                    relic_floor_loss = torch.tensor(0.0, device=device)
-
                 is_card_rw_a23 = ((g[:, 30] > 0.5) & (g[:, 4] >= 0.55)).float()  # g[:, 4] == act / 3.0 -> Act 2/3
                 skip_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["skip_card_reward"]) & batch["act_mask"]
+                if act_v5_b is not None:
+                    # Only floor skip when Act 2-3 all-plain-common (slot 6) or Act 3 bloated deck>=22 (slot 7)
+                    skip_mask = skip_mask & ((act_v5_b[:, :, 6] > 0.5) | (act_v5_b[:, :, 7] > 0.5))
                 has_skip_a23 = skip_mask.any(dim=-1).float() * is_card_rw_a23 * has_choice
                 skip_cnt = has_skip_a23.sum()
                 if float(skip_cnt.item()) > 0.5:
                     skip_p = (probs_all * skip_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    skip_hinge = ((-torch.log(skip_p)) - 2.0).clamp(min=0.0, max=4.0)
+                    skip_hinge = ((-torch.log(skip_p)) - 2.5).clamp(min=0.0, max=4.0)
                     skip_a23_floor_loss = (skip_hinge * has_skip_a23).sum() / skip_cnt.clamp(min=1.0)
                 else:
                     skip_a23_floor_loss = torch.tensor(0.0, device=device)
+
+                is_rest = (g[:, 32] > 0.5).float()
+                smith_mask = (
+                    (batch["act_types"] == ACTION_TYPE_TO_IDX["rest_option"])
+                    & (batch["act_feats"][:, :, 1] > 0.5)  # SMITH one-hot in act_feats[:, :, 1]
+                    & batch["act_mask"]
+                )
+                if act_v5_b is not None:
+                    # Only floor SMITH when panto_hp_ratio >= 0.82 (slot 3) AND unupgraded non-basic cards > 0 (slot 1)
+                    smith_mask = smith_mask & (act_v5_b[:, :, 3] >= 0.82) & (act_v5_b[:, :, 1] > 0.01)
+                has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
+                smith_cnt = has_smith_hi.sum()
+                if float(smith_cnt.item()) > 0.5:
+                    smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    smith_hinge = ((-torch.log(smith_p)) - 2.1).clamp(min=0.0, max=4.0)
+                    smith_floor_loss = (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0)
+                else:
+                    smith_floor_loss = torch.tensor(0.0, device=device)
 
                 v_loss = huber(val_f, bret)
 
@@ -499,9 +516,9 @@ def train_ppo_with_kl_stop(
                     + combat_ent_pen
                     - ent_coef * macro_ent
                     + 0.020 * macro_anti_collapse
-                    + 0.012 * remove_floor_loss
-                    + 0.014 * relic_floor_loss
-                    + 0.012 * skip_a23_floor_loss
+                    + 0.008 * remove_floor_loss
+                    + 0.004 * skip_a23_floor_loss
+                    + 0.005 * smith_floor_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )
@@ -875,11 +892,14 @@ def run_v4_training(
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl (v4.10 precision band [1.8e-5, 5.0e-5])
+            # Adaptive LR from Schulman approx_kl + v5.04 gentle mid/late annealing to lock in peak precision
+            lr_floor = 1.2e-5 if it <= 16 else (1.0e-5 if it <= 32 else 8.0e-6)
+            lr_cap = 3.0e-5 if it <= 16 else (2.0e-5 if it <= 32 else 1.4e-5)
             if metrics["kl_stopped"] or metrics["approx_kl"] > 0.019:
-                cur_lr = max(1.8e-5, cur_lr * 0.80)
+                cur_lr = max(lr_floor, cur_lr * 0.80)
             elif metrics["approx_kl"] < 0.006:
-                cur_lr = min(5.0e-5, cur_lr * 1.08)
+                cur_lr = min(lr_cap, cur_lr * 1.08)
+            cur_lr = max(lr_floor, min(lr_cap, cur_lr))
 
             save_v4_checkpoint(latest_ckpt, model, vocab, extra={"stage": stage, "iter": it, "metrics": metrics})
             do_eval = (it % eval_every == 0) or (it == iters)

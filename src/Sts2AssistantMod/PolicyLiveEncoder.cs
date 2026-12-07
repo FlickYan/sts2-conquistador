@@ -59,13 +59,17 @@ public static class PolicyLiveEncoder
         public int NUnupPowerRare;
         public int NUnupNonbasic;
         public int NUnupDraw;
+        public int NPowers;
+        public int NDraw;
         public float IsPreBoss;
+        public float RemElites;
         public float RemRests;
         public float HasPantograph;
         public float HasMiniTent;
         public float HasActiveMawBank;
         public float HasPaelsWing;
         public float HasRegalPillow;
+        public float HasShopDiscount;
         public float SleepSyn;
         public float CandleLowCharge;
     }
@@ -424,6 +428,12 @@ public static class PolicyLiveEncoder
         int gold = player.Gold;
         var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new List<CardModel>();
         float hasMaw = v5.HasActiveMawBank;
+        float hasDisc = v5.HasShopDiscount;
+        int curPotsAll = player.Potions?.Count(p => p != null) ?? 0;
+        int maxPotsAll = Math.Max(2, player.MaxPotionCount);
+        float emptyPotRatio = Math.Max(0f, maxPotsAll - curPotsAll) / (float)maxPotsAll;
+        float hasRemElites = v5.RemElites > 0f ? 1f : 0f;
+        float deckLacksPd = (v5.NPowers < 2 || v5.NDraw < 2) ? 1f : 0f;
 
         // 0: leave_room
         obs.Actions.Add(new V4ActionToken
@@ -464,7 +474,9 @@ public static class PolicyLiveEncoder
                     v5.DeckBloat,
                     Math.Min(Math.Max(0f, gold - remCost), 300f) / 300f,
                     hasMaw,
-                    v5.NCurseStatus > 0 ? 1f : 0f),
+                    v5.NCurseStatus > 0 ? 1f : 0f,
+                    (remCost <= 50 || hasDisc > 0.5f) ? 1f : 0f,
+                    (remCost > 100 && remCost <= 150) ? 1f : 0f),
                 Label = "[删牌]",
                 SubTag = "remove_card",
                 Payload = inv.CardRemovalEntry,
@@ -482,7 +494,10 @@ public static class PolicyLiveEncoder
             f[1] = entry.Cost / Math.Max(1f, gold);
             f[2] = entry.IsOnSale ? 1f : 0f;
             Array.Copy(cv, 0, f, 3, 13);
+            float cRar = card.Rarity == CardRarity.Rare ? 1.0f : (card.Rarity == CardRarity.Uncommon ? 0.5f : 0.0f);
             bool isPOrD = card.Type == CardType.Power || GetCardVar(card, "cards", "carddraw", "draw") > 0f;
+            bool isAoeMh = (card.TargetType is TargetType.AllEnemies or TargetType.RandomEnemy) || GetCardVar(card, "repeat", "hits") >= 2f;
+            bool isBlk = GetCardVar(card, "block", "calculatedblock") >= 8f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActBuyCard,
@@ -490,7 +505,17 @@ public static class PolicyLiveEncoder
                 EntId = engine.Vocab.CardId(card.Id.ToString()),
                 TgtId = 0,
                 Feats = f,
-                ActV5 = Pad12(0f, 0f, 0f, 0f, v5.DeckBloat, 0f, hasMaw, 0f, 0f, isPOrD ? 1f : 0f, 0f, 0f),
+                ActV5 = Pad12(
+                    cRar,
+                    entry.IsOnSale ? 1f : 0f,
+                    entry.Cost <= 75 ? 1f : 0f,
+                    Math.Min(Math.Max(0f, gold - entry.Cost), 300f) / 300f,
+                    v5.DeckBloat,
+                    card.IsUpgraded ? 1f : 0f,
+                    hasMaw,
+                    isAoeMh ? 1f : 0f,
+                    isBlk ? 1f : 0f,
+                    isPOrD ? 1f : 0f),
                 Label = $"[买牌] {SafeCardTitle(card)}",
                 SubTag = "buy_card",
                 Payload = entry,
@@ -510,6 +535,7 @@ public static class PolicyLiveEncoder
                 rrar = metaRar;
             float rarV = (rrar is "Rare" or "Shop" or "Boss" or "Ancient") ? 1.0f : (rrar == "Uncommon" ? 0.55f : 0.25f);
             float isFakeTrap = (ridUpper.Contains("FAKE_SNECKO_EYE") || ridUpper.Contains("FAKE_MERCHANTS_RUG")) ? 1f : 0f;
+            float isPremiumRelic = (rarV >= 0.9f && isFakeTrap < 0.5f) ? 1f : 0f;
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActBuyRelic,
@@ -523,9 +549,9 @@ public static class PolicyLiveEncoder
                     v5.Act <= 2f ? 1f : 0.5f,
                     r.Cost <= 180 ? 1f : 0f,
                     isFakeTrap > 0.5f ? 0f : 1f,
-                    0f,
+                    isPremiumRelic,
                     hasMaw,
-                    0f,
+                    hasDisc,
                     isFakeTrap),
                 Label = $"[遗物] {rName}",
                 SubTag = "buy_relic",
@@ -534,15 +560,17 @@ public static class PolicyLiveEncoder
         }
 
         // 4: buy_potion
-        int curPots = player.Potions?.Count(p => p != null) ?? 0;
-        int maxPots = Math.Max(2, player.MaxPotionCount);
-        if (curPots < maxPots)
+        if (curPotsAll < maxPotsAll)
         {
             foreach (var p in inv.PotionEntries)
             {
                 if (!p.IsStocked || p.Model == null || p.Cost > gold) continue;
                 var prof = GetPotionProfile(engine, p.Model);
                 string pName = SafePotionTitle(p.Model);
+                float isCounterPot = (prof.TierValue >= 6.5f || prof.IsRevive || prof.Strength >= 2 || prof.Energy >= 2 || prof.Draw >= 3) ? 1f : 0f;
+                float fillsBurst = (prof.Damage >= 15 || prof.Strength >= 2 || prof.IsAoeDamage) ? 1f : 0f;
+                float fillsDef = (prof.Block >= 12 || prof.HealPctOrFlat > 0f || prof.IsRevive) ? 1f : 0f;
+                float fillsDe = (prof.Draw >= 2 || prof.Energy >= 2) ? 1f : 0f;
                 obs.Actions.Add(new V4ActionToken
                 {
                     ActType = V4VocabConst.ActBuyPotion,
@@ -553,7 +581,17 @@ public static class PolicyLiveEncoder
                         Math.Min(p.Cost, 150) / 150f,
                         p.Cost / Math.Max(1f, gold),
                         Math.Min(prof.TierValue, 12f) / 12f),
-                    ActV5 = Pad12(0f, 0f, 0f, 0f, 0f, 0f, hasMaw),
+                    ActV5 = Pad12(
+                        isCounterPot,
+                        fillsBurst,
+                        fillsDef,
+                        fillsDe,
+                        v5.IsPreBoss,
+                        hasRemElites,
+                        hasMaw,
+                        emptyPotRatio,
+                        p.Cost <= 60 ? 1f : 0f,
+                        deckLacksPd),
                     Label = $"[药水] {pName}",
                     SubTag = "buy_potion",
                     Payload = p,
@@ -732,7 +770,7 @@ public static class PolicyLiveEncoder
         EventModel ev,
         IReadOnlyList<(EventOption Option, int Index, string Title, string Desc, string RelicEntry)> unlockedOptions)
     {
-        var obs = BuildBaseState(engine, runState, player, decision: "event_choice", inCombat: false, out _);
+        var obs = BuildBaseState(engine, runState, player, decision: "event_choice", inCombat: false, out var v5);
         int evId = engine.Vocab.EventId(ev.Id.ToString());
         if (evId == V4EntityVocab.UnkId)
         {
@@ -740,9 +778,9 @@ public static class PolicyLiveEncoder
             if (!string.IsNullOrWhiteSpace(evTitle)) evId = engine.Vocab.EventId(evTitle);
         }
 
-        float hp = player.Creature?.CurrentHp ?? 50;
-        float maxHp = Math.Max(1f, player.Creature?.MaxHp ?? 80);
-        float hpRatio = hp / maxHp;
+        float hp = v5.Hp;
+        float maxHp = v5.MaxHp;
+        float hpRatio = v5.HpRatio;
         int gold = player.Gold;
 
         foreach (var item in unlockedOptions)
@@ -768,6 +806,13 @@ public static class PolicyLiveEncoder
             f[14] = (desc.Contains("enchant") || desc.Contains("附魔")) ? 1f : 0f;
             f[15] = (desc.Contains("duplicate") || desc.Contains("copy") || desc.Contains("复制")) ? 1f : 0f;
 
+            bool hasKnownRelic = tgtRelicId > 0 || !string.IsNullOrWhiteSpace(item.RelicEntry);
+            bool mentionsRelic = f[2] > 0.5f;
+            bool hasCost = f[1] > 0.5f || f[7] > 0.5f || desc.Contains("hp") || desc.Contains("生命") || desc.Contains("gold") || desc.Contains("金币");
+            float isRandomRelicGamble = (mentionsRelic && !hasKnownRelic && hasCost) ? 1f : 0f;
+            float isHpCost = (f[7] > 0.5f && (desc.Contains("hp") || desc.Contains("生命") || desc.Contains("damage") || desc.Contains("伤害"))) ? 1f : 0f;
+            float isSafeLeave = (!hasCost && (desc.Contains("leave") || desc.Contains("continue") || desc.Contains("proceed") || desc.Contains("ignore") || desc.Contains("离开") || desc.Contains("继续") || desc.Contains("无视"))) ? 1f : 0f;
+
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActEventOption,
@@ -775,6 +820,15 @@ public static class PolicyLiveEncoder
                 EntId = evId,
                 TgtId = tgtRelicId,
                 Feats = f,
+                ActV5 = Pad12(
+                    isRandomRelicGamble,
+                    hasKnownRelic ? 1f : 0f,
+                    f[1],
+                    isHpCost,
+                    isSafeLeave,
+                    hpRatio,
+                    v5.IsPreBoss,
+                    (isRandomRelicGamble > 0.5f && hpRatio < 0.70f) ? 1f : 0f),
                 Label = item.Title,
                 Payload = item.Index,
             });
@@ -1443,7 +1497,7 @@ public static class PolicyLiveEncoder
 
         float hasActiveMawBank = 0f, candleLowCharge = 0f;
         float hasPantograph = 0f, hasMiniTent = 0f, hasSozu = 0f, hasEcto = 0f;
-        float hasPaelsWing = 0f, hasRegalPillow = 0f;
+        float hasPaelsWing = 0f, hasRegalPillow = 0f, hasShopDiscount = 0f;
         bool hasStoneHumidifier = false, hasDreamCatcher = false, hasTinyMailbox = false;
 
         foreach (var r in relics)
@@ -1458,6 +1512,7 @@ public static class PolicyLiveEncoder
             if (rid.Contains("ECTOPLASM")) hasEcto = 1f;
             if (rid.Contains("PAELS_WING")) hasPaelsWing = 1f;
             if (rid.Contains("REGAL_PILLOW")) hasRegalPillow = 1f;
+            if (rid.Contains("MEMBERSHIP_CARD") || rid.Contains("THE_COURIER")) hasShopDiscount = 1f;
             if (rid.Contains("STONE_HUMIDIFIER")) hasStoneHumidifier = true;
             if (rid.Contains("DREAM_CATCHER")) hasDreamCatcher = true;
             if (rid.Contains("TINY_MAILBOX")) hasTinyMailbox = true;
@@ -1507,13 +1562,17 @@ public static class PolicyLiveEncoder
             NUnupPowerRare = nUnupPowerRare,
             NUnupNonbasic = nUnupNonbasic,
             NUnupDraw = nUnupDraw,
+            NPowers = nPowers,
+            NDraw = nDraw,
             IsPreBoss = isPreBoss,
+            RemElites = remEl,
             RemRests = remRs,
             HasPantograph = hasPantograph,
             HasMiniTent = hasMiniTent,
             HasActiveMawBank = hasActiveMawBank,
             HasPaelsWing = hasPaelsWing,
             HasRegalPillow = hasRegalPillow,
+            HasShopDiscount = hasShopDiscount,
             SleepSyn = sleepSyn,
             CandleLowCharge = candleLowCharge,
         };

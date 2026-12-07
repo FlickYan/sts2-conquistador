@@ -281,6 +281,7 @@ def _compute_v5_context(
     has_ecto = 1.0 if any("ECTOPLASM" in r for r in relic_ids_upper) else 0.0
     has_paels_wing = 1.0 if any("PAELS_WING" in r for r in relic_ids_upper) else 0.0
     has_regal_pillow = 1.0 if any("REGAL_PILLOW" in r for r in relic_ids_upper) else 0.0
+    has_shop_discount = 1.0 if any(("MEMBERSHIP_CARD" in r or "THE_COURIER" in r) for r in relic_ids_upper) else 0.0
     sleep_syn = (
         has_regal_pillow
         + (1.0 if any("STONE_HUMIDIFIER" in r for r in relic_ids_upper) else 0.0)
@@ -330,13 +331,17 @@ def _compute_v5_context(
         "n_unup_power_rare": n_unup_power_rare,
         "n_unup_nonbasic": n_unup_nonbasic,
         "n_unup_draw": n_unup_draw,
+        "n_powers": n_powers,
+        "n_draw": n_draw,
         "is_pre_boss": is_pre_boss,
+        "rem_elites": rem_el,
         "rem_rests": rem_rs,
         "has_pantograph": has_pantograph,
         "has_mini_tent": has_mini_tent,
         "has_active_maw_bank": has_active_maw_bank,
         "has_paels_wing": has_paels_wing,
         "has_regal_pillow": has_regal_pillow,
+        "has_shop_discount": has_shop_discount,
         "sleep_syn": sleep_syn,
         "candle_low_charge": candle_low_charge,
     }
@@ -413,8 +418,17 @@ def _build_act_v5_rows(
     elif dec == "shop":
         rem_cost = float(state.get("card_removal_cost") or 0)
         has_maw = v5_info["has_active_maw_bank"]
+        has_disc = v5_info["has_shop_discount"]
         cards_by_idx = {int(c["index"]): c for c in (state.get("cards") or [])}
         rels_by_idx = {int(r["index"]): r for r in (state.get("relics") or [])}
+        pots_by_idx = {int(pt["index"]): pt for pt in (state.get("potions") or [])}
+        p_st = state.get("player") or {}
+        cur_pots = len(p_st.get("potions") or [])
+        max_pots = max(2, int(p_st.get("max_potion_slots", 3)))
+        empty_pot_ratio = max(0.0, float(max_pots - cur_pots)) / float(max_pots)
+        has_rem_elites = 1.0 if v5_info["rem_elites"] > 0.0 else 0.0
+        deck_lacks_pd = 1.0 if (v5_info["n_powers"] < 2 or v5_info["n_draw"] < 2) else 0.0
+
         for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
             if cmd == "remove_card":
                 out[ai] = [
@@ -426,7 +440,9 @@ def _build_act_v5_rows(
                     min(max(0.0, gold - rem_cost), 300.0) / 300.0,
                     has_maw,
                     1.0 if v5_info["n_curse_status"] > 0 else 0.0,
-                    0.0, 0.0, 0.0, 0.0,
+                    1.0 if (rem_cost <= 50.0 or has_disc > 0.5) else 0.0,
+                    1.0 if 100.0 < rem_cost <= 150.0 else 0.0,
+                    0.0, 0.0,
                 ]
             elif cmd == "buy_relic" and args:
                 r = rels_by_idx.get(int(args.get("relic_index", -1))) or {}
@@ -436,6 +452,7 @@ def _build_act_v5_rows(
                 rrar = str(rm.get("rarity", ""))
                 rar_v = 1.0 if rrar in ("Rare", "Shop", "Boss") else (0.55 if rrar == "Uncommon" else 0.25)
                 is_fake_trap = 1.0 if ("FAKE_SNECKO_EYE" in rid or "FAKE_MERCHANTS_RUG" in rid) else 0.0
+                is_premium_relic = 1.0 if (rar_v >= 0.9 and is_fake_trap < 0.5) else 0.0
                 act_v = v5_info["act"]
                 out[ai] = [
                     rar_v,
@@ -443,19 +460,56 @@ def _build_act_v5_rows(
                     1.0 if act_v <= 2.0 else 0.5,
                     1.0 if rcost <= 180.0 else 0.0,
                     0.0 if is_fake_trap > 0.5 else 1.0,
-                    0.0,
+                    is_premium_relic,
                     has_maw,
-                    0.0,
+                    has_disc,
                     is_fake_trap,
                     0.0, 0.0, 0.0,
                 ]
             elif cmd == "buy_card" and args:
                 c = cards_by_idx.get(int(args.get("card_index", -1))) or {}
                 cf = meta.get_card(str(c.get("id") or ""))
+                ccost = float(c.get("cost", 75))
+                c_rar = 1.0 if (cf and cf.rarity == "Rare") else (0.5 if (cf and cf.rarity == "Uncommon") else 0.0)
                 is_p_or_d = 1.0 if (cf and (cf.card_type == "Power" or cf.draw > 0)) else 0.0
-                out[ai] = [0.0, 0.0, 0.0, 0.0, v5_info["deck_bloat"], 0.0, has_maw, 0.0, 0.0, is_p_or_d, 0.0, 0.0]
-            elif cmd == "buy_potion":
-                out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, 0.0, 0.0, 0.0, 0.0]
+                is_aoe_mh = 1.0 if (cf and (cf.is_aoe or cf.hits >= 2)) else 0.0
+                is_blk = 1.0 if (cf and cf.block >= 8) else 0.0
+                out[ai] = [
+                    c_rar,
+                    1.0 if c.get("on_sale") else 0.0,
+                    1.0 if ccost <= 75.0 else 0.0,
+                    min(max(0.0, gold - ccost), 300.0) / 300.0,
+                    v5_info["deck_bloat"],
+                    1.0 if c.get("upgraded") else 0.0,
+                    has_maw,
+                    is_aoe_mh,
+                    is_blk,
+                    is_p_or_d,
+                    0.0, 0.0,
+                ]
+            elif cmd == "buy_potion" and args:
+                pt = pots_by_idx.get(int(args.get("potion_index", -1))) or {}
+                pcost = float(pt.get("cost", 60))
+                prof = profile_potion(str(pt.get("id") or ""), meta, pt)
+                is_counter_pot = 1.0 if (
+                    prof.tier_value >= 6.5 or prof.is_revive or prof.strength >= 2 or prof.energy >= 2 or prof.draw >= 3
+                ) else 0.0
+                fills_burst = 1.0 if (prof.damage >= 15 or prof.strength >= 2 or prof.is_aoe_damage) else 0.0
+                fills_def = 1.0 if (prof.block >= 12 or prof.heal_pct_or_flat > 0 or prof.is_revive) else 0.0
+                fills_de = 1.0 if (prof.draw >= 2 or prof.energy >= 2) else 0.0
+                out[ai] = [
+                    is_counter_pot,
+                    fills_burst,
+                    fills_def,
+                    fills_de,
+                    is_pre_boss,
+                    has_rem_elites,
+                    has_maw,
+                    empty_pot_ratio,
+                    1.0 if pcost <= 60.0 else 0.0,
+                    deck_lacks_pd,
+                    0.0, 0.0,
+                ]
             elif cmd == "leave_room":
                 out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, 0.0, 0.0, 1.0 if has_maw > 0.5 else 0.0, 0.0]
 
@@ -532,6 +586,34 @@ def _build_act_v5_rows(
                 1.0 if (cf and cf.card_type == "Power") else 0.0,
                 1.0 if (cf and cf.draw > 0) else 0.0,
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            ]
+
+    elif dec == "event_choice":
+        opts_by_idx = {int(o["index"]): o for o in (state.get("options") or [])}
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if cmd != "choose_option" or not args:
+                continue
+            o = opts_by_idx.get(int(args.get("option_index", -1)))
+            if not o:
+                continue
+            desc = (str(o.get("title") or "") + " " + str(o.get("description") or "")).lower()
+            has_known_relic = bool(o.get("relic_id") or o.get("relic"))
+            mentions_relic = ("relic" in desc) or ("遗物" in desc)
+            has_cost = any(k in desc for k in ("lose", "damage", "curse", "hp", "gold", "失去", "伤害", "诅咒", "生命", "金币"))
+            is_random_relic_gamble = 1.0 if (mentions_relic and not has_known_relic and has_cost) else 0.0
+            is_curse_cost = 1.0 if ("curse" in desc or "诅咒" in desc) else 0.0
+            is_hp_cost = 1.0 if (any(k in desc for k in ("lose", "damage", "失去", "伤害")) and ("hp" in desc or "生命" in desc or "damage" in desc or "伤害" in desc)) else 0.0
+            is_safe_leave = 1.0 if (not has_cost and any(k in desc for k in ("leave", "continue", "proceed", "ignore", "离开", "继续", "无视"))) else 0.0
+            out[ai] = [
+                is_random_relic_gamble,
+                1.0 if has_known_relic else 0.0,
+                is_curse_cost,
+                is_hp_cost,
+                is_safe_leave,
+                hp_ratio,
+                is_pre_boss,
+                1.0 if (is_random_relic_gamble > 0.5 and hp_ratio < 0.70) else 0.0,
+                0.0, 0.0, 0.0, 0.0,
             ]
 
     return out
