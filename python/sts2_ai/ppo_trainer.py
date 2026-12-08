@@ -349,8 +349,17 @@ def train_ppo_with_kl_stop(
     t0 = time.perf_counter()
     data = {k: torch.from_numpy(v) for k, v in packed_tr.items()}
     n = data["g_num"].shape[0]
-    adv = data["adv"].float()
-    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+    # v6.01 Separate Micro (combat) vs Macro (non-combat) Advantage Normalization:
+    # Prevents long-horizon macro_micro GAE variance from drowning combat steps or amplifying macro bias!
+    adv = data["adv"].float().clone()
+    is_c_all = data["g_num"][:, 22] > 0.5
+    is_m_all = ~is_c_all
+    if int(is_c_all.sum().item()) > 8:
+        adv[is_c_all] = (adv[is_c_all] - adv[is_c_all].mean()) / (adv[is_c_all].std() + 1e-8)
+    if int(is_m_all.sum().item()) > 8:
+        adv[is_m_all] = (adv[is_m_all] - adv[is_m_all].mean()) / (adv[is_m_all].std() + 1e-8)
+    if int(is_c_all.sum().item()) <= 8 or int(is_m_all.sum().item()) <= 8:
+        adv = (adv - adv.mean()) / (adv.std() + 1e-8)
     data["adv"] = adv
 
     ref_model = None
@@ -410,7 +419,7 @@ def train_ppo_with_kl_stop(
                 is_combat = (g[:, 29] > 0.5).float()
                 is_rest_shop = ((g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
                 is_other_macro = ((g[:, 30] > 0.5) | (g[:, 31] > 0.5) | (g[:, 34] > 0.5) | (g[:, 35] > 0.5)).float()
-                step_w = 1.0 + 3.0 * is_rest_shop + 1.0 * is_other_macro
+                step_w = 1.0 + 1.5 * is_rest_shop + 0.5 * is_other_macro
                 step_w = step_w / step_w.mean().clamp(min=1e-6)
 
                 # v6.0 Exact importance sampling against the choice-uniform behaviour mixture b(a|s)
@@ -448,18 +457,29 @@ def train_ppo_with_kl_stop(
                 )
                 ent = ent_per.mean()
 
-                # v6.0 Gentle `uniform_kl_by_kind` safety net (0.002-0.003; ZERO logit-distorting floor losses!)
-                # Paired with `compute_behaviour_probs` rollout exploration, this keeps every macro decision
-                # alive without distorting greedy argmax play.
+                # v6.01 Effective-Count Normalized Gentle `uniform_kl` Safety Net:
+                # Normalizing by `rs_cnt` / `ce_cnt` (instead of full batch N) keeps shop & rest anti-collapse
+                # active at a gentle 0.008 (2.5x lighter than v5's 0.020) without distorting greedy argmax,
+                # preventing single-action runaway (like v6.00's buy_potion=732 / buy_card=77 collapse).
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
                 ).clamp(min=0.0, max=6.0)
-                ukl_w = (
-                    0.003 * ((g[:, 30] > 0.5) | (g[:, 32] > 0.5) | (g[:, 33] > 0.5)).float()
-                    + 0.001 * ((g[:, 31] > 0.5) | (g[:, 34] > 0.5)).float()
-                ) * has_choice
-                uniform_kl_loss = (kl_uni_per * ukl_w).mean()
+                rs_mask = is_rest_shop * has_choice
+                rs_cnt = rs_mask.sum()
+                rs_ukl = (
+                    (kl_uni_per * rs_mask).sum() / rs_cnt.clamp(min=1.0)
+                    if float(rs_cnt.item()) > 0.5
+                    else torch.tensor(0.0, device=device)
+                )
+                ce_mask = ((g[:, 30] > 0.5) | (g[:, 34] > 0.5)).float() * has_choice
+                ce_cnt = ce_mask.sum()
+                ce_ukl = (
+                    (kl_uni_per * ce_mask).sum() / ce_cnt.clamp(min=1.0)
+                    if float(ce_cnt.item()) > 0.5
+                    else torch.tensor(0.0, device=device)
+                )
+                uniform_kl_loss = 0.008 * rs_ukl + 0.003 * ce_ukl
 
                 # v6.0 Fading Out-of-Combat Removal Teaching:
                 #   Tier 0: Removable Curses (slot 6) ALWAYS first!
@@ -697,7 +717,9 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    cur_lr = 2.5e-5 if init_ckpt else 1.2e-4
+    # Scale warm-start LR with batch_size (batch=256 does 2x more steps/epoch than batch=512!)
+    init_warm_lr = 1.6e-5 if batch_size <= 256 else 2.2e-5
+    cur_lr = init_warm_lr if init_ckpt else 1.2e-4
     fdr_enabled = bool(init_ckpt)
 
     if state_p.exists() and latest_ckpt.exists():

@@ -380,16 +380,12 @@ def _worker_main(
 
                     if record_transitions and sl.ep_steps:
                         sl.ep_steps[-1]["r"] += 12.0 if victory else -0.50
-                        # v6.0 Strict Potential-Based HP Shaping (Ng, Harada & Russell 1999):
-                        # Phi(s) = 0.35 * hp_frac (Phi(TERMINAL) = 0.0) -> telescopes to -Phi(s_0),
-                        # preserving exact return scale [-0.5, +17] while giving combat steps immediate HP credit!
-                        gamma_v6 = 0.9995
-                        hp_pot_coef = 0.35
+                        # v6.01 Zero-Shock Value Scale Preservation:
+                        # Keep gamma=0.999 and hp_pot_coef=0.0 so warm-started v5 Critic stays 100% calibrated
+                        # from Iter 1 (avoiding -0.35*hp value-shift shock!); combat HP precision is learned
+                        # cleanly via the independent zero-shock `aux_hp_head` + macro_micro combat isolation!
+                        gamma_v6 = 0.999
                         n_ep = len(sl.ep_steps)
-                        for ti in range(n_ep):
-                            phi_cur = hp_pot_coef * sl.ep_steps[ti]["hp_frac"]
-                            phi_nxt = (hp_pot_coef * sl.ep_steps[ti + 1]["hp_frac"]) if (ti + 1 < n_ep) else 0.0
-                            sl.ep_steps[ti]["r"] += gamma_v6 * phi_nxt - phi_cur
 
                         # v6.0 Post-Combat HP auxiliary targets (for combat steps only)
                         next_hp_after: float | None = None
@@ -423,8 +419,8 @@ def _worker_main(
                                 [t["v"] for t in sl.ep_steps],
                                 [t["cid"] for t in sl.ep_steps],
                                 gamma=gamma_v6,
-                                lam_micro=0.96,
-                                lam_macro=0.99,
+                                lam_micro=0.95,
+                                lam_macro=0.92,
                             )
                             for t, adv, ret in zip(sl.ep_steps, advs, rets):
                                 t["adv"] = adv
