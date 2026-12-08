@@ -45,10 +45,12 @@ class Sts2HeadlessEnv:
         if platform.system() != "Windows":
             env.setdefault("DOTNET_CLI_HOME", str(REPO_ROOT / ".dotnet"))
         env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+        # Pin strictly to .NET 9.x: 0Harmony/MonoMod in sts2.dll does NOT support CoreCLR 10+!
+        env["DOTNET_ROLL_FORWARD"] = "Minor"
         # Workstation GC prevents N processes x M Server-GC threads from thrashing 4-vCPU cloud boxes (Kaggle)
         env.setdefault("DOTNET_gcServer", "0")
 
-        cmd = [resolve_dotnet(), str(self.dll_path)]
+        cmd = [resolve_dotnet(), "--roll-forward", "Minor", str(self.dll_path)]
         if quiet:
             cmd.append("--quiet")
         if allow_debug:
@@ -71,7 +73,7 @@ class Sts2HeadlessEnv:
             rc = self.proc.wait(timeout=3)
             # Re-run without --quiet to capture exact startup stderr for diagnostics
             diag = subprocess.run(
-                [resolve_dotnet(), str(self.dll_path)],
+                [resolve_dotnet(), "--roll-forward", "Minor", str(self.dll_path)],
                 input='{"cmd":"quit"}\n',
                 capture_output=True,
                 text=True,

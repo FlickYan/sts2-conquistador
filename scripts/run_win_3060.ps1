@@ -1,5 +1,5 @@
 param(
-    [string]$RunTag = "v6_01",
+    [string]$RunTag = "v6_02",
     [int]$Iters = 48,
     [string]$InitCkpt = "runs/ckpts_v5_04_a0/v5_04_best.pt",
     [string]$Stage = "a0",
@@ -13,6 +13,8 @@ Set-Location $RepoRoot
 
 $env:PYTHONUTF8 = "1"
 $env:PYTHONUNBUFFERED = "1"
+$env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"
+$env:DOTNET_ROLL_FORWARD = "Minor"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  STS2 Conquistador - Windows RTX 3060 Trainer Launcher" -ForegroundColor Cyan
@@ -195,6 +197,20 @@ if (-not ((Test-Path $HeadlessDll) -and (Test-Path $PatchedDll))) {
 } else {
     Write-Host "[5/5] Headless gamebin already present." -ForegroundColor Green
 }
+
+$env:STS2_LIB = Join-Path $RepoRoot "gamebin\patched"
+
+# 6. Pre-flight .NET 9 + Harmony verification (prevents CoreCLR 10 roll-forward breaking 0Harmony!)
+Write-Host "[6/6] Verifying .NET 9 Harmony patches..." -ForegroundColor Yellow
+$ErrorActionPreference = "Continue"
+$probeOut = ('{"cmd":"start_run","character":"Ironclad","ascension":0,"seed":"preflight_01","lang":"en"}' | & $DotnetExe --roll-forward Minor $HeadlessDll 2>&1) | Out-String
+$ErrorActionPreference = "Stop"
+if ($probeOut -match "CoreCLR version 10" -or -not ($probeOut -match "Patched LocTable\.GetRawText")) {
+    Write-Host "  ERROR: Harmony patches failed to load on .NET 9!" -ForegroundColor Red
+    Write-Host $probeOut
+    exit 1
+}
+Write-Host "  OK: .NET 9 Harmony patches active (0 errors)" -ForegroundColor Green
 
 # Launch training!
 New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot "logs") | Out-Null
