@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
@@ -11,8 +12,10 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Events.Custom;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -38,6 +41,35 @@ public static class AssistantModEntry
     private static readonly List<string> _runReviewLines = new();
     private static bool _hooksRegistered;
     private static string _lastLoggedEventKey = "";
+    // Tracks active overlay selection screens (card reward / deck select / relic / bundle / rewards)
+    // so opening/closing Settings, Pause Menu, Deck View, Map, or toggling No-SL restores the advice!
+    private static readonly ConditionalWeakTable<object, Action> _overlayAdviceMap = new();
+
+    internal static void RegisterOverlayAdvice(object? screen, Action replay)
+    {
+        try
+        {
+            var key = screen ?? NOverlayStack.Instance?.Peek();
+            if (key == null) return;
+            _overlayAdviceMap.AddOrUpdate(key, replay);
+        }
+        catch { }
+    }
+
+    internal static bool TryReplayTopOverlayAdvice()
+    {
+        try
+        {
+            var top = NOverlayStack.Instance?.Peek();
+            if (top != null && _overlayAdviceMap.TryGetValue(top, out var replay))
+            {
+                replay();
+                return true;
+            }
+        }
+        catch { }
+        return false;
+    }
 
     internal static RunState? GetLiveRunState()
     {
@@ -150,6 +182,8 @@ public static class AssistantModEntry
     {
         try
         {
+            if (TryReplayTopOverlayAdvice()) return;
+
             var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
@@ -206,6 +240,8 @@ public static class AssistantModEntry
     {
         try
         {
+            if (TryReplayTopOverlayAdvice()) return;
+
             var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
@@ -266,7 +302,7 @@ public static class AssistantModEntry
         }
     }
 
-    internal static void OnCardChoicesPresented(IReadOnlyList<CardModel> cards, bool canSkip = true)
+    internal static void OnCardChoicesPresented(IReadOnlyList<CardModel> cards, bool canSkip = true, object? screen = null, bool recordLog = true)
     {
         try
         {
@@ -277,9 +313,13 @@ public static class AssistantModEntry
             var valid = cards.Where(c => c != null).ToList();
             if (valid.Count == 0) return;
 
+            if (screen != null)
+                RegisterOverlayAdvice(screen, () => OnCardChoicesPresented(valid, canSkip, screen: null, recordLog: false));
+
             var (baseEval, ratings) = InGameEvaluator.RateCardOptions(runState, player, valid, Formatter, canSkip);
             ActiveHud?.ShowCardRewardRatings(baseEval, ratings);
-            RecordCardReward(runState, baseEval, ratings);
+            if (recordLog)
+                RecordCardReward(runState, baseEval, ratings);
         }
         catch (Exception ex)
         {
@@ -287,7 +327,7 @@ public static class AssistantModEntry
         }
     }
 
-    internal static void OnDeckSelectionPresented(IReadOnlyList<CardModel> cards, string mode, string header)
+    internal static void OnDeckSelectionPresented(IReadOnlyList<CardModel> cards, string mode, string header, object? screen = null)
     {
         try
         {
@@ -295,7 +335,13 @@ public static class AssistantModEntry
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || cards == null || cards.Count == 0) return;
 
-            var (baseEval, items) = InGameEvaluator.RateDeckCardSelection(runState, player, cards, mode, Formatter);
+            var valid = cards.Where(c => c != null).ToList();
+            if (valid.Count == 0) return;
+
+            if (screen != null)
+                RegisterOverlayAdvice(screen, () => OnDeckSelectionPresented(valid, mode, header, screen: null));
+
+            var (baseEval, items) = InGameEvaluator.RateDeckCardSelection(runState, player, valid, mode, Formatter);
             ActiveHud?.ShowSelectionAdvice(baseEval, header, items);
         }
         catch (Exception ex)
@@ -333,13 +379,16 @@ public static class AssistantModEntry
         return ("choose", "选牌推荐");
     }
 
-    internal static void OnRewardsScreenPresented(RewardsSet? set)
+    internal static void OnRewardsScreenPresented(RewardsSet? set, object? screen = null)
     {
         try
         {
             var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || set == null) return;
+
+            if (screen != null)
+                RegisterOverlayAdvice(screen, () => OnRewardsScreenPresented(set, screen: null));
 
             var (baseEval, header, items) = EventAndRelicAdvisor.RateRewardsScreen(runState, player, set);
             if (items.Count > 0)
@@ -351,7 +400,7 @@ public static class AssistantModEntry
         }
     }
 
-    internal static void OnRelicChoicesPresented(IReadOnlyList<RelicModel>? relics)
+    internal static void OnRelicChoicesPresented(IReadOnlyList<RelicModel>? relics, object? screen = null)
     {
         try
         {
@@ -359,7 +408,13 @@ public static class AssistantModEntry
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || relics == null || relics.Count == 0) return;
 
-            var (baseEval, items) = EventAndRelicAdvisor.RateRelicChoices(runState, player, relics, Formatter);
+            var valid = relics.Where(r => r != null).ToList();
+            if (valid.Count == 0) return;
+
+            if (screen != null)
+                RegisterOverlayAdvice(screen, () => OnRelicChoicesPresented(valid, screen: null));
+
+            var (baseEval, items) = EventAndRelicAdvisor.RateRelicChoices(runState, player, valid, Formatter);
             if (items.Count > 0)
                 ActiveHud?.ShowSelectionAdvice(baseEval, "遗物选择推荐", items);
         }
@@ -387,13 +442,16 @@ public static class AssistantModEntry
         }
     }
 
-    internal static void OnBundleChoicesPresented(IReadOnlyList<IReadOnlyList<CardModel>> bundles)
+    internal static void OnBundleChoicesPresented(IReadOnlyList<IReadOnlyList<CardModel>> bundles, object? screen = null)
     {
         try
         {
             var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || bundles == null || bundles.Count == 0) return;
+
+            if (screen != null)
+                RegisterOverlayAdvice(screen, () => OnBundleChoicesPresented(bundles, screen: null));
 
             var (baseEval, items) = InGameEvaluator.RateCardBundles(runState, player, bundles, Formatter);
             ActiveHud?.ShowSelectionAdvice(baseEval, "牌包选择推荐", items);
@@ -523,49 +581,77 @@ internal static class PatchNMapScreenClose
     }
 }
 
+[HarmonyPatch(typeof(NOverlayStack), nameof(NOverlayStack.ShowOverlays))]
+internal static class PatchNOverlayStackShowOverlays
+{
+    private static void Postfix()
+    {
+        AssistantModEntry.TryReplayTopOverlayAdvice();
+    }
+}
+
+[HarmonyPatch(typeof(NOverlayStack), nameof(NOverlayStack.Remove))]
+internal static class PatchNOverlayStackRemove
+{
+    private static void Postfix()
+    {
+        if (!AssistantModEntry.TryReplayTopOverlayAdvice())
+            AssistantModEntry.RefreshCurrentRoom();
+    }
+}
+
+[HarmonyPatch(typeof(NCapstoneContainer), nameof(NCapstoneContainer.Close))]
+internal static class PatchNCapstoneContainerClose
+{
+    private static void Postfix()
+    {
+        AssistantModEntry.TryReplayTopOverlayAdvice();
+    }
+}
+
 [HarmonyPatch(typeof(NCardRewardSelectionScreen), nameof(NCardRewardSelectionScreen.ShowScreen))]
 internal static class PatchCardRewardShowScreen
 {
-    private static void Postfix(IReadOnlyList<CardCreationResult> options)
+    private static void Postfix(NCardRewardSelectionScreen __result, IReadOnlyList<CardCreationResult> options)
     {
         if (options == null || options.Count == 0) return;
         var cards = options.Where(o => o?.Card != null).Select(o => o.Card).ToList();
-        AssistantModEntry.OnCardChoicesPresented(cards);
+        AssistantModEntry.OnCardChoicesPresented(cards, canSkip: true, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NChooseACardSelectionScreen), nameof(NChooseACardSelectionScreen.ShowScreen))]
 internal static class PatchChooseACardShowScreen
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards, bool canSkip)
+    private static void Postfix(NChooseACardSelectionScreen __result, IReadOnlyList<CardModel> cards, bool canSkip)
     {
         if (cards != null && cards.Count > 0)
-            AssistantModEntry.OnCardChoicesPresented(cards, canSkip);
+            AssistantModEntry.OnCardChoicesPresented(cards, canSkip, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NRewardsScreen), nameof(NRewardsScreen.ShowScreen))]
 internal static class PatchNRewardsScreenShowScreen
 {
-    private static void Postfix(RewardsSet set)
+    private static void Postfix(NRewardsScreen __result, RewardsSet set)
     {
-        AssistantModEntry.OnRewardsScreenPresented(set);
+        AssistantModEntry.OnRewardsScreenPresented(set, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NChooseARelicSelection), nameof(NChooseARelicSelection.ShowScreen))]
 internal static class PatchNChooseARelicShowScreen
 {
-    private static void Postfix(IReadOnlyList<RelicModel> relics)
+    private static void Postfix(NChooseARelicSelection __result, IReadOnlyList<RelicModel> relics)
     {
-        AssistantModEntry.OnRelicChoicesPresented(relics);
+        AssistantModEntry.OnRelicChoicesPresented(relics, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NCombatPileCardSelectScreen), nameof(NCombatPileCardSelectScreen.Create))]
 internal static class PatchCombatPileSelectCreate
 {
-    private static void Postfix(CardPile pile, CardSelectorPrefs prefs, Func<CardModel, bool>? filter)
+    private static void Postfix(NCombatPileCardSelectScreen __result, CardPile pile, CardSelectorPrefs prefs, Func<CardModel, bool>? filter)
     {
         if (pile?.Cards == null || pile.Cards.Count == 0) return;
         var filtered = filter != null
@@ -573,7 +659,7 @@ internal static class PatchCombatPileSelectCreate
             : pile.Cards.Where(c => c != null).ToList();
         if (filtered.Count == 0) return;
         var (mode, header) = AssistantModEntry.InferSelectionMode(prefs, isCombat: true);
-        AssistantModEntry.OnDeckSelectionPresented(filtered, mode, header);
+        AssistantModEntry.OnDeckSelectionPresented(filtered, mode, header, screen: __result);
     }
 }
 
@@ -619,10 +705,10 @@ internal static class PatchFakeMerchantLoaded
 [HarmonyPatch(typeof(NChooseABundleSelectionScreen), nameof(NChooseABundleSelectionScreen.ShowScreen))]
 internal static class PatchChooseABundleShowScreen
 {
-    private static void Postfix(IReadOnlyList<IReadOnlyList<CardModel>> bundles)
+    private static void Postfix(NChooseABundleSelectionScreen __result, IReadOnlyList<IReadOnlyList<CardModel>> bundles)
     {
         if (bundles != null && bundles.Count > 0)
-            AssistantModEntry.OnBundleChoicesPresented(bundles);
+            AssistantModEntry.OnBundleChoicesPresented(bundles, screen: __result);
     }
 }
 
@@ -630,14 +716,14 @@ internal static class PatchChooseABundleShowScreen
     new[] { typeof(IReadOnlyList<CardModel>), typeof(CardSelectorPrefs) })]
 internal static class PatchSimpleCardSelectModels
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
+    private static void Postfix(NSimpleCardSelectScreen __result, IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
     {
         if (cards == null || cards.Count == 0) return;
         var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
         if (mode == "choose")
-            AssistantModEntry.OnCardChoicesPresented(cards);
+            AssistantModEntry.OnCardChoicesPresented(cards, canSkip: true, screen: __result);
         else
-            AssistantModEntry.OnDeckSelectionPresented(cards, mode, header);
+            AssistantModEntry.OnDeckSelectionPresented(cards, mode, header, screen: __result);
     }
 }
 
@@ -645,67 +731,67 @@ internal static class PatchSimpleCardSelectModels
     new[] { typeof(IReadOnlyList<CardCreationResult>), typeof(CardSelectorPrefs) })]
 internal static class PatchSimpleCardSelectResults
 {
-    private static void Postfix(IReadOnlyList<CardCreationResult> cards, CardSelectorPrefs prefs)
+    private static void Postfix(NSimpleCardSelectScreen __result, IReadOnlyList<CardCreationResult> cards, CardSelectorPrefs prefs)
     {
         if (cards == null || cards.Count == 0) return;
         var list = cards.Where(o => o?.Card != null).Select(o => o.Card).ToList();
         if (list.Count == 0) return;
         var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
         if (mode == "choose")
-            AssistantModEntry.OnCardChoicesPresented(list);
+            AssistantModEntry.OnCardChoicesPresented(list, canSkip: true, screen: __result);
         else
-            AssistantModEntry.OnDeckSelectionPresented(list, mode, header);
+            AssistantModEntry.OnDeckSelectionPresented(list, mode, header, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NDeckCardSelectScreen), nameof(NDeckCardSelectScreen.Create))]
 internal static class PatchDeckCardSelectCreate
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
+    private static void Postfix(NDeckCardSelectScreen __result, IReadOnlyList<CardModel> cards, CardSelectorPrefs prefs)
     {
         if (cards == null || cards.Count == 0) return;
         var (mode, header) = AssistantModEntry.InferSelectionMode(prefs);
         var player = AssistantModEntry.GetLiveRunState()?.Players?.FirstOrDefault();
         if (mode == "paels_tooth" || (player != null && prefs.MinSelect >= 4 && EventAndRelicAdvisor.HasRelic(player, "PAELS_TOOTH")))
         {
-            AssistantModEntry.OnDeckSelectionPresented(cards, "paels_tooth", "佩尔之牙 · 吞牌升级推荐");
+            AssistantModEntry.OnDeckSelectionPresented(cards, "paels_tooth", "佩尔之牙 · 吞牌升级推荐", screen: __result);
             return;
         }
         if (mode == "choose") mode = "remove";
-        AssistantModEntry.OnDeckSelectionPresented(cards, mode, header);
+        AssistantModEntry.OnDeckSelectionPresented(cards, mode, header, screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NDeckUpgradeSelectScreen), nameof(NDeckUpgradeSelectScreen.ShowScreen))]
 internal static class PatchDeckUpgradeShowScreen
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards)
+    private static void Postfix(NDeckUpgradeSelectScreen __result, IReadOnlyList<CardModel> cards)
     {
         if (cards != null && cards.Count > 0)
-            AssistantModEntry.OnDeckSelectionPresented(cards, "upgrade", "升级推荐排序");
+            AssistantModEntry.OnDeckSelectionPresented(cards, "upgrade", "升级推荐排序", screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NDeckTransformSelectScreen), nameof(NDeckTransformSelectScreen.ShowScreen))]
 internal static class PatchDeckTransformShowScreen
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards)
+    private static void Postfix(NDeckTransformSelectScreen __result, IReadOnlyList<CardModel> cards)
     {
         if (cards != null && cards.Count > 0)
-            AssistantModEntry.OnDeckSelectionPresented(cards, "transform", "变化牌推荐排序");
+            AssistantModEntry.OnDeckSelectionPresented(cards, "transform", "变化牌推荐排序", screen: __result);
     }
 }
 
 [HarmonyPatch(typeof(NDeckEnchantSelectScreen), nameof(NDeckEnchantSelectScreen.ShowScreen))]
 internal static class PatchDeckEnchantShowScreen
 {
-    private static void Postfix(IReadOnlyList<CardModel> cards, EnchantmentModel enchantment)
+    private static void Postfix(NDeckEnchantSelectScreen __result, IReadOnlyList<CardModel> cards, EnchantmentModel enchantment)
     {
         if (cards == null || cards.Count == 0) return;
         string eTitle = "";
         try { eTitle = AncientBlessingEvaluator.SafeLoc(enchantment?.Title); } catch { }
         string hdr = string.IsNullOrWhiteSpace(eTitle) ? "附魔推荐排序" : $"附魔[{eTitle}]推荐";
-        AssistantModEntry.OnDeckSelectionPresented(cards, "enchant", hdr);
+        AssistantModEntry.OnDeckSelectionPresented(cards, "enchant", hdr, screen: __result);
     }
 }
 
