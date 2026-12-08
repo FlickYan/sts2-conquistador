@@ -1,5 +1,5 @@
 param(
-    [string]$RunTag = "v6_02",
+    [string]$RunTag = "v6_03",
     [int]$Iters = 48,
     [string]$InitCkpt = "runs/ckpts_v5_04_a0/v5_04_best.pt",
     [string]$Stage = "a0",
@@ -11,9 +11,12 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 $env:PYTHONUTF8 = "1"
 $env:PYTHONUNBUFFERED = "1"
 $env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"
+$env:HF_HUB_DISABLE_PROGRESS_BARS = "1"
 $env:DOTNET_ROLL_FORWARD = "Minor"
 
 Write-Host "==========================================================" -ForegroundColor Cyan

@@ -571,29 +571,6 @@ def _build_act_v5_rows(
     elif dec in ("combat_play", "card_select"):
         src_cards = (state.get("hand") or []) if dec == "combat_play" else (state.get("cards") or [])
         c_by_idx = {int(c.get("index", i)): c for i, c in enumerate(src_cards)}
-        # v6.0 Out-of-combat permanent single-card removal detection (excludes Pael's Tooth min_select>=5 & transform/upgrade)
-        is_ooc_rem = 0.0
-        n_unup_strike = 0
-        n_unup_defend = 0
-        if dec == "card_select" and not (state.get("in_combat") or state.get("hand")):
-            ctx_rt = str((state.get("context") or {}).get("room_type") or "")
-            prompt_l = (str(state.get("prompt") or "") + " " + str(state.get("reason") or "")).lower()
-            raw_min_s = int(state.get("min_select", 1))
-            if raw_min_s == 1 and (ctx_rt == "Shop" or any(w in prompt_l for w in ("remove", "移除"))) and not any(
-                w in prompt_l for w in ("transform", "变化", "upgrade", "升级", "enchant", "附魔", "exhaust", "消耗", "discard", "弃")
-            ):
-                is_ooc_rem = 1.0
-                for c_all in src_cards:
-                    cid_a = str(c_all.get("id") or "").upper()
-                    cf_a = meta.get_card(str(c_all.get("id") or ""))
-                    crar_a = str(c_all.get("rarity") or (cf_a.rarity if cf_a else ""))
-                    ctype_a = str(c_all.get("type") or (cf_a.card_type if cf_a else ""))
-                    if crar_a == "Basic" and not bool(c_all.get("upgraded")):
-                        if ctype_a == "Attack" and "STRIKE" in cid_a:
-                            n_unup_strike += 1
-                        elif ctype_a == "Skill" and "DEFEND" in cid_a:
-                            n_unup_defend += 1
-        prefer_first_strike = is_ooc_rem > 0.5 and (n_unup_strike >= 5 or n_unup_strike > n_unup_defend)
         for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
             if not args:
                 continue
@@ -608,26 +585,15 @@ def _build_act_v5_rows(
                 continue
             cid = str(c.get("id") or "").upper()
             cf = meta.get_card(str(c.get("id") or ""))
-            ctype = str(c.get("type") or (cf.card_type if cf else ""))
-            crar = str(c.get("rarity") or (cf.rarity if cf else ""))
-            is_rem_curse = 1.0 if (is_ooc_rem > 0.5 and ctype == "Curse" and cid not in ETERNAL_CURSES) else 0.0
-            is_unup_basic = 1.0 if (
-                is_ooc_rem > 0.5 and crar == "Basic" and not bool(c.get("upgraded")) and ctype in ("Attack", "Skill")
-            ) else 0.0
-            is_first_strike = 1.0 if (
-                prefer_first_strike and crar == "Basic" and not bool(c.get("upgraded")) and ctype == "Attack" and "STRIKE" in cid
-            ) else 0.0
+            # Keep act_v5 cols 5..11 strictly 0.0 on combat_play/card_select (100% v5.04 parity;
+            # never collide with shared act_v5_proj shop/card_reward/rest slots!).
             out[ai] = [
                 1.0 if cid in UNBLOCKABLE_CURSES else 0.0,
                 1.0 if cid in ETERNAL_CURSES else 0.0,
                 1.0 if cid in EOT_DMG_STATUSES else 0.0,
                 1.0 if (cf and cf.card_type == "Power") else 0.0,
                 1.0 if (cf and cf.draw > 0) else 0.0,
-                is_ooc_rem,
-                is_rem_curse,
-                is_unup_basic,
-                is_first_strike,
-                0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             ]
 
     elif dec == "event_choice":
@@ -1473,9 +1439,80 @@ def encode_v4_obs(
         "act_feats": act_feats,
         "act_v5": act_v5,
         "act_mask": act_mask,
+        "rem_tgt": _build_ooc_rem_target_mask(state, meta, act_payloads),
         "act_payloads": act_payloads,
         "decision": dec,
     }
+
+
+def _build_ooc_rem_target_mask(
+    state: dict[str, Any],
+    meta: GameMetadata,
+    act_payloads: list[tuple[str, dict[str, Any] | None]],
+) -> list[bool]:
+    """Label-only 3-tier out-of-combat single-card removal supervision mask (NEVER fed to model input!):
+      Tier 0: Removable Curses (excluding eternal/unremovable curses)
+      Tier 1: First non-curse removal is Basic Strike (when unupgraded Strikes >= 5 or > Defends)
+      Tier 2: {unupgraded Basic Strike, unupgraded Basic Defend} equal pool
+    """
+    out = [False] * MAX_ACTIONS
+    if str(state.get("decision") or "") != "card_select":
+        return out
+    if state.get("in_combat") or state.get("hand"):
+        return out
+    ctx_rt = str((state.get("context") or {}).get("room_type") or "")
+    prompt_l = (str(state.get("prompt") or "") + " " + str(state.get("reason") or "")).lower()
+    raw_min_s = int(state.get("min_select", 1))
+    if raw_min_s != 1:
+        return out
+    if not (ctx_rt == "Shop" or any(w in prompt_l for w in ("remove", "移除"))):
+        return out
+    if any(w in prompt_l for w in ("transform", "变化", "upgrade", "升级", "enchant", "附魔", "exhaust", "消耗", "discard", "弃")):
+        return out
+
+    src_cards = state.get("cards") or []
+    c_by_idx = {int(c.get("index", i)): c for i, c in enumerate(src_cards)}
+    n_unup_strike = 0
+    n_unup_defend = 0
+    for c_all in src_cards:
+        cid_a = str(c_all.get("id") or "").upper()
+        cf_a = meta.get_card(str(c_all.get("id") or ""))
+        crar_a = str(c_all.get("rarity") or (cf_a.rarity if cf_a else ""))
+        ctype_a = str(c_all.get("type") or (cf_a.card_type if cf_a else ""))
+        if crar_a == "Basic" and not bool(c_all.get("upgraded")):
+            if ctype_a == "Attack" and "STRIKE" in cid_a:
+                n_unup_strike += 1
+            elif ctype_a == "Skill" and "DEFEND" in cid_a:
+                n_unup_defend += 1
+    prefer_first_strike = n_unup_strike >= 5 or n_unup_strike > n_unup_defend
+
+    curse_idxs: list[int] = []
+    first_strike_idxs: list[int] = []
+    basic_idxs: list[int] = []
+    for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+        if cmd != "select_cards" or not args:
+            continue
+        first_idx = str(args.get("indices", "")).split(",")[0]
+        if not first_idx.isdigit():
+            continue
+        c = c_by_idx.get(int(first_idx))
+        if not c:
+            continue
+        cid = str(c.get("id") or "").upper()
+        cf = meta.get_card(str(c.get("id") or ""))
+        ctype = str(c.get("type") or (cf.card_type if cf else ""))
+        crar = str(c.get("rarity") or (cf.rarity if cf else ""))
+        if ctype == "Curse" and cid not in ETERNAL_CURSES:
+            curse_idxs.append(ai)
+        elif crar == "Basic" and not bool(c.get("upgraded")) and ctype in ("Attack", "Skill"):
+            basic_idxs.append(ai)
+            if prefer_first_strike and ctype == "Attack" and "STRIKE" in cid:
+                first_strike_idxs.append(ai)
+
+    chosen = curse_idxs or first_strike_idxs or basic_idxs
+    for ai in chosen:
+        out[ai] = True
+    return out
 
 
 def match_expert_candidate(

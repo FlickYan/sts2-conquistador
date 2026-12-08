@@ -49,7 +49,7 @@ INT16_KEYS = {
 }
 INT32_KEYS = {"pair_gid"}
 UINT8_KEYS = {"card_zones", "act_types", "act_ent_kinds"}
-BOOL_KEYS = {"act_mask"}
+BOOL_KEYS = {"act_mask", "rem_tgt"}
 FLOAT16_KEYS = {
     "g_num", "g_v5", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
     "relic_feats", "potion_feats", "act_feats", "act_v5", "y_aux", "hp_post", "hp_mask",
@@ -77,7 +77,7 @@ def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
 def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
     if not transitions:
         return {}
-    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "hp_post", "hp_mask", "pair_gid", "ep_ret"]
+    all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "hp_post", "hp_mask", "rem_tgt", "pair_gid", "ep_ret"]
     if np is None:
         return {k: [t[k] for t in transitions] for k in all_keys}
     out: dict[str, Any] = {}
@@ -535,6 +535,7 @@ def _worker_main(
                         rec["r"] = r_step
                         rec["cid"] = sl.combat_seq if obs["g_num"][22] > 0.5 else -1
                         rec["hp_frac"] = float(min(1.0, max(0.0, obs["g_num"][0])))
+                        rec["rem_tgt"] = obs["rem_tgt"]
                         sl.ep_steps.append(rec)
                     step_tasks.append((sl, cmd, act_args))
 

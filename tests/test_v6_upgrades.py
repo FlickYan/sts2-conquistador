@@ -93,8 +93,9 @@ class TestBrainV6Upgrades(unittest.TestCase):
         self.assertAlmostEqual(float(ratio.item()), 1.0, places=6)
 
     def test_removal_teaching_curse_first_and_basic_equal_pool(self) -> None:
-        # Case A: Curse + 5 Strikes + 4 Defends + Rare Power -> Curse(slot 6) > First-Strike(slot 8) > Basic(slot 7)
-        st_5s4d = {
+        # Case A: Curse + 5 Strikes + 4 Defends + Rare Power -> ONLY removable Curse in label-only `rem_tgt`!
+        # AND regression guard: act_v5 cols 5..11 MUST stay 0.0 so shared act_v5_proj never leaks to shop/skip!
+        st_curse = {
             "decision": "card_select",
             "context": {"act": 1, "floor": 4, "room_type": "Shop"},
             "prompt": "Choose a card to remove",
@@ -110,16 +111,36 @@ class TestBrainV6Upgrades(unittest.TestCase):
                 + [{"index": 11, "id": "CARD.DEMON_FORM", "type": "Power", "rarity": "Rare", "upgraded": False}]
             ),
         }
-        obs_c = encode_v4_obs(st_5s4d, self.meta, self.vocab)
-        av5 = obs_c["act_v5"]
-        self.assertEqual(av5[0][6], 0.0)  # CLUMSY is eternal
-        self.assertEqual(av5[1][6], 1.0)  # INJURY is removable curse!
-        self.assertEqual(av5[2][8], 1.0)  # 5S/4D: Strike gets first-strike priority (slot 8)!
-        self.assertEqual(av5[7][8], 0.0)  # Defend NOT slot 8 when 5S/4D
-        self.assertEqual(av5[7][7], 1.0)  # Defend IS in basic pool (slot 7)
-        self.assertEqual(av5[11][7], 0.0)  # Demon Form NOT basic
+        obs_c = encode_v4_obs(st_curse, self.meta, self.vocab)
+        for row in obs_c["act_v5"][:12]:
+            self.assertEqual(row[5:], [0.0] * 7)  # ZERO act_v5 collision guard!
+        rt_c = obs_c["rem_tgt"]
+        self.assertFalse(rt_c[0])  # CLUMSY is eternal
+        self.assertTrue(rt_c[1])   # INJURY is removable curse (Tier 0)!
+        self.assertFalse(rt_c[2])  # Strike yields to Curse
+        self.assertFalse(rt_c[7])  # Defend yields to Curse
+        self.assertFalse(rt_c[11])
 
-        # Case B: After removing 1st Strike (4 Strikes + 4 Defends) -> Strike & Defend EQUAL (slot 8 == 0.0 for both!)
+        # Case B: No removable curse, 5 Strikes + 4 Defends -> Tier 1: ONLY Strikes targeted!
+        st_5s4d = {
+            "decision": "card_select",
+            "context": {"act": 1, "floor": 4, "room_type": "Shop"},
+            "prompt": "Choose a card to remove",
+            "min_select": 1,
+            "player": {"hp": 70, "max_hp": 80, "gold": 100, "relics": [], "potions": [], "deck": []},
+            "cards": (
+                [{"index": i, "id": "CARD.STRIKE_IRONCLAD", "type": "Attack", "rarity": "Basic", "upgraded": False} for i in range(5)]
+                + [{"index": 5 + i, "id": "CARD.DEFEND_IRONCLAD", "type": "Skill", "rarity": "Basic", "upgraded": False} for i in range(4)]
+                + [{"index": 9, "id": "CARD.DEMON_FORM", "type": "Power", "rarity": "Rare", "upgraded": False}]
+            ),
+        }
+        obs_5 = encode_v4_obs(st_5s4d, self.meta, self.vocab)
+        rt_5 = obs_5["rem_tgt"]
+        self.assertTrue(rt_5[0])   # First non-curse removal targets Strike!
+        self.assertFalse(rt_5[5])  # Defend NOT targeted while 5S/4D
+        self.assertFalse(rt_5[9])  # Demon Form NOT targeted
+
+        # Case C: After removing 1st Strike (4 Strikes + 4 Defends) -> Tier 2: Strike & Defend EQUAL pool!
         st_4s4d = {
             "decision": "card_select",
             "context": {"act": 2, "floor": 3, "room_type": "Shop"},
@@ -133,9 +154,10 @@ class TestBrainV6Upgrades(unittest.TestCase):
             ),
         }
         obs_b = encode_v4_obs(st_4s4d, self.meta, self.vocab)
-        self.assertEqual(obs_b["act_v5"][0][8], 0.0)  # 4S/4D: first-strike slot OFF!
-        self.assertEqual(obs_b["act_v5"][0][7], 1.0)  # Strike in equal basic pool
-        self.assertEqual(obs_b["act_v5"][4][7], 1.0)  # Defend in equal basic pool
+        rt_b = obs_b["rem_tgt"]
+        self.assertTrue(rt_b[0])   # Strike in equal basic pool
+        self.assertTrue(rt_b[4])   # Defend in equal basic pool
+        self.assertFalse(rt_b[8])  # Demon Form NOT targeted
 
     def test_reward_relic_before_card_and_gold_mask(self) -> None:
         rw_state = {

@@ -402,6 +402,7 @@ def train_ppo_with_kl_stop(
             has_hp_targets = ("hp_post" in data) and ("hp_mask" in data)
             bhp_post = data["hp_post"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
             bhp_mask = data["hp_mask"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
+            brem_tgt = data["rem_tgt"][idx].to(device, dtype=torch.bool, non_blocking=non_block) if ("rem_tgt" in data) else None
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits, val, aux_logits, hp_logit = model(batch, return_hp=True)
@@ -457,10 +458,10 @@ def train_ppo_with_kl_stop(
                 )
                 ent = ent_per.mean()
 
-                # v6.01 Effective-Count Normalized Gentle `uniform_kl` Safety Net:
-                # Normalizing by `rs_cnt` / `ce_cnt` (instead of full batch N) keeps shop & rest anti-collapse
-                # active at a gentle 0.008 (2.5x lighter than v5's 0.020) without distorting greedy argmax,
-                # preventing single-action runaway (like v6.00's buy_potion=732 / buy_card=77 collapse).
+                # v6.03 Clean Rest/Shop Anti-Collapse + Proven v5.04 Gentle One-Sided Safety Floors:
+                # - 0.016 uniform_kl on rest_shop ONLY (no ce_ukl distorting card_reward!).
+                # - ZERO forced buy_relic floor (pure RL owns build-defining relics).
+                # - Gentle remove_card floor (8.2%) & high-HP SMITH floor (12.2%, hp>=0.82) prevent starvation.
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
@@ -472,34 +473,48 @@ def train_ppo_with_kl_stop(
                     if float(rs_cnt.item()) > 0.5
                     else torch.tensor(0.0, device=device)
                 )
-                ce_mask = ((g[:, 30] > 0.5) | (g[:, 34] > 0.5)).float() * has_choice
-                ce_cnt = ce_mask.sum()
-                ce_ukl = (
-                    (kl_uni_per * ce_mask).sum() / ce_cnt.clamp(min=1.0)
-                    if float(ce_cnt.item()) > 0.5
-                    else torch.tensor(0.0, device=device)
-                )
-                uniform_kl_loss = 0.008 * rs_ukl + 0.003 * ce_ukl
+                uniform_kl_loss = 0.018 * rs_ukl
 
-                # v6.0 Fading Out-of-Combat Removal Teaching:
-                #   Tier 0: Removable Curses (slot 6) ALWAYS first!
-                #   Tier 1: First non-curse removal is Strike (slot 8, active when unup Strikes >= 5 or > Defends)!
-                #   Tier 2: Subsequent basic removals treat {unup Strike, unup Defend} as an EQUAL pool (slot 7)!
-                # Fades linearly to 0.0 at Iter 17 so RL takes full control after warmup.
-                rem_teach_loss = torch.tensor(0.0, device=device)
+                probs_all = torch.softmax(logits_f, dim=-1)
                 act_v5_b = batch.get("act_v5")
-                if rem_teach_coef > 0.0 and act_v5_b is not None:
-                    is_ooc_rem = (act_v5_b[:, :, 5] > 0.5) & batch["act_mask"]
-                    curse_m = (act_v5_b[:, :, 6] > 0.5) & is_ooc_rem
-                    first_strike_m = (act_v5_b[:, :, 8] > 0.5) & is_ooc_rem
-                    basic_m = (act_v5_b[:, :, 7] > 0.5) & is_ooc_rem
-                    has_curse = curse_m.any(dim=-1, keepdim=True)
-                    has_first_strike = first_strike_m.any(dim=-1, keepdim=True)
-                    tgt_m = torch.where(has_curse, curse_m, torch.where(has_first_strike, first_strike_m, basic_m))
+
+                is_shop = (g[:, 33] > 0.5).float()
+                rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
+                has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
+                rem_cnt = has_rem.sum()
+                if float(rem_cnt.item()) > 0.5:
+                    rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
+                    remove_floor_loss = (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0)
+                else:
+                    remove_floor_loss = torch.tensor(0.0, device=device)
+
+                is_rest = (g[:, 32] > 0.5).float()
+                smith_mask = (
+                    (batch["act_types"] == ACTION_TYPE_TO_IDX["rest_option"])
+                    & (batch["act_feats"][:, :, 1] > 0.5)
+                    & batch["act_mask"]
+                )
+                if act_v5_b is not None:
+                    smith_mask = smith_mask & (act_v5_b[:, :, 3] >= 0.82) & (act_v5_b[:, :, 1] > 0.01)
+                has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
+                smith_cnt = has_smith_hi.sum()
+                if float(smith_cnt.item()) > 0.5:
+                    smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                    smith_hinge = ((-torch.log(smith_p)) - 2.1).clamp(min=0.0, max=4.0)
+                    smith_floor_loss = (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0)
+                else:
+                    smith_floor_loss = torch.tensor(0.0, device=device)
+
+                # v6.03 Label-Only Fading Out-of-Combat Removal Teaching (ZERO act_v5 input collision!):
+                # Uses label-only `rem_tgt` (never fed into model input) so gradients train card_emb + act_proj
+                # strictly on card_select without leaking into shop buy_potion or card_reward skip!
+                rem_teach_loss = torch.tensor(0.0, device=device)
+                if rem_teach_coef > 0.0 and brem_tgt is not None:
+                    tgt_m = brem_tgt & batch["act_mask"]
                     valid_rem = tgt_m.any(dim=-1).float() * has_choice
                     rem_t_cnt = valid_rem.sum()
                     if float(rem_t_cnt.item()) > 0.5:
-                        probs_all = torch.softmax(logits_f, dim=-1)
                         tgt_p = (probs_all * tgt_m.float()).sum(dim=-1).clamp(min=1e-6)
                         rem_teach_loss = ((-torch.log(tgt_p)) * valid_rem).sum() / rem_t_cnt.clamp(min=1.0)
 
@@ -565,6 +580,8 @@ def train_ppo_with_kl_stop(
                     + combat_ent_pen
                     - ent_coef * macro_ent
                     + uniform_kl_loss
+                    + 0.008 * remove_floor_loss
+                    + 0.005 * smith_floor_loss
                     + rem_teach_coef * rem_teach_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
@@ -950,8 +967,8 @@ def run_v4_training(
                     flush=True,
                 )
 
-            # v6.0 Fading 16-iter Curse-First / Basic-Equal Removal Teaching (fades linearly to 0.0 at IT17)
-            rem_teach_coef = 0.03 * max(0.0, 1.0 - (it - 1) / 16.0)
+            # v6.03 Gentle Label-Only Fading 16-iter Curse-First / 1st-Strike / Basic-Equal Removal Teaching
+            rem_teach_coef = 0.012 * max(0.0, 1.0 - (it - 1) / 16.0)
             metrics = train_ppo_with_kl_stop(
                 model=model,
                 packed_tr=packed_tr,
