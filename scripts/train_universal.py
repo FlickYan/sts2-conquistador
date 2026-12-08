@@ -59,6 +59,18 @@ PROFILES: dict[str, dict[str, int | float]] = {
         "hf_push_every": 2,
         "max_minutes": 640.0,
     },
+    # Windows laptop / desktop with 8C/16T CPU + RTX 3060 6GB (Ampere bf16) + 32-40GB RAM
+    # 6 workers x 3 envs = 18 concurrent .NET envs (~5-6 min/iter, ~2.5x faster than Kaggle T4!)
+    "win_3060": {
+        "num_workers": 6,
+        "envs_per_worker": 3,
+        "games_per_iter": 400,
+        "eval_games": 150,
+        "eval_every": 4,
+        "batch_size": 512,
+        "hf_push_every": 2,
+        "max_minutes": 0.0,
+    },
 }
 
 
@@ -91,7 +103,7 @@ def _find_default_dll() -> Path | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Universal STS2 v4 Pure-PPO Trainer")
-    ap.add_argument("--profile", choices=("auto", "m5_night", "m5_day", "kaggle_t4"), default="auto")
+    ap.add_argument("--profile", choices=("auto", "m5_night", "m5_day", "kaggle_t4", "win_3060"), default="auto")
     ap.add_argument("--stage", choices=("a0", "a10"), default="a0")
     ap.add_argument("--character", default="Ironclad")
     ap.add_argument("--run-tag", default="v43")

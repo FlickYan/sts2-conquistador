@@ -11,6 +11,7 @@ from __future__ import annotations
 import concurrent.futures
 import os
 import random
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -112,7 +113,7 @@ class _SlotState:
         self.in_combat_prev = False
         self.last_saved_floor = -1
         self.latest_save_json: str | None = None
-        self.tmp_save = Path(f"/tmp/sts2_v4_slot_{os.getpid()}_{slot_id}.json")
+        self.tmp_save = Path(tempfile.gettempdir()) / f"sts2_v4_slot_{os.getpid()}_{slot_id}.json"
         self.pending_obs: dict[str, Any] | None = None
         self.noncombat_repeat_key: tuple[int, str] = (-1, "")
         self.noncombat_repeat_cnt = 0

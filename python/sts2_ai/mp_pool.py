@@ -18,6 +18,7 @@ import concurrent.futures
 import multiprocessing as mp
 import os
 import random
+import tempfile
 import time
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
@@ -123,7 +124,7 @@ class _WorkerSlot:
         self.combat_seq = 0
         self.last_saved_floor = -1
         self.latest_save_json: str | None = None
-        self.tmp_save = Path(f"/tmp/sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json")
+        self.tmp_save = Path(tempfile.gettempdir()) / f"sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json"
         self.pending_obs: dict[str, Any] | None = None
         self.repeat_key: tuple[int, str] = (-1, "")
         self.repeat_cnt = 0

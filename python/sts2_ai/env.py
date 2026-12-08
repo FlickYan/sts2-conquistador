@@ -20,6 +20,7 @@ def resolve_dotnet() -> str:
     for candidate in (
         "/opt/homebrew/opt/dotnet@9/bin/dotnet",
         "/usr/local/share/dotnet/dotnet",
+        r"C:\Program Files\dotnet\dotnet.exe",
         shutil.which("dotnet") or "",
     ):
         if candidate and Path(candidate).exists():
@@ -59,6 +60,8 @@ class Sts2HeadlessEnv:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL if quiet else None,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             env=env,
             cwd=str(REPO_ROOT),
         )
@@ -72,6 +75,8 @@ class Sts2HeadlessEnv:
                 input='{"cmd":"quit"}\n',
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 env=env,
                 cwd=str(REPO_ROOT),
                 timeout=10,
@@ -86,7 +91,7 @@ class Sts2HeadlessEnv:
 
     def send(self, payload: dict[str, Any], timeout_s: float = 12.0) -> dict[str, Any]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
-        self.proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        self.proc.stdin.write(json.dumps(payload, ensure_ascii=True) + "\n")
         self.proc.stdin.flush()
         if platform.system() != "Windows":
             import select
