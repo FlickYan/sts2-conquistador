@@ -136,14 +136,23 @@ if (-not $PyExe) {
         & $BasePy -m venv (Join-Path $RepoRoot ".venv")
     }
     $PyExe = $VenvPy
-    Write-Host "  Installing PyTorch (CUDA 12.4) + numpy + huggingface_hub into .venv (one-time)..." -ForegroundColor Yellow
     & $PyExe -m pip install --upgrade pip
-    & $PyExe -m pip install torch --index-url https://download.pytorch.org/whl/cu124
     & $PyExe -m pip install numpy huggingface_hub
 
-    $GpuInfo = Test-PyEnv $PyExe
+    foreach ($cu in @("cu128", "cu126", "cu124")) {
+        Write-Host "  Installing PyTorch ($cu) into .venv..." -ForegroundColor Yellow
+        $ErrorActionPreference = "Continue"
+        & $PyExe -m pip install --upgrade --force-reinstall torch --index-url ("https://download.pytorch.org/whl/" + $cu)
+        $ErrorActionPreference = "Stop"
+        $GpuInfo = Test-PyEnv $PyExe
+        if ($GpuInfo) { break }
+    }
+
     if (-not $GpuInfo) {
-        Write-Host "  ERROR: torch.cuda.is_available() is False! Check NVIDIA driver installation." -ForegroundColor Red
+        Write-Host "  ERROR: torch.cuda.is_available() is False!" -ForegroundColor Red
+        $ErrorActionPreference = "Continue"
+        & $PyExe -c "import sys, torch; print('Python:', sys.version); print('Torch:', torch.__version__, 'CUDA:', torch.version.cuda, 'Avail:', torch.cuda.is_available())"
+        $ErrorActionPreference = "Stop"
         exit 1
     }
 }
