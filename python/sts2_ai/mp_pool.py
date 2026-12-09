@@ -170,7 +170,7 @@ def _worker_main(
             sl.env.proc.wait(timeout=2)
         except Exception:
             pass
-        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug}
+        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug, "compact": True}
         if dll_path_str is not None:
             kw["dll_path"] = Path(dll_path_str)
         env = Sts2HeadlessEnv(**kw)

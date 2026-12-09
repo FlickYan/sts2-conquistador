@@ -347,6 +347,10 @@ def train_ppo_with_kl_stop(
     from torch.distributions import Categorical
 
     t0 = time.perf_counter()
+    if device.type == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+
     data = {k: torch.from_numpy(v) for k, v in packed_tr.items()}
     n = data["g_num"].shape[0]
     # v6.01 Separate Micro (combat) vs Macro (non-combat) Advantage Normalization:
@@ -362,47 +366,118 @@ def train_ppo_with_kl_stop(
         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
     data["adv"] = adv
 
-    ref_model = None
+    # Pre-stage compact (~180MB) rollout & SIL buffers once on CUDA VRAM to eliminate 30,000+ CPU gathers & PCIe copies!
+    stage_on_gpu = device.type == "cuda"
+    if stage_on_gpu:
+        try:
+            data = {k: v.to(device, non_blocking=True) for k, v in data.items()}
+        except RuntimeError:
+            stage_on_gpu = False
+
+    def _slice_obs(src: dict[str, Any], idx_t: Any) -> dict[str, Any]:
+        nb_copy = (device.type == "cuda") and (not stage_on_gpu)
+        b: dict[str, Any] = {}
+        for k in FLOAT_KEYS:
+            t = src[k][idx_t]
+            b[k] = t.float() if stage_on_gpu else t.to(device, dtype=torch.float32, non_blocking=nb_copy)
+        for k in LONG_KEYS:
+            t = src[k][idx_t]
+            b[k] = t.long() if stage_on_gpu else t.to(device, dtype=torch.long, non_blocking=nb_copy)
+        tm = src["act_mask"][idx_t]
+        b["act_mask"] = tm.bool() if stage_on_gpu else tm.to(device, dtype=torch.bool, non_blocking=nb_copy)
+        return b
+
+    # Pre-compute frozen reference logits ONCE across all epochs (eliminates 2x redundant full-dataset forward passes!)
+    ref_logits_all = None
+    sil_gpu: dict[str, Any] | None = None
+    sil_ref_logits_all = None
+    use_sil = bool(sil_buf is not None and sil_buf.size >= 1500 and sil_weight > 0.0)
+    sil_bs = min(max(64, batch_size // 2), 256)
+
+    if use_sil and sil_buf is not None and stage_on_gpu:
+        try:
+            sil_gpu = {k: torch.from_numpy(v).to(device, non_blocking=True) for k, v in sil_buf.data.items()}
+        except RuntimeError:
+            sil_gpu = None
+
     if kl_coef > 0.0:
-        ref_model = copy.deepcopy(model).eval()
-        for param in ref_model.parameters():
-            param.requires_grad_(False)
+        model.eval()
+        inf_bs = max(batch_size * 2, 512)
+        ref_chunks: list[Any] = []
+        with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            for i in range(0, n, inf_bs):
+                idx_c = torch.arange(i, min(i + inf_bs, n), device=device if stage_on_gpu else None)
+                rl, _, _ = model(_slice_obs(data, idx_c))
+                ref_chunks.append(rl.to(torch.float16 if stage_on_gpu else torch.float32))
+        ref_logits_all = torch.cat(ref_chunks, dim=0)
+        if use_sil and sil_buf is not None:
+            sil_n = sil_buf.size
+            s_ref_chunks: list[Any] = []
+            with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                for i in range(0, sil_n, inf_bs):
+                    end_i = min(i + inf_bs, sil_n)
+                    if sil_gpu is not None:
+                        s_idx_c = torch.arange(i, end_i, device=device)
+                        sb = {k: sil_gpu[k][s_idx_c].float() for k in FLOAT_KEYS}
+                        for k in LONG_KEYS:
+                            sb[k] = sil_gpu[k][s_idx_c].long()
+                        sb["act_mask"] = sil_gpu["act_mask"][s_idx_c].bool()
+                    else:
+                        sb = {k: torch.from_numpy(sil_buf.data[k][i:end_i]).to(device, dtype=torch.float32) for k in FLOAT_KEYS}
+                        for k in LONG_KEYS:
+                            sb[k] = torch.from_numpy(sil_buf.data[k][i:end_i]).to(device, dtype=torch.long)
+                        sb["act_mask"] = torch.from_numpy(sil_buf.data["act_mask"][i:end_i]).to(device, dtype=torch.bool)
+                    srl, _, _ = model(sb)
+                    s_ref_chunks.append(srl.to(torch.float16 if sil_gpu is not None else torch.float32))
+            sil_ref_logits_all = torch.cat(s_ref_chunks, dim=0)
 
     model.train()
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    try:
+        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4, fused=(device.type == "cuda"))
+    except (TypeError, RuntimeError):
+        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     huber = nn.SmoothL1Loss()
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
     mse_none = nn.MSELoss(reduction="none")
 
+    ema_params = list(ema_model.parameters()) if ema_model is not None else []
+    src_params = list(model.parameters()) if ema_model is not None else []
+    has_hp_targets = ("hp_post" in data) and ("hp_mask" in data)
+    has_rem_tgt = "rem_tgt" in data
+    zero_t = torch.tensor(0.0, device=device)
+    target_ent_t = torch.tensor(combat_target_ent, device=device)
+
     last_pi = last_v = last_aux = last_hp = last_rem_t = last_ent = last_c_ent = last_m_ent = last_kl = last_sil = 0.0
     ep_done = 0
     kl_stopped = False
-    non_block = device.type == "cuda"
-    use_sil = bool(sil_buf is not None and sil_buf.size >= 1500 and sil_weight > 0.0)
-    sil_bs = min(max(64, batch_size // 2), 256)
+    non_block = (device.type == "cuda") and (not stage_on_gpu)
 
     for ep in range(epochs):
-        perm = torch.randperm(n)
-        pi_s = v_s = aux_s = hp_s = rem_t_s = ent_s = c_ent_s = m_ent_s = kl_s = approx_kl_s = sil_s = 0.0
+        perm = torch.randperm(n, device=device if stage_on_gpu else None)
+        acc = torch.zeros(11, dtype=torch.float32, device=device)
         nb = 0
         for i in range(0, n, batch_size):
             idx = perm[i : i + batch_size]
-            batch: dict[str, Any] = {}
-            for k in FLOAT_KEYS:
-                batch[k] = data[k][idx].to(device, dtype=torch.float32, non_blocking=non_block)
-            for k in LONG_KEYS:
-                batch[k] = data[k][idx].to(device, dtype=torch.long, non_blocking=non_block)
-            batch["act_mask"] = data["act_mask"][idx].to(device, dtype=torch.bool, non_blocking=non_block)
+            batch = _slice_obs(data, idx)
 
-            ba = data["a"][idx].to(device, dtype=torch.long, non_blocking=non_block)
-            bold = data["logp"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
-            badv = data["adv"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
-            bret = data["ret"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
-            by_aux = data["y_aux"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
-            has_hp_targets = ("hp_post" in data) and ("hp_mask" in data)
-            bhp_post = data["hp_post"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
-            bhp_mask = data["hp_mask"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
-            brem_tgt = data["rem_tgt"][idx].to(device, dtype=torch.bool, non_blocking=non_block) if ("rem_tgt" in data) else None
+            if stage_on_gpu:
+                ba = data["a"][idx].long()
+                bold = data["logp"][idx].float()
+                badv = data["adv"][idx].float()
+                bret = data["ret"][idx].float()
+                by_aux = data["y_aux"][idx].float()
+                bhp_post = data["hp_post"][idx].float() if has_hp_targets else None
+                bhp_mask = data["hp_mask"][idx].float() if has_hp_targets else None
+                brem_tgt = data["rem_tgt"][idx].bool() if has_rem_tgt else None
+            else:
+                ba = data["a"][idx].to(device, dtype=torch.long, non_blocking=non_block)
+                bold = data["logp"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+                badv = data["adv"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+                bret = data["ret"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+                by_aux = data["y_aux"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
+                bhp_post = data["hp_post"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
+                bhp_mask = data["hp_mask"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
+                brem_tgt = data["rem_tgt"][idx].to(device, dtype=torch.bool, non_blocking=non_block) if has_rem_tgt else None
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits, val, aux_logits, hp_logit = model(batch, return_hp=True)
@@ -440,38 +515,35 @@ def train_ppo_with_kl_stop(
                 n_legal = mask_f.sum(dim=-1).clamp(min=1.0)
                 has_choice = (n_legal > 1.5).float()
 
+                # Zero-sync GPU masking (eliminates 7 cudaStreamSynchronize stalls per minibatch!)
                 c_mask = is_combat * has_choice
                 c_cnt = c_mask.sum()
-                combat_ent = (
-                    (ent_per * c_mask).sum() / c_cnt.clamp(min=1.0)
-                    if float(c_cnt.item()) > 0.5
-                    else torch.tensor(combat_target_ent, device=device)
+                combat_ent = torch.where(
+                    c_cnt > 0.5,
+                    (ent_per * c_mask).sum() / c_cnt.clamp(min=1.0),
+                    target_ent_t,
                 )
                 combat_ent_pen = combat_ent_weight * ((combat_ent - combat_target_ent) ** 2)
 
                 m_mask = (is_rest_shop + is_other_macro).clamp(max=1.0) * has_choice
                 m_cnt = m_mask.sum()
-                macro_ent = (
-                    (ent_per * m_mask).sum() / m_cnt.clamp(min=1.0)
-                    if float(m_cnt.item()) > 0.5
-                    else torch.tensor(0.0, device=device)
+                macro_ent = torch.where(
+                    m_cnt > 0.5,
+                    (ent_per * m_mask).sum() / m_cnt.clamp(min=1.0),
+                    zero_t,
                 )
                 ent = ent_per.mean()
 
-                # v6.03 Clean Rest/Shop Anti-Collapse + Proven v5.04 Gentle One-Sided Safety Floors:
-                # - 0.016 uniform_kl on rest_shop ONLY (no ce_ukl distorting card_reward!).
-                # - ZERO forced buy_relic floor (pure RL owns build-defining relics).
-                # - Gentle remove_card floor (8.2%) & high-HP SMITH floor (12.2%, hp>=0.82) prevent starvation.
                 kl_uni_per = (
                     -(log_p_all.masked_fill(~batch["act_mask"], 0.0).sum(dim=-1) / n_legal)
                     - torch.log(n_legal)
                 ).clamp(min=0.0, max=6.0)
                 rs_mask = is_rest_shop * has_choice
                 rs_cnt = rs_mask.sum()
-                rs_ukl = (
-                    (kl_uni_per * rs_mask).sum() / rs_cnt.clamp(min=1.0)
-                    if float(rs_cnt.item()) > 0.5
-                    else torch.tensor(0.0, device=device)
+                rs_ukl = torch.where(
+                    rs_cnt > 0.5,
+                    (kl_uni_per * rs_mask).sum() / rs_cnt.clamp(min=1.0),
+                    zero_t,
                 )
                 uniform_kl_loss = 0.018 * rs_ukl
 
@@ -482,12 +554,13 @@ def train_ppo_with_kl_stop(
                 rem_mask = (batch["act_types"] == ACTION_TYPE_TO_IDX["remove_card"]) & batch["act_mask"]
                 has_rem = rem_mask.any(dim=-1).float() * is_shop * has_choice
                 rem_cnt = has_rem.sum()
-                if float(rem_cnt.item()) > 0.5:
-                    rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
-                    remove_floor_loss = (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0)
-                else:
-                    remove_floor_loss = torch.tensor(0.0, device=device)
+                rem_p = (probs_all * rem_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                rem_hinge = ((-torch.log(rem_p)) - 2.5).clamp(min=0.0, max=4.0)
+                remove_floor_loss = torch.where(
+                    rem_cnt > 0.5,
+                    (rem_hinge * has_rem).sum() / rem_cnt.clamp(min=1.0),
+                    zero_t,
+                )
 
                 is_rest = (g[:, 32] > 0.5).float()
                 smith_mask = (
@@ -496,32 +569,31 @@ def train_ppo_with_kl_stop(
                     & batch["act_mask"]
                 )
                 if act_v5_b is not None:
-                    # v6.04 Cure Campfire Timidity (v6.03 healed at 69.4% HP & only smithed at 95.3% HP!):
-                    # Encourage SMITH exploration at >=72% HP on non-Boss campfires (slot 2 < 0.5) or >=82% pre-Boss,
-                    # whenever unupgraded non-basic cards exist (slot 1 > 0.01); 0.0 loss once P(SMITH) >= 19.2%!
                     is_pre_boss_rest = act_v5_b[:, :, 2] >= 0.5
                     hp_ok_smith = torch.where(is_pre_boss_rest, act_v5_b[:, :, 3] >= 0.82, act_v5_b[:, :, 3] >= 0.72)
                     smith_mask = smith_mask & hp_ok_smith & (act_v5_b[:, :, 1] > 0.01)
                 has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
                 smith_cnt = has_smith_hi.sum()
-                if float(smith_cnt.item()) > 0.5:
-                    smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    smith_hinge = ((-torch.log(smith_p)) - 1.65).clamp(min=0.0, max=4.0)
-                    smith_floor_loss = (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0)
-                else:
-                    smith_floor_loss = torch.tensor(0.0, device=device)
+                smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
+                smith_hinge = ((-torch.log(smith_p)) - 1.65).clamp(min=0.0, max=4.0)
+                smith_floor_loss = torch.where(
+                    smith_cnt > 0.5,
+                    (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0),
+                    zero_t,
+                )
 
-                # v6.03 Label-Only Fading Out-of-Combat Removal Teaching (ZERO act_v5 input collision!):
-                # Uses label-only `rem_tgt` (never fed into model input) so gradients train card_emb + act_proj
-                # strictly on card_select without leaking into shop buy_potion or card_reward skip!
-                rem_teach_loss = torch.tensor(0.0, device=device)
                 if rem_teach_coef > 0.0 and brem_tgt is not None:
                     tgt_m = brem_tgt & batch["act_mask"]
                     valid_rem = tgt_m.any(dim=-1).float() * has_choice
                     rem_t_cnt = valid_rem.sum()
-                    if float(rem_t_cnt.item()) > 0.5:
-                        tgt_p = (probs_all * tgt_m.float()).sum(dim=-1).clamp(min=1e-6)
-                        rem_teach_loss = ((-torch.log(tgt_p)) * valid_rem).sum() / rem_t_cnt.clamp(min=1.0)
+                    tgt_p = (probs_all * tgt_m.float()).sum(dim=-1).clamp(min=1e-6)
+                    rem_teach_loss = torch.where(
+                        rem_t_cnt > 0.5,
+                        ((-torch.log(tgt_p)) * valid_rem).sum() / rem_t_cnt.clamp(min=1.0),
+                        zero_t,
+                    )
+                else:
+                    rem_teach_loss = zero_t
 
                 v_loss = huber(val_f, bret)
 
@@ -536,45 +608,58 @@ def train_ppo_with_kl_stop(
                     * w_aux
                 ).mean()
 
-                # v6.0 Zero-Shock Post-Combat HP Auxiliary Loss (sharpens combat damage/block valuation)
-                hp_loss = torch.tensor(0.0, device=device)
                 if bhp_post is not None and bhp_mask is not None:
                     hp_cnt = bhp_mask.sum()
-                    if float(hp_cnt.item()) > 0.5:
-                        hp_loss = (mse_none(torch.sigmoid(hp_logit_f), bhp_post) * bhp_mask).sum() / hp_cnt.clamp(min=1.0)
+                    hp_loss = torch.where(
+                        hp_cnt > 0.5,
+                        (mse_none(torch.sigmoid(hp_logit_f), bhp_post) * bhp_mask).sum() / hp_cnt.clamp(min=1.0),
+                        zero_t,
+                    )
+                else:
+                    hp_loss = zero_t
 
-                kl_pen = torch.tensor(0.0, device=device)
-                if ref_model is not None:
-                    with torch.no_grad():
-                        ref_logits, _, _ = ref_model(batch)
-                    ref_f = ref_logits.float()
+                if ref_logits_all is not None:
+                    ref_f = ref_logits_all[idx].float()
                     ref_p = torch.softmax(ref_f, dim=-1)
-                    kl_pen = (
-                        ref_p * (torch.log_softmax(ref_f, dim=-1) - torch.log_softmax(logits_f, dim=-1))
-                    ).sum(dim=-1).mean()
+                    kl_pen = (ref_p * (torch.log_softmax(ref_f, dim=-1) - log_p_all)).sum(dim=-1).mean()
+                else:
+                    kl_pen = zero_t
 
-                sil_loss = torch.tensor(0.0, device=device)
+                sil_loss = zero_t
                 if use_sil and sil_buf is not None:
-                    s_batch, s_a, s_ret, _ = sil_buf.sample(sil_bs, device)
+                    if sil_gpu is not None:
+                        s_idx = torch.randint(0, sil_buf.size, (sil_bs,), device=device)
+                        s_batch = {k: sil_gpu[k][s_idx].float() for k in FLOAT_KEYS}
+                        for k in LONG_KEYS:
+                            s_batch[k] = sil_gpu[k][s_idx].long()
+                        s_batch["act_mask"] = sil_gpu["act_mask"][s_idx].bool()
+                        s_a = sil_gpu["a"][s_idx].long()
+                        s_ret = sil_gpu["ret"][s_idx].float()
+                    else:
+                        import numpy as np
+                        s_idx_np = np.random.randint(0, sil_buf.size, size=sil_bs)
+                        s_idx = torch.from_numpy(s_idx_np)
+                        s_batch = {k: torch.from_numpy(sil_buf.data[k][s_idx_np]).to(device, dtype=torch.float32) for k in FLOAT_KEYS}
+                        for k in LONG_KEYS:
+                            s_batch[k] = torch.from_numpy(sil_buf.data[k][s_idx_np]).to(device, dtype=torch.long)
+                        s_batch["act_mask"] = torch.from_numpy(sil_buf.data["act_mask"][s_idx_np]).to(device, dtype=torch.bool)
+                        s_a = torch.from_numpy(sil_buf.data["a"][s_idx_np]).to(device, dtype=torch.long)
+                        s_ret = torch.from_numpy(sil_buf.data["ret"][s_idx_np]).to(device, dtype=torch.float32)
                     s_logits, s_val, _ = model(s_batch)
                     s_logits_f = s_logits.float()
                     s_val_f = s_val.float()
-                    # v4.8 Bounded & KL-Safe Pure-Victory SIL:
-                    # Clamp logp >= -4.0 and adv <= 3.0 + KL to ref_model so off-policy SIL can NEVER
-                    # overpower PPO or cause a PPO36 policy cliff!
                     s_adv = (s_ret - s_val_f.detach()).clamp(min=0.0, max=3.0)
                     s_logp = Categorical(logits=s_logits_f).log_prob(s_a).clamp(min=-4.0)
                     sil_pi = -(s_logp * s_adv).mean()
                     sil_v = 0.5 * ((s_ret - s_val_f).clamp(min=0.0, max=4.0) ** 2).mean()
-                    sil_kl = torch.tensor(0.0, device=device)
-                    if ref_model is not None:
-                        with torch.no_grad():
-                            s_ref_logits, _, _ = ref_model(s_batch)
-                        s_ref_f = s_ref_logits.float()
+                    if sil_ref_logits_all is not None and s_idx is not None:
+                        s_ref_f = sil_ref_logits_all[s_idx].float()
                         s_ref_p = torch.softmax(s_ref_f, dim=-1)
                         sil_kl = (
                             s_ref_p * (torch.log_softmax(s_ref_f, dim=-1) - torch.log_softmax(s_logits_f, dim=-1))
                         ).sum(dim=-1).mean()
+                    else:
+                        sil_kl = zero_t
                     sil_loss = sil_pi + 0.25 * sil_v + 0.5 * sil_kl
 
                 loss = (
@@ -592,44 +677,37 @@ def train_ppo_with_kl_stop(
                     + sil_weight * sil_loss
                 )
 
-            opt.zero_grad()
+            opt.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 0.5)
             opt.step()
 
-            if ema_model is not None:
+            if ema_params:
                 with torch.no_grad():
-                    for p_ema, p_src in zip(ema_model.parameters(), model.parameters()):
-                        p_ema.lerp_(p_src, 1.0 - ema_decay)
+                    torch._foreach_lerp_(ema_params, src_params, 1.0 - ema_decay)
 
-            pi_s += float(pi_loss.item())
-            v_s += float(v_loss.item())
-            aux_s += float(aux_loss.item())
-            hp_s += float(hp_loss.item())
-            rem_t_s += float(rem_teach_loss.item())
-            ent_s += float(ent.item())
-            c_ent_s += float(combat_ent.item())
-            m_ent_s += float(macro_ent.item())
-            kl_s += float(kl_pen.item())
-            approx_kl_s += float(approx_kl.item())
-            sil_s += float(sil_loss.item())
+            with torch.no_grad():
+                acc[0] += pi_loss.detach()
+                acc[1] += v_loss.detach()
+                acc[2] += aux_loss.detach()
+                acc[3] += hp_loss.detach()
+                acc[4] += rem_teach_loss.detach()
+                acc[5] += ent.detach()
+                acc[6] += combat_ent.detach()
+                acc[7] += macro_ent.detach()
+                acc[8] += kl_pen.detach()
+                acc[9] += approx_kl.detach()
+                acc[10] += sil_loss.detach()
             nb += 1
 
-            if nb >= 12 and (approx_kl_s / nb) > 1.5 * target_kl:
+            # Check early KL-stop every 8 batches instead of stalling CUDA stream on every single minibatch
+            if nb >= 12 and (nb % 8 == 0) and (float(acc[9].item()) / nb) > 1.5 * target_kl:
                 kl_stopped = True
                 break
 
         ep_done = ep + 1
-        last_pi = pi_s / max(1, nb)
-        last_v = v_s / max(1, nb)
-        last_aux = aux_s / max(1, nb)
-        last_hp = hp_s / max(1, nb)
-        last_rem_t = rem_t_s / max(1, nb)
-        last_ent = ent_s / max(1, nb)
-        last_c_ent = c_ent_s / max(1, nb)
-        last_m_ent = m_ent_s / max(1, nb)
-        last_kl = approx_kl_s / max(1, nb)
-        last_sil = sil_s / max(1, nb)
+        acc_cpu = (acc / max(1, nb)).cpu().tolist()
+        last_pi, last_v, last_aux, last_hp, last_rem_t, last_ent, last_c_ent, last_m_ent, _, last_kl, last_sil = acc_cpu
         if kl_stopped or last_kl > 1.2 * target_kl:
             kl_stopped = True
             break
@@ -823,7 +901,7 @@ def run_v4_training(
         net = ema_model if use_ema else model
 
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
-            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 batch = packed_np_to_torch_obs(packed_obs, device)
                 logits, vals, _ = net(batch)
                 logits_f = logits.float()
@@ -837,7 +915,8 @@ def run_v4_training(
                     )
                     aids_t = Categorical(probs=beh_p).sample()
                     logps_t = beh_logp.gather(1, aids_t.unsqueeze(-1)).squeeze(-1)
-            return aids_t.cpu().tolist(), logps_t.cpu().tolist(), vals.float().cpu().tolist()
+                packed_out = torch.stack([aids_t.float(), logps_t, vals.float()], dim=0).cpu().tolist()
+            return [int(x) for x in packed_out[0]], packed_out[1], packed_out[2]
 
         return _fn
 
