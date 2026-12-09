@@ -1,9 +1,9 @@
 param(
-    [string]$RunTag = "v6_03",
+    [string]$RunTag = "v6_04",
     [int]$Iters = 48,
-    [string]$InitCkpt = "runs/ckpts_v5_04_a0/v5_04_best.pt",
+    [string]$InitCkpt = "runs/ckpts_v6_03_a0/v6_03_best.pt",
     [string]$Stage = "a0",
-    [double]$A10Mix = 0.12,
+    [double]$A10Mix = 0.20,
     [switch]$SkipPull
 )
 

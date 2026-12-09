@@ -496,12 +496,17 @@ def train_ppo_with_kl_stop(
                     & batch["act_mask"]
                 )
                 if act_v5_b is not None:
-                    smith_mask = smith_mask & (act_v5_b[:, :, 3] >= 0.82) & (act_v5_b[:, :, 1] > 0.01)
+                    # v6.04 Cure Campfire Timidity (v6.03 healed at 69.4% HP & only smithed at 95.3% HP!):
+                    # Encourage SMITH exploration at >=72% HP on non-Boss campfires (slot 2 < 0.5) or >=82% pre-Boss,
+                    # whenever unupgraded non-basic cards exist (slot 1 > 0.01); 0.0 loss once P(SMITH) >= 19.2%!
+                    is_pre_boss_rest = act_v5_b[:, :, 2] >= 0.5
+                    hp_ok_smith = torch.where(is_pre_boss_rest, act_v5_b[:, :, 3] >= 0.82, act_v5_b[:, :, 3] >= 0.72)
+                    smith_mask = smith_mask & hp_ok_smith & (act_v5_b[:, :, 1] > 0.01)
                 has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
                 smith_cnt = has_smith_hi.sum()
                 if float(smith_cnt.item()) > 0.5:
                     smith_p = (probs_all * smith_mask.float()).sum(dim=-1).clamp(min=1e-6)
-                    smith_hinge = ((-torch.log(smith_p)) - 2.1).clamp(min=0.0, max=4.0)
+                    smith_hinge = ((-torch.log(smith_p)) - 1.65).clamp(min=0.0, max=4.0)
                     smith_floor_loss = (smith_hinge * has_smith_hi).sum() / smith_cnt.clamp(min=1.0)
                 else:
                     smith_floor_loss = torch.tensor(0.0, device=device)
@@ -581,7 +586,7 @@ def train_ppo_with_kl_stop(
                     - ent_coef * macro_ent
                     + uniform_kl_loss
                     + 0.008 * remove_floor_loss
-                    + 0.005 * smith_floor_loss
+                    + 0.007 * smith_floor_loss
                     + rem_teach_coef * rem_teach_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
@@ -734,8 +739,8 @@ def run_v4_training(
 
     start_iter = 1
     best_score = -1e9
-    # Scale warm-start LR with batch_size (batch=256 does 2x more steps/epoch than batch=512!)
-    init_warm_lr = 1.6e-5 if batch_size <= 256 else 2.2e-5
+    # Scale warm-start LR with batch_size (v6.04 gentle 1.8e-5 matches v6.03 peak-stability zone!)
+    init_warm_lr = 1.4e-5 if batch_size <= 256 else 1.8e-5
     cur_lr = init_warm_lr if init_ckpt else 1.2e-4
     fdr_enabled = bool(init_ckpt)
 
@@ -967,8 +972,8 @@ def run_v4_training(
                     flush=True,
                 )
 
-            # v6.03 Gentle Label-Only Fading 16-iter Curse-First / 1st-Strike / Basic-Equal Removal Teaching
-            rem_teach_coef = 0.012 * max(0.0, 1.0 - (it - 1) / 16.0)
+            # v6.04 Light Label-Only Fading 12-iter Curse-First / 1st-Strike / Basic-Equal Removal Teaching
+            rem_teach_coef = 0.008 * max(0.0, 1.0 - (it - 1) / 12.0)
             metrics = train_ppo_with_kl_stop(
                 model=model,
                 packed_tr=packed_tr,
@@ -993,9 +998,9 @@ def run_v4_training(
             del packed_tr, res
             gc.collect()
 
-            # Adaptive LR from Schulman approx_kl + v5.04 gentle mid/late annealing to lock in peak precision
-            lr_floor = 1.2e-5 if it <= 16 else (1.0e-5 if it <= 32 else 8.0e-6)
-            lr_cap = 3.0e-5 if it <= 16 else (2.0e-5 if it <= 32 else 1.4e-5)
+            # Adaptive LR from Schulman approx_kl + v6.04 smooth annealing to lock in peak precision
+            lr_floor = 1.0e-5 if it <= 16 else (9.0e-6 if it <= 32 else 7.5e-6)
+            lr_cap = 2.2e-5 if it <= 16 else (1.6e-5 if it <= 32 else 1.2e-5)
             if metrics["kl_stopped"] or metrics["approx_kl"] > 0.019:
                 cur_lr = max(lr_floor, cur_lr * 0.80)
             elif metrics["approx_kl"] < 0.006:

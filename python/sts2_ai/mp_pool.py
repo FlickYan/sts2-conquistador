@@ -380,7 +380,7 @@ def _worker_main(
                     total_fl = (act - 1) * 17 + floor
 
                     if record_transitions and sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 12.0 if victory else -0.50
+                        sl.ep_steps[-1]["r"] += 14.0 if victory else -0.50
                         # v6.01 Zero-Shock Value Scale Preservation:
                         # Keep gamma=0.999 and hp_pot_coef=0.0 so warm-started v5 Critic stays 100% calibrated
                         # from Iter 1 (avoiding -0.35*hp value-shift shock!); combat HP precision is learned

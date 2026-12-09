@@ -74,6 +74,44 @@ PROFILES: dict[str, dict[str, int | float]] = {
 }
 
 
+def _colab_gpu_profile() -> dict[str, int | float]:
+    ncpu = os.cpu_count() or 2
+    if ncpu >= 10:
+        # Colab L4 / A100 (12 vCPU, Ampere/Ada bf16): 6 workers x 3 envs = 18 concurrent games (~4-5 min/iter!)
+        return {
+            "num_workers": 6,
+            "envs_per_worker": 3,
+            "games_per_iter": 400,
+            "eval_games": 150,
+            "eval_every": 4,
+            "batch_size": 512,
+            "hf_push_every": 2,
+            "max_minutes": 0.0,
+        }
+    if ncpu >= 6:
+        return {
+            "num_workers": 5,
+            "envs_per_worker": 3,
+            "games_per_iter": 400,
+            "eval_games": 150,
+            "eval_every": 4,
+            "batch_size": 512,
+            "hf_push_every": 2,
+            "max_minutes": 0.0,
+        }
+    # Standard Colab T4 (2 vCPU, 12GB RAM): 2 workers x 3 envs = 6 concurrent .NET envs avoids vCPU thrashing!
+    return {
+        "num_workers": 2,
+        "envs_per_worker": 3,
+        "games_per_iter": 400,
+        "eval_games": 150,
+        "eval_every": 4,
+        "batch_size": 512,
+        "hf_push_every": 2,
+        "max_minutes": 0.0,
+    }
+
+
 def _auto_profile() -> dict[str, int | float]:
     ncpu = os.cpu_count() or 4
     w = max(2, min(8, ncpu - 2 if ncpu >= 6 else ncpu))
@@ -103,7 +141,7 @@ def _find_default_dll() -> Path | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Universal STS2 v4 Pure-PPO Trainer")
-    ap.add_argument("--profile", choices=("auto", "m5_night", "m5_day", "kaggle_t4", "win_3060"), default="auto")
+    ap.add_argument("--profile", choices=("auto", "m5_night", "m5_day", "kaggle_t4", "win_3060", "colab_gpu"), default="auto")
     ap.add_argument("--stage", choices=("a0", "a10"), default="a0")
     ap.add_argument("--character", default="Ironclad")
     ap.add_argument("--run-tag", default="v43")
@@ -129,7 +167,12 @@ def main() -> None:
     ap.add_argument("--runs-root", default=str(REPO_ROOT / "checkpoints/universal_runs"))
     args = ap.parse_args()
 
-    prof = PROFILES[args.profile] if args.profile in PROFILES else _auto_profile()
+    if args.profile in PROFILES:
+        prof = PROFILES[args.profile]
+    elif args.profile == "colab_gpu":
+        prof = _colab_gpu_profile()
+    else:
+        prof = _auto_profile()
     num_workers = args.num_workers or int(prof["num_workers"])
     envs_per_worker = args.envs_per_worker or int(prof["envs_per_worker"])
     games_per_iter = args.games_per_iter or int(prof["games_per_iter"])
