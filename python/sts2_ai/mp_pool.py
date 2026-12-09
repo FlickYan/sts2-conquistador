@@ -33,6 +33,7 @@ from .env import Sts2HeadlessEnv
 from .metadata import GameMetadata
 from .entity_obs import encode_v4_obs, maybe_auto_step_trivial_reward
 from .vec_env import compute_gae, compute_macro_micro_gae
+from .v7_gae import compute_decoupled_gae
 from .entity_vocab import EntityVocab
 
 OBS_TENSOR_KEYS = (
@@ -429,6 +430,37 @@ def _worker_main(
                                 t["y_aux"] = y_aux
                                 t["pair_gid"] = ep_pgid
                                 t["ep_ret"] = ep_ret_val
+                        elif mode == "v7_ppo":
+                            # Brain v7 Decoupled Credit Assignment:
+                            #   - Macro steps get clean 30-55 step high-gamma GAE (gamma=0.995, lam=0.97)
+                            #   - Combat segments bootstrap at combat exit directly from V_macro(post_combat)!
+                            in_c_list = [t["cid"] >= 0 for t in sl.ep_steps]
+                            dones_list = [i == n_ep - 1 for i in range(n_ep)]
+                            macro_r_list = [float(t["r"]) for t in sl.ep_steps]
+                            combat_r_list = [
+                                float(t["r"]) if (in_c_list[i] and (i == n_ep - 1 or float(t["r"]) < 0.0)) else 0.0
+                                for i, t in enumerate(sl.ep_steps)
+                            ]
+                            v_mac_list = [0.0 if in_c_list[i] else float(t["v"]) for i, t in enumerate(sl.ep_steps)]
+                            w_cmb_list = [float(t["v"]) if in_c_list[i] else 0.0 for i, t in enumerate(sl.ep_steps)]
+                            dec_res = compute_decoupled_gae(
+                                in_combat=in_c_list,
+                                macro_rewards=macro_r_list,
+                                combat_rewards=combat_r_list,
+                                dones=dones_list,
+                                v_macro=v_mac_list,
+                                w_combat=w_cmb_list,
+                                gamma_macro=0.995,
+                                lam_macro=0.97,
+                                gamma_combat=0.99,
+                                lam_combat=0.95,
+                            )
+                            for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
+                                t["adv"] = adv
+                                t["ret"] = ret
+                                t["y_aux"] = y_aux
+                                t["pair_gid"] = ep_pgid
+                                t["ep_ret"] = ep_ret_val
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
@@ -722,7 +754,7 @@ class MultiProcSts2Pool:
                 # For every paired seed (pair_gid > 0), blend standard GAE advantage with within-seed
                 # episode return difference so unwinnable trash seeds have ~0 relative gradient while
                 # winning macro plays (Smith / Remove / Scaling) on winnable seeds get crisp credit!
-                if mode == "ppo_train" and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
+                if mode in ("ppo_train", "v7_ppo") and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
                     pgids = merged_tr["pair_gid"]
                     ep_rets = merged_tr["ep_ret"]
                     adv_arr = merged_tr["adv"].copy()
