@@ -539,6 +539,7 @@ def run_v7_training(
     dll_path: Path | None = None,
     stage: str = "a0",
     teacher_ckpt: str = "runs/ckpts_v6_03_a0/v6_03_best.pt",
+    init_v7_ckpt: str | None = None,
     character: str = "Ironclad",
     iters: int = 48,
     games_per_iter: int = 400,
@@ -550,12 +551,15 @@ def run_v7_training(
     envs_per_worker: int = 3,
     batch_size: int = 512,
     a10_mix: float = 0.25,
+    fdr_ratio: float = 0.25,
+    combat_target_ent: float = 0.34,
+    combat_ent_weight: float = 0.025,
     run_tag: str = "v7_00",
     hf_repo: str | None = None,
     hf_token: str | None = None,
     device_req: str = "auto",
 ) -> dict[str, Any]:
-    """Full resumable Brain v7.0 trainer: Phase 0 v6->v7 Distillation + Phase 2 Decoupled PPO."""
+    """Full resumable Brain v7 trainer: Phase 0 v6->v7 Distillation (or direct v7 warm-start) + Decoupled PPO + Deep-Boss FDR."""
     out_dir.mkdir(parents=True, exist_ok=True)
     fdr_dir.mkdir(parents=True, exist_ok=True)
     device, use_bf16 = detect_device(device_req)
@@ -637,6 +641,59 @@ def run_v7_training(
             f"(params={model.param_count():,}, best={best_score:.2f}, lr={cur_lr:.6f})",
             flush=True,
         )
+    elif init_v7_ckpt:
+        # Direct v7 -> v7 Zero-Shock Warm-Start (e.g. v7_00_best.pt -> v7_01 Boss-Breaker / Combat Arena!)
+        init_p = Path(init_v7_ckpt)
+        if not init_p.exists() and hf_repo:
+            init_p = sync_pull_init_ckpt(hf_repo, init_v7_ckpt, out_dir / "v7_init.pt", token=hf_token)
+        if not init_p.exists():
+            raise FileNotFoundError(f"v7 init checkpoint not found: {init_v7_ckpt}")
+
+        model, vocab, init_payload = load_v7_checkpoint(init_p, device)
+        model.eval()
+        ema_model = copy.deepcopy(model).eval()
+        if "ema_state_dict" in init_payload:
+            ema_model.load_state_dict(init_payload["ema_state_dict"])
+            ema_model.eval()
+        print(
+            f"[V7 WARM-START] Loaded {init_p.name} ({model.param_count():,} params, "
+            f"src_best={init_payload.get('best_score')}) -> running Iter-0 held-out baseline...",
+            flush=True,
+        )
+        with MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=False) as epool:
+            ev0 = epool.run_batch(
+                eval_jobs,
+                _make_gpu_fn(ema_model, deterministic=True),
+                record_transitions=False,
+                mode="eval",
+                character=character,
+                seed_rng=99900,
+            )
+        sums0 = ev0["summaries"]
+        sa0_0 = summarize_runs([s for s in sums0 if s["ascension"] == 0], f"{run_tag.upper()} INIT0 HELD-OUT A0 (Strict No-SL)")
+        sa10_0 = summarize_runs([s for s in sums0 if s["ascension"] == 10], f"{run_tag.upper()} INIT0 HELD-OUT A10 (Strict No-SL)")
+        best_score = _eval_score(sa0_0, sa10_0)
+        print(f"[V7 WARM-START DONE] Init Iter-0 Score={best_score:.2f}", flush=True)
+
+        extra0 = {
+            "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()},
+            "iter": 0,
+            "best_score": best_score,
+            "score": best_score,
+            "a0": sa0_0,
+            "a10": sa10_0,
+            "init_from": str(init_v7_ckpt),
+        }
+        save_v7_checkpoint(latest_ckpt, model, vocab, extra=extra0)
+        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": 0, "best_score": best_score, "score": best_score, "a0": sa0_0, "a10": sa10_0})
+        state_p.write_text(
+            json.dumps({"last_iter": 0, "best_score": best_score, "cur_lr": 1.4e-5, "fdr_enabled": True, "stage": stage}, indent=2),
+            encoding="utf-8",
+        )
+        with hist_p.open("a", encoding="utf-8") as hf:
+            hf.write(json.dumps({"iter": 0, "score": round(best_score, 3), "status": "v7_warm_start", "a0": sa0_0, "a10": sa10_0}) + "\n")
+        if hf_repo:
+            sync_push_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, include_fdr=True, token=hf_token)
     else:
         # Phase 0: Zero-Shock v6 -> v7 Distillation Warm-Start!
         t_path = Path(teacher_ckpt)
@@ -742,42 +799,62 @@ def run_v7_training(
     for p_ema in ema_model.parameters():
         p_ema.requires_grad_(False)
 
-    # Phase 2: Decoupled Full-Run Joint PPO Loop
+    # Phase 2: Decoupled Full-Run Joint PPO Loop (with Ascension-Matched Deep-Boss FDR / Combat Arena)
     train_pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=True)
     train_pool.__enter__()
     try:
         for it in range(start_iter, iters + 1):
-            # Smooth LR schedule across 48 iters
-            if it <= 16:
-                cur_lr = 1.8e-5
-            elif it <= 32:
-                cur_lr = 1.5e-5
+            # Smooth LR schedule across 48 iters (gentler when polishing from an already-strong v7 checkpoint)
+            if init_v7_ckpt:
+                if it <= 16:
+                    cur_lr = 1.4e-5
+                elif it <= 32:
+                    cur_lr = 1.1e-5
+                else:
+                    cur_lr = 8.5e-6
             else:
-                cur_lr = 1.2e-5
+                if it <= 16:
+                    cur_lr = 1.8e-5
+                elif it <= 32:
+                    cur_lr = 1.5e-5
+                else:
+                    cur_lr = 1.2e-5
 
             print(
                 f"\n================ V7-DECOUPLED ({run_tag}/{stage.upper()}) ITER {it}/{iters} "
-                f"(lr={cur_lr:.6f}, a10_mix={a10_mix:.2f}) ================",
+                f"(lr={cur_lr:.6f}, a10_mix={a10_mix:.2f}, fdr_ratio={fdr_ratio:.2f}, c_ent_tgt={combat_target_ent:.2f}) ================",
                 flush=True,
             )
 
             rng = random.Random(77000 + it * 997)
-            n_a10 = int(games_per_iter * a10_mix)
-            n_a0 = games_per_iter - n_a10
+            fdr_saves = _load_fdr_saves(limit=240) if fdr_enabled else []
+            eff_fdr_ratio = float(fdr_ratio) if fdr_saves else 0.0
+            n_fdr_tot = int(round(games_per_iter * eff_fdr_ratio))
+            n_full_tot = max(2, games_per_iter - n_fdr_tot)
+
+            n_a10_full = int(n_full_tot * a10_mix)
+            n_a0_full = n_full_tot - n_a10_full
+            n_a10_fdr = int(n_fdr_tot * max(a10_mix, 0.35))
+            n_a0_fdr = n_fdr_tot - n_a10_fdr
+
             jobs: list[tuple[str, int, int]] = []
             gid = 1
-            for k in range(n_a0 // 2):
+            for k in range(n_a0_full // 2):
                 sd = f"{run_tag}_i{it}_a0_{k:04d}_{rng.randint(1000, 9999)}"
                 jobs.append((sd, 0, gid))
                 jobs.append((sd, 0, gid))
                 gid += 1
-            for k in range(n_a10 // 2):
+            for k in range(n_a10_full // 2):
                 sd = f"{run_tag}_i{it}_a10_{k:04d}_{rng.randint(1000, 9999)}"
                 jobs.append((sd, 10, gid))
                 jobs.append((sd, 10, gid))
                 gid += 1
+            # Dedicated Deep-Boss FDR / Combat Arena slots (pair_gid=0 so ascension-matched FDR saves actually fire!)
+            for k in range(n_a0_fdr):
+                jobs.append((f"{run_tag}_i{it}_fdr0_{k:04d}_{rng.randint(1000, 9999)}", 0, 0))
+            for k in range(n_a10_fdr):
+                jobs.append((f"{run_tag}_i{it}_fdr10_{k:04d}_{rng.randint(1000, 9999)}", 10, 0))
 
-            fdr_saves = _load_fdr_saves() if fdr_enabled else []
             roll = train_pool.run_batch(
                 jobs,
                 _make_gpu_fn(model, deterministic=False),
@@ -785,13 +862,13 @@ def run_v7_training(
                 mode="v7_ppo",
                 character=character,
                 failure_saves=fdr_saves,
-                fdr_prob=0.22 if fdr_saves else 0.0,
+                fdr_prob=0.90 if fdr_saves else 0.0,
                 seed_rng=55000 + it * 17,
             )
             _store_fdr_saves(roll.get("new_failure_saves") or [], offset=it * 24)
             sil_buf.ingest(roll["packed_transitions"])
 
-            rem_t_coef = 0.03 * max(0.0, 1.0 - (it - 1) / 12.0) if it <= 12 else 0.0
+            rem_t_coef = (0.015 if init_v7_ckpt else 0.03) * max(0.0, 1.0 - (it - 1) / 12.0) if it <= 12 else 0.0
             ppo_stats = v7_gpu_ppo_update(
                 model=model,
                 packed_tr=roll["packed_transitions"],
@@ -800,6 +877,8 @@ def run_v7_training(
                 lr=cur_lr,
                 epochs=3,
                 batch_size=batch_size,
+                combat_target_ent=combat_target_ent,
+                combat_ent_weight=combat_ent_weight,
                 ema_model=ema_model,
                 sil_buf=sil_buf,
                 sil_weight=0.10,
@@ -829,7 +908,12 @@ def run_v7_training(
                 if sc > best_score:
                     best_score = sc
                     status = "new_best"
-                    save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": it, "best_score": best_score})
+                    save_v7_checkpoint(
+                        best_ckpt,
+                        ema_model,
+                        vocab,
+                        extra={"iter": it, "best_score": best_score, "score": best_score, "a0": sa0, "a10": sa10},
+                    )
                 print(f"[V7 Gating Iter {it}] score={sc:.2f} (best={best_score:.2f}) -> {status}", flush=True)
 
                 with hist_p.open("a", encoding="utf-8") as hf:

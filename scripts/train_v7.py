@@ -23,6 +23,7 @@ def main() -> int:
     ap.add_argument("--stage", default="a0")
     ap.add_argument("--character", default="Ironclad")
     ap.add_argument("--teacher-ckpt", default="runs/ckpts_v6_03_a0/v6_03_best.pt")
+    ap.add_argument("--init-v7-ckpt", default=None, help="Optional v7 checkpoint for zero-shock direct warm-start (skips v6->v7 distillation)")
     ap.add_argument("--iters", type=int, default=48)
     ap.add_argument("--games-per-iter", type=int, default=400)
     ap.add_argument("--distill-games", type=int, default=450)
@@ -33,6 +34,9 @@ def main() -> int:
     ap.add_argument("--envs-per-worker", type=int, default=3)
     ap.add_argument("--batch-size", type=int, default=512)
     ap.add_argument("--a10-mix", type=float, default=0.25)
+    ap.add_argument("--fdr-ratio", type=float, default=0.25)
+    ap.add_argument("--combat-target-ent", type=float, default=0.34)
+    ap.add_argument("--combat-ent-weight", type=float, default=0.025)
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
@@ -52,6 +56,7 @@ def main() -> int:
         dll_path=dll_path,
         stage=args.stage,
         teacher_ckpt=args.teacher_ckpt,
+        init_v7_ckpt=(args.init_v7_ckpt or None),
         character=args.character,
         iters=args.iters,
         games_per_iter=args.games_per_iter,
@@ -63,6 +68,9 @@ def main() -> int:
         envs_per_worker=args.envs_per_worker,
         batch_size=args.batch_size,
         a10_mix=args.a10_mix,
+        fdr_ratio=args.fdr_ratio,
+        combat_target_ent=args.combat_target_ent,
+        combat_ent_weight=args.combat_ent_weight,
         run_tag=args.run_tag,
         hf_repo=args.hf_repo,
         hf_token=args.hf_token,

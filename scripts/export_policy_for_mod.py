@@ -45,7 +45,12 @@ def _write_str(fh: Any, text: str) -> None:
     fh.write(b)
 
 
-def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None) -> dict[str, Any]:
+def export_v4_checkpoint(
+    ckpt_path: Path,
+    out_path: Path,
+    tag: str | None = None,
+    use_fp16: bool | None = None,
+) -> dict[str, Any]:
     import torch
 
     payload = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -53,17 +58,23 @@ def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None
     cfg: dict[str, Any] = payload["config"]
     vocab: dict[str, dict[str, int]] = payload["vocab"]
 
+    is_v7 = ("combat_actor.act_proj.0.weight" in sd) or (cfg.get("arch") == "v7_decoupled")
+    if use_fp16 is None:
+        # Default compact FP16 (version=2) for 7.5M+ v7 models (~15MB), classic FP32 (version=1) for v4/v5/v6
+        use_fp16 = bool(is_v7)
+
     d_model = int(cfg["d_model"])
     n_heads = int(cfg["n_heads"])
     n_layers = int(cfg["n_layers"])
     ff_dim = int(cfg["ff_dim"])
 
+    act_proj_key = "combat_actor.act_proj.0.weight" if is_v7 else "act_proj.0.weight"
     global_num_dim = int(sd["global_proj.0.weight"].shape[1]) - 16
     card_num_dim = int(sd["card_proj.0.weight"].shape[1]) - 64 - 16
     enemy_num_dim = int(sd["enemy_proj.0.weight"].shape[1]) - 48 - 33
     relic_num_dim = int(sd["relic_proj.0.weight"].shape[1]) - 48
     potion_num_dim = int(sd["potion_proj.0.weight"].shape[1]) - 32
-    action_num_dim = int(sd["act_proj.0.weight"].shape[1]) - 32 - 16 - 64 - 48
+    action_num_dim = int(sd[act_proj_key].shape[1]) - 32 - 16 - 64 - 48
 
     if not tag:
         it = payload.get("iter", "?")
@@ -99,18 +110,27 @@ def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None
         separators=(",", ":"),
     )
 
-    packed: list[tuple[str, tuple[int, ...], bytes]] = []
+    packed: list[tuple[str, tuple[int, ...], int, bytes]] = []
     for k, tensor in sd.items():
-        t = tensor.detach().cpu().contiguous().to(torch.float32)
-        packed.append((k, tuple(t.shape), t.numpy().tobytes()))
+        t_cpu = tensor.detach().cpu().contiguous()
+        # In S2V4 version=2, store 2D weight/embedding matrices in float16 (dtype=1) while keeping
+        # 1D biases, LayerNorm scales, and ReZero gates in exact float32 (dtype=0).
+        if use_fp16 and t_cpu.ndim >= 2 and t_cpu.numel() >= 256:
+            t_out = t_cpu.to(torch.float16)
+            dtype_code = 1
+        else:
+            t_out = t_cpu.to(torch.float32)
+            dtype_code = 0
+        packed.append((k, tuple(t_out.shape), dtype_code, t_out.numpy().tobytes()))
 
+    fmt_version = 2 if use_fp16 else 1
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("wb") as fh:
         fh.write(b"S2V4")
         fh.write(
             struct.pack(
                 "<11i",
-                1,
+                fmt_version,
                 d_model,
                 n_heads,
                 n_layers,
@@ -127,16 +147,21 @@ def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None
         _write_str(fh, vocab_json)
         _write_str(fh, meta_json)
         fh.write(struct.pack("<i", len(packed)))
-        for name, shape, raw_f32 in packed:
+        for name, shape, dtype_code, raw_bytes in packed:
             _write_str(fh, name)
             fh.write(struct.pack("<i", len(shape)))
             for dim in shape:
                 fh.write(struct.pack("<i", int(dim)))
-            fh.write(raw_f32)
+            if fmt_version >= 2:
+                fh.write(struct.pack("<B", dtype_code))
+            fh.write(raw_bytes)
 
     a0 = payload.get("a0") or {}
     return {
         "tag": tag,
+        "arch": "v7_decoupled" if is_v7 else "v4_unified",
+        "format_version": fmt_version,
+        "fp16_weights": bool(use_fp16),
         "out": str(out_path),
         "bytes": out_path.stat().st_size,
         "d_model": d_model,
@@ -153,7 +178,7 @@ def export_v4_checkpoint(ckpt_path: Path, out_path: Path, tag: str | None = None
         },
         "num_tensors": len(packed),
         "ckpt_iter": payload.get("iter"),
-        "ckpt_score": payload.get("score"),
+        "ckpt_score": payload.get("best_score", payload.get("score")),
         "a0_wr_pct": a0.get("win_rate_pct"),
     }
 
@@ -164,7 +189,7 @@ def main() -> int:
         "--ckpt",
         type=Path,
         default=REPO_ROOT / "checkpoints/universal_runs/ckpts_v5_02_a0/v5_02_best.pt",
-        help="Input Unified Entity Transformer .pt checkpoint",
+        help="Input Unified Entity Transformer .pt checkpoint (v4/v5/v6 or v7_decoupled)",
     )
     ap.add_argument(
         "--out",
@@ -173,9 +198,17 @@ def main() -> int:
         help="Output S2V4 binary weights path",
     )
     ap.add_argument("--tag", type=str, default=None, help="Short human-readable version tag")
+    ap.add_argument("--fp16", action="store_true", help="Force compact S2V4 v2 FP16 weight storage")
+    ap.add_argument("--fp32", action="store_true", help="Force classic S2V4 v1 FP32 weight storage")
     args = ap.parse_args()
 
-    info = export_v4_checkpoint(args.ckpt, args.out, args.tag)
+    use_fp16: bool | None = None
+    if args.fp16:
+        use_fp16 = True
+    elif args.fp32:
+        use_fp16 = False
+
+    info = export_v4_checkpoint(args.ckpt, args.out, args.tag, use_fp16=use_fp16)
     print(json.dumps(info, indent=2, ensure_ascii=False))
     return 0
 

@@ -18,6 +18,7 @@ import concurrent.futures
 import multiprocessing as mp
 import os
 import random
+import re
 import tempfile
 import time
 from multiprocessing.connection import Connection, wait
@@ -290,7 +291,18 @@ def _worker_main(
             _log_worker_exc("_advance", exc, sl)
             _respawn(sl)
 
-    def _start_job(sl: _WorkerSlot, seed: str, asc: int, pair_gid: int, character: str, f_saves: list[str], fdr_p: float, rng: random.Random) -> None:
+    _ASC_RE = re.compile(r'"ascension"\s*:\s*(\d+)')
+
+    def _start_job(
+        sl: _WorkerSlot,
+        seed: str,
+        asc: int,
+        pair_gid: int,
+        character: str,
+        f_saves_by_asc: dict[int, list[str]],
+        fdr_p: float,
+        rng: random.Random,
+    ) -> None:
         sl.seed = seed
         sl.ascension = asc
         sl.pair_gid = pair_gid
@@ -318,8 +330,10 @@ def _worker_main(
         }
         try:
             # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
-            if allow_debug and pair_gid == 0 and f_saves and rng.random() < fdr_p:
-                sv = rng.choice(f_saves)
+            # Strictly match ascension so A0 & A10 deep-boss FDR pools never cross-contaminate!
+            cand_saves = f_saves_by_asc.get(asc) or []
+            if allow_debug and pair_gid == 0 and cand_saves and rng.random() < fdr_p:
+                sv = rng.choice(cand_saves)
                 st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"}, timeout_s=45.0)
                 if st.get("type") == "error":
                     st = sl.env.start_run(character, asc, seed)
@@ -347,11 +361,16 @@ def _worker_main(
                 continue
 
             _, jobs, record_transitions, mode, character, f_saves, fdr_prob, seed_rng = msg
+            f_saves_by_asc: dict[int, list[str]] = {}
+            for sv in (f_saves or []):
+                m_asc = _ASC_RE.search(sv)
+                sv_asc = int(m_asc.group(1)) if m_asc else 0
+                f_saves_by_asc.setdefault(sv_asc, []).append(sv)
             rng = random.Random(seed_rng)
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
-            new_fdr_scored: list[tuple[int, str]] = []
+            new_fdr_scored: list[tuple[int, int, str]] = []
 
             init_tasks = []
             for sl in slots:
@@ -364,7 +383,7 @@ def _worker_main(
 
             def _init_one(t: Any) -> None:
                 sl, sd, asc, pgid, rs = t
-                _start_job(sl, sd, asc, pgid, character, f_saves, fdr_prob, random.Random(rs))
+                _start_job(sl, sd, asc, pgid, character, f_saves_by_asc, fdr_prob, random.Random(rs))
 
             if init_tasks:
                 list(io_pool.map(_init_one, init_tasks))
@@ -452,7 +471,7 @@ def _worker_main(
                                 w_combat=w_cmb_list,
                                 gamma_macro=0.995,
                                 lam_macro=0.97,
-                                gamma_combat=0.99,
+                                gamma_combat=0.996,
                                 lam_combat=0.95,
                             )
                             for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
@@ -473,7 +492,7 @@ def _worker_main(
                         transitions.extend(sl.ep_steps)
 
                     if not victory and sl.latest_save_json and total_fl >= 15:
-                        new_fdr_scored.append((total_fl, sl.latest_save_json))
+                        new_fdr_scored.append((sl.ascension, total_fl, sl.latest_save_json))
 
                     if not sl.restarted_fdr:
                         summaries.append({
@@ -585,10 +604,14 @@ def _worker_main(
 
                 list(io_pool.map(_step_one, step_tasks))
 
-            # v4.9 Boss-Focused FDR: strictly prioritize Act 2 Boss & Act 3 failures (floor >= 30) when available!
-            new_fdr_scored.sort(key=lambda x: x[0], reverse=True)
-            deep_boss_fdr = [sv for fl, sv in new_fdr_scored if fl >= 30]
-            new_fdr = (deep_boss_fdr if len(deep_boss_fdr) >= 12 else [sv for _, sv in new_fdr_scored])[:24]
+            # v7.01 Stratified Ascension-Balanced Deep-Boss FDR: preserve BOTH deep A0 (fl>=30) & deep A10 (fl>=18)!
+            a0_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i == 0], key=lambda x: x[0], reverse=True)
+            a10_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i > 0], key=lambda x: x[0], reverse=True)
+            a0_deep = [sv for fl, sv in a0_fdr if fl >= 30]
+            a10_deep = [sv for fl, sv in a10_fdr if fl >= 18]
+            a0_pick = (a0_deep if len(a0_deep) >= 6 else [sv for _, sv in a0_fdr])[:14]
+            a10_pick = (a10_deep if len(a10_deep) >= 4 else [sv for _, sv in a10_fdr])[:10]
+            new_fdr = (a0_pick + a10_pick)[:24]
             conn.send(("done", worker_id, summaries, _pack_transitions(transitions), new_fdr))
     finally:
         for sl in slots:

@@ -229,8 +229,10 @@ public sealed class EntityPolicyEngine
     private readonly float _actV5Gate;
     private readonly int _gV5Dim;
     private readonly int _actV5Dim;
+    private readonly bool _isV7Decoupled;
 
     public bool HasV5Gates => _gV5Dim > 0 && _actV5Dim > 0;
+    public bool IsV7Decoupled => _isV7Decoupled;
 
     private EntityPolicyEngine(
         string modelTag,
@@ -284,8 +286,10 @@ public sealed class EntityPolicyEngine
         _criticPoolGate = GetScalar("critic_pool_gate");
         _gV5Gate = GetScalar("g_v5_gate");
         _actV5Gate = GetScalar("act_v5_gate");
+        _isV7Decoupled = tensors.ContainsKey("combat_actor.act_proj.0.weight");
         _gV5Dim = shapes.TryGetValue("g_v5_proj.0.weight", out var gv5Shape) && gv5Shape.Length == 2 ? gv5Shape[1] : 0;
-        _actV5Dim = shapes.TryGetValue("act_v5_proj.0.weight", out var av5Shape) && av5Shape.Length == 2 ? av5Shape[1] : 0;
+        var actV5Key = _isV7Decoupled ? "combat_actor.act_v5_proj.0.weight" : "act_v5_proj.0.weight";
+        _actV5Dim = shapes.TryGetValue(actV5Key, out var av5Shape) && av5Shape.Length == 2 ? av5Shape[1] : 0;
     }
 
     private float GetScalar(string key) =>
@@ -302,7 +306,7 @@ public sealed class EntityPolicyEngine
             throw new InvalidDataException($"Invalid S2V4 magic in {path}");
 
         int version = br.ReadInt32();
-        if (version != 1)
+        if (version != 1 && version != 2)
             throw new InvalidDataException($"Unsupported S2V4 version {version}");
 
         int dModel = br.ReadInt32();
@@ -338,9 +342,23 @@ public sealed class EntityPolicyEngine
                 dims[d] = br.ReadInt32();
                 total *= dims[d];
             }
+            byte dtypeCode = version >= 2 ? br.ReadByte() : (byte)0;
             var data = new float[total];
-            var raw = br.ReadBytes(total * 4);
-            Buffer.BlockCopy(raw, 0, data, 0, raw.Length);
+            if (dtypeCode == 1)
+            {
+                // Compact IEEE-754 float16 tensor -> exact float32 expansion on load
+                var raw = br.ReadBytes(total * 2);
+                for (int k = 0; k < total; k++)
+                {
+                    ushort bits = (ushort)(raw[k * 2] | (raw[k * 2 + 1] << 8));
+                    data[k] = (float)BitConverter.UInt16BitsToHalf(bits);
+                }
+            }
+            else
+            {
+                var raw = br.ReadBytes(total * 4);
+                Buffer.BlockCopy(raw, 0, data, 0, raw.Length);
+            }
             tensors[name] = data;
             shapes[name] = dims;
         }
@@ -555,7 +573,7 @@ public sealed class EntityPolicyEngine
             }
         }
 
-        // 8. Shared Critic + Calibrated Aux Head
+        // 8. Critic + Calibrated Aux Head (v4-v6 unified OR v7 physically decoupled V_macro / W_combat)
         var gOut = enc[0];
         var meanOut = new float[d];
         float invN = 1f / nState;
@@ -563,26 +581,44 @@ public sealed class EntityPolicyEngine
             for (int j = 0; j < d; j++)
                 meanOut[j] += enc[i][j] * invN;
 
-        var cQuery = _t["critic_pool_query"]; // [1,1,D] flattened -> D
-        var cPoolArr = MultiHeadAttention(
-            new[] { cQuery }, enc,
-            _t["critic_pool_attn.in_proj_weight"],
-            _t["critic_pool_attn.in_proj_bias"],
-            _t["critic_pool_attn.out_proj.weight"],
-            _t["critic_pool_attn.out_proj.bias"],
-            d, NHeads);
-        var cPool = cPoolArr[0];
-
-        var cCat = new float[d * 2];
-        Array.Copy(gOut, 0, cCat, 0, d);
-        for (int j = 0; j < d; j++)
-            cCat[d + j] = meanOut[j] + _criticPoolGate * cPool[j];
-
-        var cHid = ProjectLnGelu(cCat, "critic_trunk", d * 2, d);
         var valArr = new float[1];
-        Linear(cHid, _t["value_head.weight"], _t["value_head.bias"], valArr, d, 1);
         var auxLogits = new float[5];
-        Linear(cHid, _t["aux_head.weight"], _t["aux_head.bias"], auxLogits, d, 5);
+        if (!_isV7Decoupled)
+        {
+            var cQuery = _t["critic_pool_query"]; // [1,1,D] flattened -> D
+            var cPoolArr = MultiHeadAttention(
+                new[] { cQuery }, enc,
+                _t["critic_pool_attn.in_proj_weight"],
+                _t["critic_pool_attn.in_proj_bias"],
+                _t["critic_pool_attn.out_proj.weight"],
+                _t["critic_pool_attn.out_proj.bias"],
+                d, NHeads);
+            var cPool = cPoolArr[0];
+
+            var cCat = new float[d * 2];
+            Array.Copy(gOut, 0, cCat, 0, d);
+            for (int j = 0; j < d; j++)
+                cCat[d + j] = meanOut[j] + _criticPoolGate * cPool[j];
+
+            var cHid = ProjectLnGelu(cCat, "critic_trunk", d * 2, d);
+            Linear(cHid, _t["value_head.weight"], _t["value_head.bias"], valArr, d, 1);
+            Linear(cHid, _t["aux_head.weight"], _t["aux_head.bias"], auxLogits, d, 5);
+        }
+        else
+        {
+            // Always evaluate macro_critic for calibrated Win%/Act3% HUD display
+            var (vMacro, mHid) = RunV7Critic("macro_critic.", enc, gOut, meanOut, d);
+            Linear(mHid, _t["aux_head.weight"], _t["aux_head.bias"], auxLogits, d, 5);
+            if (inCombat)
+            {
+                var (wCombat, _) = RunV7Critic("combat_critic.", enc, gOut, meanOut, d);
+                valArr[0] = wCombat;
+            }
+            else
+            {
+                valArr[0] = vMacro;
+            }
+        }
 
         double winP = Sigmoid(auxLogits[0]);
         double a1 = Sigmoid(auxLogits[1]);
@@ -592,12 +628,25 @@ public sealed class EntityPolicyEngine
         double comp = 0.45 * winP + 0.25 * a3 + 0.15 * a2 + 0.10 * a1 + 0.05 * prog;
         var auxScore = new NeuralScore(winP, a1, a2, a3, prog, comp);
 
-        // 9. Candidate Action Cross-Attention + Self-Attention Actor
+        // 9. Candidate Action Cross-Attention + Self-Attention Actor (unified or v7 combat_actor/macro_actor)
         int nAct = obs.Actions.Count;
         if (nAct == 0)
         {
             return new PolicyInferenceResult(Array.Empty<float>(), Array.Empty<double>(), valArr[0], auxScore);
         }
+
+        string aPfx = _isV7Decoupled ? (inCombat ? "combat_actor." : "macro_actor.") : "";
+        string kActProj = _isV7Decoupled ? aPfx + "act_proj" : "act_proj";
+        string kActV5Proj = _isV7Decoupled ? aPfx + "act_v5_proj" : "act_v5_proj";
+        float actV5Gate = _isV7Decoupled ? GetScalar(aPfx + "act_v5_gate") : _actV5Gate;
+        float actSelfGate = _isV7Decoupled ? GetScalar(aPfx + "self_gate") : _actSelfGate;
+        string kNorm1 = _isV7Decoupled ? aPfx + "norm1" : "act_norm1";
+        string kCrossAttn = _isV7Decoupled ? aPfx + "cross_attn" : "act_cross_attn";
+        string kSelfNorm = _isV7Decoupled ? aPfx + "self_norm" : "act_self_norm";
+        string kSelfAttn = _isV7Decoupled ? aPfx + "self_attn" : "act_self_attn";
+        string kNorm2 = _isV7Decoupled ? aPfx + "norm2" : "act_norm2";
+        string kFfn = _isV7Decoupled ? aPfx + "ffn" : "act_ffn";
+        string kOutProj = _isV7Decoupled ? aPfx + "out_proj" : "act_head";
 
         var actTypeEmb = _t["act_type_emb.weight"];
         var entKindEmb = _t["ent_kind_emb.weight"];
@@ -660,21 +709,21 @@ public sealed class EntityPolicyEngine
             Array.Copy(primBuf, 0, actBuf, 48, 64);
             CopyEmb(monsterEmb, Clamp(monsterTid, _monsterVocabRows), 48, actBuf, 112);
             CopyFit(a.Feats, actBuf, 160, ActionNumDim);
-            var tok = ProjectLnGelu(actBuf, "act_proj", actInDim, d);
-            if (_actV5Gate != 0f && _actV5Dim > 0 && a.ActV5 != null)
+            var tok = ProjectLnGelu(actBuf, kActProj, actInDim, d);
+            if (actV5Gate != 0f && _actV5Dim > 0 && a.ActV5 != null)
             {
                 var av5Buf = new float[_actV5Dim];
                 CopyFit(a.ActV5, av5Buf, 0, _actV5Dim);
-                var av5Tok = ProjectLnGelu(av5Buf, "act_v5_proj", _actV5Dim, d);
-                for (int j = 0; j < d; j++) tok[j] += _actV5Gate * av5Tok[j];
+                var av5Tok = ProjectLnGelu(av5Buf, kActV5Proj, _actV5Dim, d);
+                for (int j = 0; j < d; j++) tok[j] += actV5Gate * av5Tok[j];
             }
             aTok[ai] = tok;
         }
 
         // Cross-attention over encoded state
         var aQ = new float[nAct][];
-        var actLn1W = _t["act_norm1.weight"];
-        var actLn1B = _t["act_norm1.bias"];
+        var actLn1W = _t[kNorm1 + ".weight"];
+        var actLn1B = _t[kNorm1 + ".bias"];
         for (int i = 0; i < nAct; i++)
         {
             var tmp = (float[])aTok[i].Clone();
@@ -683,21 +732,21 @@ public sealed class EntityPolicyEngine
         }
         var aCross = MultiHeadAttention(
             aQ, enc,
-            _t["act_cross_attn.in_proj_weight"],
-            _t["act_cross_attn.in_proj_bias"],
-            _t["act_cross_attn.out_proj.weight"],
-            _t["act_cross_attn.out_proj.bias"],
+            _t[kCrossAttn + ".in_proj_weight"],
+            _t[kCrossAttn + ".in_proj_bias"],
+            _t[kCrossAttn + ".out_proj.weight"],
+            _t[kCrossAttn + ".out_proj.bias"],
             d, NHeads);
         for (int i = 0; i < nAct; i++)
             for (int j = 0; j < d; j++)
                 aTok[i][j] += aCross[i][j];
 
         // Candidate-vs-Candidate Self-Attention (ReZero-gated)
-        if (_actSelfGate != 0f)
+        if (actSelfGate != 0f)
         {
             var aSq = new float[nAct][];
-            var asLnW = _t["act_self_norm.weight"];
-            var asLnB = _t["act_self_norm.bias"];
+            var asLnW = _t[kSelfNorm + ".weight"];
+            var asLnB = _t[kSelfNorm + ".bias"];
             for (int i = 0; i < nAct; i++)
             {
                 var tmp = (float[])aTok[i].Clone();
@@ -706,26 +755,26 @@ public sealed class EntityPolicyEngine
             }
             var aSelf = MultiHeadAttention(
                 aSq, aSq,
-                _t["act_self_attn.in_proj_weight"],
-                _t["act_self_attn.in_proj_bias"],
-                _t["act_self_attn.out_proj.weight"],
-                _t["act_self_attn.out_proj.bias"],
+                _t[kSelfAttn + ".in_proj_weight"],
+                _t[kSelfAttn + ".in_proj_bias"],
+                _t[kSelfAttn + ".out_proj.weight"],
+                _t[kSelfAttn + ".out_proj.bias"],
                 d, NHeads);
             for (int i = 0; i < nAct; i++)
                 for (int j = 0; j < d; j++)
-                    aTok[i][j] += _actSelfGate * aSelf[i][j];
+                    aTok[i][j] += actSelfGate * aSelf[i][j];
         }
 
         // Action FFN + Scalar Logit Head
         int actFfDim = FfDim / 2;
-        var aLn2W = _t["act_norm2.weight"];
-        var aLn2B = _t["act_norm2.bias"];
-        var af0W = _t["act_ffn.0.weight"];
-        var af0B = _t["act_ffn.0.bias"];
-        var af2W = _t["act_ffn.2.weight"];
-        var af2B = _t["act_ffn.2.bias"];
-        var ahW = _t["act_head.weight"];
-        var ahB = _t["act_head.bias"];
+        var aLn2W = _t[kNorm2 + ".weight"];
+        var aLn2B = _t[kNorm2 + ".bias"];
+        var af0W = _t[kFfn + ".0.weight"];
+        var af0B = _t[kFfn + ".0.bias"];
+        var af2W = _t[kFfn + ".2.weight"];
+        var af2B = _t[kFfn + ".2.bias"];
+        var ahW = _t[kOutProj + ".weight"];
+        var ahB = _t[kOutProj + ".bias"];
 
         var aHid = new float[actFfDim];
         var aFfOut = new float[d];
@@ -746,6 +795,36 @@ public sealed class EntityPolicyEngine
 
         var probs = Softmax(logits);
         return new PolicyInferenceResult(logits, probs, valArr[0], auxScore);
+    }
+
+    private (float Value, float[] Hid) RunV7Critic(string prefix, float[][] enc, float[] gOut, float[] meanOut, int d)
+    {
+        var cQuery = _t[prefix + "pool_query"];
+        var cPoolArr = MultiHeadAttention(
+            new[] { cQuery }, enc,
+            _t[prefix + "pool_attn.in_proj_weight"],
+            _t[prefix + "pool_attn.in_proj_bias"],
+            _t[prefix + "pool_attn.out_proj.weight"],
+            _t[prefix + "pool_attn.out_proj.bias"],
+            d, NHeads);
+        var cPool = cPoolArr[0];
+        float poolGate = GetScalar(prefix + "pool_gate");
+
+        var cCat = new float[d * 2];
+        Array.Copy(gOut, 0, cCat, 0, d);
+        for (int j = 0; j < d; j++)
+            cCat[d + j] = meanOut[j] + poolGate * cPool[j];
+
+        // 2-layer trunk: (Linear(2d->d) + LN + GELU) -> (Linear(d->d) + LN + GELU)
+        var h1 = ProjectLnGelu(cCat, prefix + "trunk", d * 2, d);
+        var h2 = new float[d];
+        Linear(h1, _t[prefix + "trunk.3.weight"], _t[prefix + "trunk.3.bias"], h2, d, d);
+        LayerNormInPlace(h2, _t[prefix + "trunk.4.weight"], _t[prefix + "trunk.4.bias"]);
+        GeluInPlace(h2);
+
+        var vOut = new float[1];
+        Linear(h2, _t[prefix + "value_head.weight"], _t[prefix + "value_head.bias"], vOut, d, 1);
+        return (vOut[0], h2);
     }
 
     // ─── Pure C# Math Kernels (PyTorch Float32 Exact) ───
