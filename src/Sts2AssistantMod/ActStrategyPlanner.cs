@@ -760,7 +760,7 @@ public static class ActStrategyPlanner
                     _ => pt.PointType.ToString(),
                 };
                 string spoilsTag = info.Spoils && !owned.Contains("ECTOPLASM") ? "·★含藏宝图" : "";
-                string preview = $"{aiPart}全线 {info.El}精·{info.Ca}火·{info.Sh}商{spoilsTag}";
+                string preview = $"{aiPart}全线 {info.El}精·{info.Ca}火·{info.Sh}商·{info.Un}问号{spoilsTag}";
                 string stance = info.El >= 2 && eliteReady ? "贪发育" : (info.Ca >= 2 && lowHp ? "保血线" : "稳过渡");
                 string reason = pt.PointType switch
                 {

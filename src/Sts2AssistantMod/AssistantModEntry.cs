@@ -4,10 +4,14 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Logging;
+using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Events.Custom;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -166,6 +170,7 @@ public static class AssistantModEntry
         CurrentRunState = runState;
         _lastLoggedEventKey = "";
         ActStrategyPlanner.ResetRunTracking();
+        RunDecisionTracker.Reset();
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
         string brainName = InGameEvaluator.PolicyEngine?.ModelTag
@@ -188,10 +193,17 @@ public static class AssistantModEntry
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
 
+            if (runState.IsGameOver || RunManager.Instance?.IsGameOver == true)
+            {
+                bool victory = player.Creature != null && !player.Creature.IsDead;
+                ShowPostRunCelebration(runState, player, victory, isArchitectRoom: false);
+                return;
+            }
+
             var room = runState.CurrentRoom;
             if (room is MerchantRoom)
             {
-                var inv = RunManager.Instance.MerchantSynchronizer?.GetLocalInventory();
+                var inv = RunManager.Instance?.MerchantSynchronizer?.GetLocalInventory();
                 if (inv != null)
                 {
                     var (baseEval, items) = InGameEvaluator.RateShop(runState, player, inv, Formatter);
@@ -202,12 +214,13 @@ public static class AssistantModEntry
             else if (room is RestSiteRoom)
             {
                 var (baseEval, rec) = InGameEvaluator.RateRestSite(runState, player, Formatter);
+                RunDecisionTracker.SetPendingRestSite(rec.PreferRest);
                 ActiveHud.ShowRestSiteRecommendations(baseEval, rec);
                 RecordRestSite(runState, rec);
             }
             else if (room is EventRoom eventRoom)
             {
-                var ev = RunManager.Instance.EventSynchronizer?.GetLocalEvent() ?? eventRoom.LocalMutableEvent;
+                var ev = RunManager.Instance?.EventSynchronizer?.GetLocalEvent() ?? eventRoom.LocalMutableEvent;
                 if (ev != null)
                 {
                     OnEventOptionsUpdated(ev);
@@ -223,7 +236,11 @@ public static class AssistantModEntry
                 var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
                 var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
                 var (headerNote, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
-                if (planned.Count > 0) ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
+                if (planned.Count > 0)
+                {
+                    RunDecisionTracker.SetPendingMapBranches(planned);
+                    ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
+                }
             }
             else
             {
@@ -236,6 +253,20 @@ public static class AssistantModEntry
         }
     }
 
+    internal static void ShowPostRunCelebration(RunState runState, Player player, bool victory, bool isArchitectRoom)
+    {
+        try
+        {
+            if (ActiveHud == null) return;
+            var summary = PostRunCelebrationBuilder.Build(runState, player, victory, isArchitectRoom);
+            ActiveHud.ShowPostRunSummary(summary);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] Post-run celebration error: {ex.Message}");
+        }
+    }
+
     internal static void OnEventOptionsUpdated(EventModel? ev)
     {
         try
@@ -245,6 +276,13 @@ public static class AssistantModEntry
             var runState = GetLiveRunState();
             var player = runState?.Players?.FirstOrDefault();
             if (runState == null || player == null || ActiveHud == null) return;
+
+            // Post-Act-3 Victory Architect room: celebrate with run stats, native badges & quips instead of option ratings!
+            if (PostRunCelebrationBuilder.IsArchitectEvent(ev))
+            {
+                ShowPostRunCelebration(runState, player, victory: true, isArchitectRoom: true);
+                return;
+            }
 
             if (ev == null || ev.IsFinished)
             {
@@ -259,6 +297,7 @@ public static class AssistantModEntry
                 return;
             }
 
+            RunDecisionTracker.SetPendingEvent(ev.Id.Entry, options);
             ActiveHud.ShowEventRecommendations(baseEval, evTitle, isAncient, mapSummary, options);
 
             string dedupKey = $"{runState.CurrentActIndex}:{runState.ActFloor}:{ev.Id}:{Settings.AssistMode}:{options.Count}:{string.Join(",", options.Select(o => o.Title))}";
@@ -288,6 +327,7 @@ public static class AssistantModEntry
             var (headerNote, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
             if (planned.Count > 0)
             {
+                RunDecisionTracker.SetPendingMapBranches(planned);
                 ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
             }
             else
@@ -317,6 +357,8 @@ public static class AssistantModEntry
                 RegisterOverlayAdvice(screen, () => OnCardChoicesPresented(valid, canSkip, screen: null, recordLog: false));
 
             var (baseEval, ratings) = InGameEvaluator.RateCardOptions(runState, player, valid, Formatter, canSkip);
+            if (recordLog && screen is NCardRewardSelectionScreen)
+                RunDecisionTracker.SetPendingCardReward(ratings, canSkip);
             ActiveHud?.ShowCardRewardRatings(baseEval, ratings);
             if (recordLog)
                 RecordCardReward(runState, baseEval, ratings);
@@ -515,6 +557,11 @@ public static class AssistantModEntry
             var outcome = victory ? "VICTORY" : "DEFEAT";
             var outFile = Path.Combine(reviewDir, $"run_{DateTime.Now:yyyyMMdd_HHmmss}_{outcome}.md");
             _runReviewLines.Add($"---\n**最终结果**: {outcome}");
+            if (RunDecisionTracker.TotalDecisions > 0)
+            {
+                double pct = (double)RunDecisionTracker.FollowedDecisions * 100.0 / RunDecisionTracker.TotalDecisions;
+                _runReviewLines.Add($"**AI 一致率**: {pct:F1}% ({RunDecisionTracker.FollowedDecisions}/{RunDecisionTracker.TotalDecisions})");
+            }
             File.WriteAllText(outFile, string.Join("\n", _runReviewLines), Encoding.UTF8);
             Log.Info($"[STS2-AI-Assistant] Exported post-run review log -> {outFile}");
         }
@@ -795,6 +842,83 @@ internal static class PatchDeckEnchantShowScreen
     }
 }
 
+[HarmonyPatch(typeof(NCardRewardSelectionScreen), "SelectCard")]
+internal static class PatchCardRewardSelectCard
+{
+    private static void Prefix(NCardHolder cardHolder)
+    {
+        try
+        {
+            string? cardId = cardHolder?.CardModel?.Id?.Entry;
+            RunDecisionTracker.RecordCardChoice(cardId, skipped: false);
+        }
+        catch { }
+    }
+}
+
+[HarmonyPatch(typeof(NCardRewardSelectionScreen), "OnAlternateRewardSelected")]
+internal static class PatchCardRewardSkipOrAlt
+{
+    private static void Prefix()
+    {
+        try
+        {
+            RunDecisionTracker.RecordCardChoice(null, skipped: true);
+        }
+        catch { }
+    }
+}
+
+[HarmonyPatch(typeof(EventSynchronizer), nameof(EventSynchronizer.ChooseLocalOption))]
+internal static class PatchEventChooseLocalOption
+{
+    private static void Prefix(EventSynchronizer __instance, int index)
+    {
+        try
+        {
+            var ev = __instance?.GetLocalEvent();
+            if (ev == null || PostRunCelebrationBuilder.IsArchitectEvent(ev)) return;
+            var opts = ev.CurrentOptions;
+            if (opts == null || index < 0 || index >= opts.Count) return;
+            var chosen = opts[index];
+            if (chosen == null || chosen.IsProceed) return;
+            string title = AncientBlessingEvaluator.SafeLoc(chosen.Title);
+            RunDecisionTracker.RecordEventChoice(ev.Id.Entry, title);
+        }
+        catch { }
+    }
+}
+
+[HarmonyPatch(typeof(RestSiteSynchronizer), nameof(RestSiteSynchronizer.ChooseLocalOption))]
+internal static class PatchRestSiteChooseLocalOption
+{
+    private static void Prefix(RestSiteSynchronizer __instance, int index)
+    {
+        try
+        {
+            var opts = __instance?.GetLocalOptions();
+            if (opts == null || index < 0 || index >= opts.Count) return;
+            var chosen = opts[index];
+            if (chosen == null) return;
+            RunDecisionTracker.RecordRestSiteChoice(chosen.OptionId, chosen.GetType().Name);
+        }
+        catch { }
+    }
+}
+
+[HarmonyPatch(typeof(MapSelectionSynchronizer), nameof(MapSelectionSynchronizer.OnLocalPlayerVotedFor))]
+internal static class PatchMapLocalVote
+{
+    private static void Prefix(MapCoord coord)
+    {
+        try
+        {
+            RunDecisionTracker.RecordMapChoice(coord);
+        }
+        catch { }
+    }
+}
+
 [HarmonyPatch(typeof(NRun), nameof(NRun.ShowGameOverScreen))]
 internal static class PatchRunGameOver
 {
@@ -806,6 +930,10 @@ internal static class PatchRunGameOver
             var player = runState?.Players?.FirstOrDefault();
             var victory = player?.Creature != null && !player.Creature.IsDead;
             AssistantModEntry.FlushReviewLog(victory);
+            if (runState != null && player != null)
+            {
+                AssistantModEntry.ShowPostRunCelebration(runState, player, victory, isArchitectRoom: false);
+            }
         }
         catch { }
     }

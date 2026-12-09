@@ -624,6 +624,127 @@ public sealed class AssistantOverlayHud : CanvasLayer
         RefreshDisplay();
     }
 
+    public void ShowPostRunSummary(PostRunSummary s)
+    {
+        // Hide hex radar during post-run celebration so stats, badges, and quips stay crisp and spacious.
+        _lastEval = null;
+        var sb = new StringBuilder();
+
+        string modeTag = s.GameMode switch
+        {
+            GameMode.Dread => "恐惧",
+            GameMode.Daily => "每日",
+            GameMode.Blitz => "极速",
+            _ => "标准",
+        };
+        if (s.Victory)
+        {
+            string title = s.IsArchitectRoom ? "🏆 通关庆典 · 建筑师殿堂" : "🏆 征服尖塔 · 通关结算";
+            sb.AppendLine($"[font_size=14][color=#FFD54F][b]{title}[/b][/color][/font_size]");
+        }
+        else
+        {
+            sb.AppendLine("[font_size=14][color=#FF8A80][b]💀 本局结算 · 复盘摘要[/b][/color][/font_size]");
+        }
+
+        string scorePart = s.Score > 0 ? $" · 分数 [color=#FFD54F][b]{s.Score}[/b][/color]" : "";
+        string timePart = s.RunTimeSeconds > 0
+            ? $" · {s.RunTimeSeconds / 60}分{s.RunTimeSeconds % 60:D2}秒"
+            : "";
+        sb.AppendLine($"[color=#90CAF9]{EscapeBb(s.CharacterName)} · {modeTag} A{s.Ascension}{scorePart}{timePart}[/color]");
+
+        // Celebratory / witty lines right at the top!
+        if (s.CelebrationLines.Count > 0)
+        {
+            sb.AppendLine();
+            foreach (var line in s.CelebrationLines)
+            {
+                string lcol = s.Victory ? "#FFE082" : "#FFCCBC";
+                sb.AppendLine($"[color={lcol}][b]「{EscapeBb(line)}」[/b][/color]");
+            }
+        }
+
+        // Core & fun run statistics
+        sb.AppendLine();
+        sb.AppendLine("[b]📊 本局战绩[/b]");
+        sb.AppendLine($"• 攀爬 [b]{s.FloorsClimbed}[/b]层 | 精英 [b]{s.ElitesKilled}[/b] | Boss [b]{s.BossesSlain}[/b] | 问号 [b]{s.UnknownsVisited}[/b]");
+        string curseTag = s.CurseCount > 0 ? $" (含{s.CurseCount}诅咒)" : "";
+        sb.AppendLine($"• 牌组 [b]{s.DeckSize}[/b]张 ({s.UpgradedCount}+){curseTag} | 遗物 [b]{s.RelicCount}[/b] | 删牌 [b]{s.CardsRemoved}[/b]");
+        sb.AppendLine($"• 终局HP [b]{s.FinalHp}/{s.FinalMaxHp}[/b] | 承伤 [b]{s.DamageTaken}[/b] | 回复 [b]{s.HpHealed}[/b]");
+        string turnPart = s.TotalTurns > 0 ? $" | 总回合 [b]{s.TotalTurns}[/b]" : "";
+        sb.AppendLine($"• 金币 赚[b]{s.GoldGained}[/b]/花[b]{s.GoldSpent}[/b]/余[b]{s.FinalGold}[/b] | 喝药 [b]{s.PotionsUsed}[/b]{turnPart}");
+
+        // AI Agreement / "基米局" meter
+        if (s.AiTotalDecisions > 0)
+        {
+            double pct = (double)s.AiFollowedDecisions * 100.0 / s.AiTotalDecisions;
+            string alignLabel;
+            string alignCol;
+            if (s.Victory && s.AiTotalDecisions >= 4 && pct < 60.0)
+            {
+                alignLabel = "叛逆基米局";
+                alignCol = "#FF80AB";
+            }
+            else if (pct >= 80.0)
+            {
+                alignLabel = "AI最佳拍档";
+                alignCol = "#A5D6A7";
+            }
+            else if (pct >= 60.0)
+            {
+                alignLabel = "灵性微调流";
+                alignCol = "#80DEEA";
+            }
+            else
+            {
+                alignLabel = "自有主张流";
+                alignCol = "#FFCC80";
+            }
+            sb.AppendLine($"• AI一致率 [color={alignCol}][b]{pct:F0}% ({s.AiFollowedDecisions}/{s.AiTotalDecisions} · {alignLabel})[/b][/color]");
+            var subParts = new List<string>();
+            if (s.AiCardTotal > 0) subParts.Add($"选牌{s.AiCardFollowed}/{s.AiCardTotal}");
+            if (s.AiEventTotal > 0) subParts.Add($"事件{s.AiEventFollowed}/{s.AiEventTotal}");
+            if (s.AiRestTotal > 0) subParts.Add($"火堆{s.AiRestFollowed}/{s.AiRestTotal}");
+            if (s.AiMapTotal > 0) subParts.Add($"路线{s.AiMapFollowed}/{s.AiMapTotal}");
+            if (subParts.Count > 0)
+                sb.AppendLine($"   [color=#B0BEC5]({string.Join(" · ", subParts)})[/color]");
+        }
+
+        // Official STS2 Badges + witty badge commentary
+        if (s.Badges.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine($"[b]🏅 本局徽章 ({s.Badges.Count})[/b]");
+            var badgeTokens = s.Badges.Take(8).Select(b =>
+            {
+                string col = b.Rarity switch
+                {
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Gold => "#FFD54F",
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Silver => "#CFD8DC",
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Bronze => "#FFAB91",
+                    _ => "#80DEEA",
+                };
+                string ico = b.Rarity switch
+                {
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Gold => "★",
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Silver => "◆",
+                    MegaCrit.Sts2.Core.Models.Badges.BadgeRarity.Bronze => "●",
+                    _ => "✦",
+                };
+                return $"[color={col}][b]{ico}{EscapeBb(b.Title)}[/b][/color]";
+            });
+            sb.AppendLine(string.Join("  ", badgeTokens));
+            foreach (var b in s.Badges.Take(2))
+            {
+                if (!string.IsNullOrWhiteSpace(b.Quip))
+                    sb.AppendLine($"[color=#B0BEC5]↳ [{EscapeBb(b.Title)}] {EscapeBb(b.Quip)}[/color]");
+            }
+        }
+
+        _lastSectionText = sb.ToString().TrimEnd();
+        RefreshDisplay();
+    }
+
     public void ShowMapRecommendations(DeckEvalResult eval, List<MapBranchRecommendation> branches)
     {
         _lastEval = eval;
