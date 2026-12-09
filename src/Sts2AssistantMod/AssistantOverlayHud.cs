@@ -680,7 +680,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
             double pct = (double)s.AiFollowedDecisions * 100.0 / s.AiTotalDecisions;
             string alignLabel;
             string alignCol;
-            if (s.Victory && s.AiTotalDecisions >= 4 && pct < 60.0)
+            if (s.Victory && s.AiTotalDecisions >= 4 && pct < 30.0)
             {
                 alignLabel = "叛逆基米局";
                 alignCol = "#FF80AB";
@@ -690,7 +690,7 @@ public sealed class AssistantOverlayHud : CanvasLayer
                 alignLabel = "AI最佳拍档";
                 alignCol = "#A5D6A7";
             }
-            else if (pct >= 60.0)
+            else if (pct >= 50.0)
             {
                 alignLabel = "灵性微调流";
                 alignCol = "#80DEEA";

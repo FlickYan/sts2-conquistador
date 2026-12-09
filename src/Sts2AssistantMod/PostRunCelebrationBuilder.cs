@@ -600,7 +600,7 @@ public static class PostRunCelebrationBuilder
                 lines.Add("第四层怎么还不开，建筑师小弟我的鞋底痒了可以帮我擦一下吗？");
             }
 
-            if (aiTotal >= 4 && followRate < 0.60)
+            if (aiTotal >= 4 && followRate < 0.30)
             {
                 lines.Add("这牌这么打还是赢了，千万要永远玩基米局！");
             }
@@ -633,7 +633,7 @@ public static class PostRunCelebrationBuilder
         }
         else
         {
-            if (aiTotal >= 5 && followRate < 0.50)
+            if (aiTotal >= 5 && followRate < 0.30)
                 lines.Add($"这把跟AI分歧有点大（一致率 {followRate * 100.0:F0}%），下把咱俩再磨合磨合！");
             else if (ascension >= 10)
                 lines.Add("A10本就凶险万分，这一把的经验已经记下了，下把杀回来！");
