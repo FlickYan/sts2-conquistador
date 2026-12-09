@@ -408,7 +408,8 @@ def train_ppo_with_kl_stop(
             for i in range(0, n, inf_bs):
                 idx_c = torch.arange(i, min(i + inf_bs, n), device=device if stage_on_gpu else None)
                 rl, _, _ = model(_slice_obs(data, idx_c))
-                ref_chunks.append(rl.to(torch.float16 if stage_on_gpu else torch.float32))
+                # Always keep float32 so -1e9 masked logits NEVER overflow to -inf (fp16 min is -65504!)
+                ref_chunks.append(rl.float())
         ref_logits_all = torch.cat(ref_chunks, dim=0)
         if use_sil and sil_buf is not None:
             sil_n = sil_buf.size
@@ -428,7 +429,7 @@ def train_ppo_with_kl_stop(
                             sb[k] = torch.from_numpy(sil_buf.data[k][i:end_i]).to(device, dtype=torch.long)
                         sb["act_mask"] = torch.from_numpy(sil_buf.data["act_mask"][i:end_i]).to(device, dtype=torch.bool)
                     srl, _, _ = model(sb)
-                    s_ref_chunks.append(srl.to(torch.float16 if sil_gpu is not None else torch.float32))
+                    s_ref_chunks.append(srl.float())
             sil_ref_logits_all = torch.cat(s_ref_chunks, dim=0)
 
     model.train()
@@ -621,7 +622,12 @@ def train_ppo_with_kl_stop(
                 if ref_logits_all is not None:
                     ref_f = ref_logits_all[idx].float()
                     ref_p = torch.softmax(ref_f, dim=-1)
-                    kl_pen = (ref_p * (torch.log_softmax(ref_f, dim=-1) - log_p_all)).sum(dim=-1).mean()
+                    kl_terms = torch.where(
+                        batch["act_mask"],
+                        ref_p * (torch.log_softmax(ref_f, dim=-1) - log_p_all),
+                        torch.zeros_like(ref_p),
+                    )
+                    kl_pen = kl_terms.sum(dim=-1).mean()
                 else:
                     kl_pen = zero_t
 
@@ -655,9 +661,12 @@ def train_ppo_with_kl_stop(
                     if sil_ref_logits_all is not None and s_idx is not None:
                         s_ref_f = sil_ref_logits_all[s_idx].float()
                         s_ref_p = torch.softmax(s_ref_f, dim=-1)
-                        sil_kl = (
-                            s_ref_p * (torch.log_softmax(s_ref_f, dim=-1) - torch.log_softmax(s_logits_f, dim=-1))
-                        ).sum(dim=-1).mean()
+                        s_kl_terms = torch.where(
+                            s_batch["act_mask"],
+                            s_ref_p * (torch.log_softmax(s_ref_f, dim=-1) - torch.log_softmax(s_logits_f, dim=-1)),
+                            torch.zeros_like(s_ref_p),
+                        )
+                        sil_kl = s_kl_terms.sum(dim=-1).mean()
                     else:
                         sil_kl = zero_t
                     sil_loss = sil_pi + 0.25 * sil_v + 0.5 * sil_kl
