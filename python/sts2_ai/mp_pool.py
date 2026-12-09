@@ -149,7 +149,7 @@ def _worker_main(
     io_pool = concurrent.futures.ThreadPoolExecutor(max_workers=envs_per_worker)
 
     def _spawn(sid: int) -> _WorkerSlot:
-        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug}
+        kw: dict[str, Any] = {"quiet": True, "lang": "en", "allow_debug": allow_debug, "compact": True}
         if dll_path_str is not None:
             kw["dll_path"] = Path(dll_path_str)
         env = Sts2HeadlessEnv(**kw)

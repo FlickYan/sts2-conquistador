@@ -48,6 +48,7 @@ class Program
     {
         bool quiet = args.Contains("--quiet", StringComparer.OrdinalIgnoreCase);
         bool strictNoSl = !args.Contains("--allow-debug", StringComparer.OrdinalIgnoreCase);
+        bool compact = args.Contains("--compact", StringComparer.OrdinalIgnoreCase);
 
         // Redirect Console.Out to Console.Error (or Null in --quiet mode) so stray logs never pollute the protocol stream
         _protocolOut = Console.Out;
@@ -101,13 +102,14 @@ class Program
         }
 
         RunSimulator.Quiet = quiet;
-        var sim = new RunSimulator { StrictNoSl = strictNoSl };
+        var sim = new RunSimulator { StrictNoSl = strictNoSl, CompactMode = compact };
         WriteLine(new Dictionary<string, object?>
         {
             ["type"] = "ready",
             ["version"] = "1.0.0",
             ["schema_version"] = "1.0",
             ["nosl_enforced"] = strictNoSl,
+            ["compact"] = compact,
         });
 
         string? line;

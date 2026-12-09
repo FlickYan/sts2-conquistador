@@ -244,6 +244,8 @@ public class RunSimulator
     // Event choices run outside ActionExecutor and may pause for external selections.
     // Keep their task until the whole continuation finishes, not just the first prompt.
     private Task? _pendingEventOptionTask;
+    private Task? _pendingRestTask;
+    private Task? _pendingShopRemoveTask;
     private string _lastCardSelectReason = "";
     private bool _combatTurnTimedOut;
 
@@ -260,6 +262,33 @@ public class RunSimulator
 
     public static bool Quiet { get; set; }
     public bool StrictNoSl { get; set; } = true;
+    /// <summary>
+    /// Fast RL mode: omits unused UI prose descriptions & after_upgrade card clones while
+    /// preserving 100% of game rules, event descriptions, card_select prompts, and numerical features.
+    /// </summary>
+    public bool CompactMode { get; set; }
+
+    private static void AdaptiveYield(int iter)
+    {
+        if (iter < 16) Thread.Yield();
+        else Thread.Sleep(1);
+    }
+
+    private void WaitBackgroundTask(ref Task? task, int maxMs = 400)
+    {
+        if (task == null) return;
+        var deadline = Environment.TickCount64 + maxMs;
+        int iter = 0;
+        while (!task.IsCompleted && Environment.TickCount64 < deadline)
+        {
+            _syncCtx.Pump();
+            if (task.IsCompleted) break;
+            AdaptiveYield(iter++);
+        }
+        task = null;
+        _syncCtx.Pump();
+        WaitForActionExecutor();
+    }
 
     public void InitializeForMetadataExport() => EnsureModelDbInitialized();
 
@@ -276,7 +305,7 @@ public class RunSimulator
         {
             result["game_mode"] = _runState.GameMode.ToString().ToLowerInvariant();
             result["ascension"] = _runState.AscensionLevel;
-            if (!result.ContainsKey("players") && result.TryGetValue("player", out var singlePlayer) && singlePlayer != null)
+            if (!CompactMode && !result.ContainsKey("players") && result.TryGetValue("player", out var singlePlayer) && singlePlayer != null)
             {
                 result["players"] = new List<object?> { singlePlayer };
             }
@@ -1176,6 +1205,7 @@ public class RunSimulator
         {
             PlayerCmd.EndTurn(player, canBackOut: false);
             var deadline = Environment.TickCount64 + 5000;
+            int spinIter = 0;
             while (true)
             {
                 _syncCtx.Pump();
@@ -1183,7 +1213,7 @@ public class RunSimulator
                     break;
                 if (_turnStarted.IsSet && IsPlayPhase()) break;
                 if (Environment.TickCount64 >= deadline) break;
-                Thread.Sleep(5);
+                AdaptiveYield(spinIter++);
             }
         }
         finally
@@ -1410,13 +1440,13 @@ public class RunSimulator
             // pending selection appears so the caller can resolve it; the background task
             // continues once the selector's TCS is fed by select_cards.
             var task = Task.Run(() => RunManager.Instance.MerchantSynchronizer!.PurchaseLocalEntry(entry));
-            for (int i = 0; i < 100; i++)
+            for (int i = 0; i < 400; i++)
             {
                 _syncCtx.Pump();
                 if (_cardSelector.HasPending || _cardSelector.HasPendingReward) break;
                 if (_pendingBundles != null) break;
                 if (task.IsCompleted) break;
-                Thread.Sleep(10);
+                AdaptiveYield(i);
             }
             if (_cardSelector.HasPending || _cardSelector.HasPendingReward || _pendingBundles != null)
             {
@@ -1481,12 +1511,13 @@ public class RunSimulator
             _lastCardSelectReason = "shop_remove";
             // Run on background thread so card selection can pause (same pattern as event options)
             var task = Task.Run(() => RunManager.Instance.MerchantSynchronizer!.PurchaseLocalEntry(removal));
-            for (int i = 0; i < 100; i++)
+            _pendingShopRemoveTask = task;
+            for (int i = 0; i < 400; i++)
             {
                 _syncCtx.Pump();
                 if (_cardSelector.HasPending) break;
                 if (task.IsCompleted) break;
-                Thread.Sleep(10);
+                AdaptiveYield(i);
             }
             if (_cardSelector.HasPending)
             {
@@ -1494,6 +1525,7 @@ public class RunSimulator
                 return DetectDecisionPoint();
             }
             if (!task.IsCompleted) task.Wait(2000);
+            _pendingShopRemoveTask = null;
             _syncCtx.Pump();
             Log($"Removed card for {removal.Cost}g");
         }
@@ -1543,11 +1575,13 @@ public class RunSimulator
         _syncCtx.Pump();
         WaitForActionExecutor();
 
-        // Extra wait for rest-site SMITH: the background ChooseLocalOption task
-        // needs time to complete the upgrade after card selection resolves.
+        // Extra wait for rest-site SMITH: wait cleanly for background ChooseLocalOption task to finish upgrading.
         if (_runState?.CurrentRoom is RestSiteRoom)
         {
-            Thread.Sleep(200);
+            if (_pendingRestTask != null)
+                WaitBackgroundTask(ref _pendingRestTask, maxMs: 500);
+            else
+                Thread.Sleep(10);
             _syncCtx.Pump();
             WaitForActionExecutor();
             // Force to map after SMITH completes (same pattern as HEAL)
@@ -1556,10 +1590,13 @@ public class RunSimulator
             return MapSelectState();
         }
 
-        // Extra wait for shop card removal: the purchase task needs to finish
+        // Extra wait for shop card removal: wait cleanly for background purchase task to finish.
         if (_runState?.CurrentRoom is MerchantRoom)
         {
-            Thread.Sleep(200);
+            if (_pendingShopRemoveTask != null)
+                WaitBackgroundTask(ref _pendingShopRemoveTask, maxMs: 500);
+            else
+                Thread.Sleep(10);
             _syncCtx.Pump();
             WaitForActionExecutor();
             Log("Card selection in shop (card removal), refreshing shop state");
@@ -1693,12 +1730,13 @@ public class RunSimulator
             {
                 // Run on background thread so Smith card selection can pause
                 var task = Task.Run(() => RunManager.Instance.RestSiteSynchronizer.ChooseLocalOption(optionIndex));
-                for (int i = 0; i < 100; i++)
+                _pendingRestTask = task;
+                for (int i = 0; i < 400; i++)
                 {
                     _syncCtx.Pump();
                     if (_cardSelector.HasPending) break;
                     if (task.IsCompleted) break;
-                    Thread.Sleep(10);
+                    AdaptiveYield(i);
                 }
                 if (_cardSelector.HasPending)
                 {
@@ -1706,10 +1744,12 @@ public class RunSimulator
                     return DetectDecisionPoint();
                 }
                 if (!task.IsCompleted) task.Wait(2000);
+                _pendingRestTask = null;
                 _syncCtx.Pump();
             }
             catch (Exception ex)
             {
+                _pendingRestTask = null;
                 Log($"Rest site ChooseLocalOption failed: {ex.Message}");
             }
 
@@ -1721,9 +1761,12 @@ public class RunSimulator
                 // Give the action time to complete (heal HP, dig for relic, etc.)
                 WaitForActionExecutor();
                 _syncCtx.Pump();
-                Thread.Sleep(200);
-                _syncCtx.Pump();
-                WaitForActionExecutor();
+                for (int w = 0; w < 8; w++)
+                {
+                    _syncCtx.Pump();
+                    WaitForActionExecutor();
+                    Thread.Yield();
+                }
                 ForceToMap();
                 return MapSelectState();
             }
@@ -1902,7 +1945,7 @@ public class RunSimulator
                         ["cost"] = card.EnergyCost?.GetResolved() ?? 0,
                         ["type"] = card.Type.ToString(),
                         ["rarity"] = card.Rarity.ToString(),
-                        ["description"] = _loc.Bilingual("cards", card.Id.Entry + ".description"),
+                        ["description"] = CompactMode ? null : _loc.Bilingual("cards", card.Id.Entry + ".description"),
                         ["stats"] = stats.Count > 0 ? stats : null,
                         ["keywords"] = bkws?.Count > 0 ? bkws : null,
                     };
@@ -1936,7 +1979,7 @@ public class RunSimulator
                     ["cost"] = cr.Card.EnergyCost?.GetResolved() ?? 0,
                     ["type"] = cr.Card.Type.ToString(),
                     ["rarity"] = cr.Card.Rarity.ToString(),
-                    ["description"] = _loc.Bilingual("cards", cr.Card.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("cards", cr.Card.Id.Entry + ".description"),
                     ["stats"] = stats.Count > 0 ? stats : null,
                     ["keywords"] = rrkws?.Count > 0 ? rrkws : null,
                     ["after_upgrade"] = GetUpgradedInfo(cr.Card),
@@ -1974,7 +2017,7 @@ public class RunSimulator
                     ["rarity"] = card.Rarity.ToString(),
                     ["upgraded"] = card.IsUpgraded,
                     ["stats"] = stats.Count > 0 ? stats : null,
-                    ["description"] = _loc.Bilingual("cards", card.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("cards", card.Id.Entry + ".description"),
                     ["keywords"] = selkws?.Count > 0 ? selkws : null,
                     ["after_upgrade"] = GetUpgradedInfo(card),
                 };
@@ -2297,7 +2340,7 @@ public class RunSimulator
                 ["can_play"] = c.CanPlay(out _, out _),
                 ["target_type"] = c.TargetType.ToString(),
                 ["stats"] = stats.Count > 0 ? stats : null,
-                ["description"] = _loc.Bilingual("cards", c.Id.Entry + ".description"),
+                ["description"] = CompactMode ? null : _loc.Bilingual("cards", c.Id.Entry + ".description"),
             };
             if (starCost > 0)
             {
@@ -2375,7 +2418,7 @@ public class RunSimulator
                 {
                     ["id"] = pw.Id.ToString(),
                     ["name"] = _loc.Power(pw.Id.Entry),
-                    ["description"] = _loc.Bilingual("powers", pw.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("powers", pw.Id.Entry + ".description"),
                     ["amount"] = pw.Amount,
                 }).ToList();
 
@@ -2398,7 +2441,7 @@ public class RunSimulator
         {
             ["id"] = pw.Id.ToString(),
             ["name"] = _loc.Power(pw.Id.Entry),
-            ["description"] = _loc.Bilingual("powers", pw.Id.Entry + ".description"),
+            ["description"] = CompactMode ? null : _loc.Bilingual("powers", pw.Id.Entry + ".description"),
             ["amount"] = pw.Amount,
         }).ToList();
 
@@ -2633,7 +2676,7 @@ public class RunSimulator
                         ["rarity"] = pot?.Rarity.ToString() ?? "Common",
                         ["usage"] = pot?.Usage.ToString() ?? "CombatOnly",
                         ["target_type"] = pot?.TargetType.ToString() ?? "Self",
-                        ["description"] = pot != null ? _loc.Bilingual("potions", pot.Id.Entry + ".description") : "",
+                        ["description"] = CompactMode ? null : (pot != null ? _loc.Bilingual("potions", pot.Id.Entry + ".description") : ""),
                         ["vars"] = pvars.Count > 0 ? pvars : null,
                         ["can_claim"] = player.HasOpenPotionSlots,
                     });
@@ -2648,7 +2691,7 @@ public class RunSimulator
                         ["id"] = rel?.Id.ToString() ?? "RELIC.UNKNOWN",
                         ["name"] = rel != null ? _loc.Relic(rel.Id.Entry) : "Relic",
                         ["rarity"] = rel?.Rarity.ToString() ?? rr.Rarity.ToString(),
-                        ["description"] = rel != null ? _loc.Bilingual("relics", rel.Id.Entry + ".description") : "",
+                        ["description"] = CompactMode ? null : (rel != null ? _loc.Bilingual("relics", rel.Id.Entry + ".description") : ""),
                         ["can_claim"] = true,
                     });
                 }
@@ -2705,7 +2748,7 @@ public class RunSimulator
                 ["cost"] = c.EnergyCost?.GetResolved() ?? 0,
                 ["type"] = c.Type.ToString(),
                 ["rarity"] = c.Rarity.ToString(),
-                ["description"] = _loc.Bilingual("cards", c.Id.Entry + ".description"),
+                ["description"] = CompactMode ? null : _loc.Bilingual("cards", c.Id.Entry + ".description"),
                 ["stats"] = stats.Count > 0 ? stats : null,
                 ["keywords"] = crkws?.Count > 0 ? crkws : null,
                 ["after_upgrade"] = GetUpgradedInfo(c),
@@ -3008,7 +3051,7 @@ public class RunSimulator
                     ["type"] = card?.Type.ToString() ?? "?",
                     ["rarity"] = card?.Rarity.ToString() ?? "?",
                     ["card_cost"] = cardCost,
-                    ["description"] = _loc.Bilingual("cards", entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("cards", entry + ".description"),
                     ["stats"] = stats.Count > 0 ? stats : null,
                     ["keywords"] = shopkws?.Count > 0 ? shopkws : null,
                     ["after_upgrade"] = card != null ? GetUpgradedInfo(card) : null,
@@ -3023,7 +3066,7 @@ public class RunSimulator
             ["index"] = i,
             ["id"] = e.Model?.Id.ToString() ?? "RELIC.UNKNOWN",
             ["name"] = _loc.Relic(e.Model?.Id.Entry ?? "?"),
-            ["description"] = _loc.Bilingual("relics", (e.Model?.Id.Entry ?? "?") + ".description"),
+            ["description"] = CompactMode ? null : _loc.Bilingual("relics", (e.Model?.Id.Entry ?? "?") + ".description"),
             ["cost"] = e.Cost,
             ["is_stocked"] = e.IsStocked,
         }).ToList();
@@ -3033,7 +3076,7 @@ public class RunSimulator
             ["index"] = i,
             ["id"] = e.Model?.Id.ToString() ?? "POTION.UNKNOWN",
             ["name"] = _loc.Potion(e.Model?.Id.Entry ?? "?"),
-            ["description"] = _loc.Bilingual("potions", (e.Model?.Id.Entry ?? "?") + ".description"),
+            ["description"] = CompactMode ? null : _loc.Bilingual("potions", (e.Model?.Id.Entry ?? "?") + ".description"),
             ["cost"] = e.Cost,
             ["is_stocked"] = e.IsStocked,
         }).ToList();
@@ -3189,6 +3232,7 @@ public class RunSimulator
         if (task == null) return;
 
         var deadline = Environment.TickCount64 + 3000;
+        int evSpin = 0;
         while (!task.IsCompleted)
         {
             _syncCtx.Pump();
@@ -3198,7 +3242,7 @@ public class RunSimulator
                 return;
             if (Environment.TickCount64 >= deadline)
                 throw new TimeoutException("Event option did not finish or reach a selection within 3 seconds");
-            Thread.Sleep(1);
+            AdaptiveYield(evSpin++);
         }
 
         _pendingEventOptionTask = null;
@@ -3238,7 +3282,7 @@ public class RunSimulator
                 {
                     _syncCtx.Pump();
                     if (!executor.IsRunning) break;
-                    Thread.Sleep(1);
+                    AdaptiveYield(i);
                 }
             }
         }
@@ -3258,14 +3302,14 @@ public class RunSimulator
             if (IsPlayPhase()) return;
             WaitForActionExecutor();
             if (IsPlayPhase() || !CombatManager.Instance.IsInProgress) return;
-            Thread.Sleep(5);
+            AdaptiveYield(i);
         }
     }
 
     /// <summary>Compute what a card would look like after upgrading (stats + cost + description).</summary>
     private Dictionary<string, object?>? GetUpgradedInfo(CardModel card)
     {
-        if (!card.IsUpgradable) return null;
+        if (CompactMode || !card.IsUpgradable) return null;
         try
         {
             var clone = ModelDb.GetById<CardModel>(card.Id).ToMutable();
@@ -3321,7 +3365,7 @@ public class RunSimulator
                 {
                     ["id"] = r.Id.ToString(),
                     ["name"] = _loc.Relic(r.Id.Entry),
-                    ["description"] = _loc.Bilingual("relics", r.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("relics", r.Id.Entry + ".description"),
                     ["counter"] = counter,
                     ["status"] = r.Status.ToString(),
                     ["vars"] = vars.Count > 0 ? vars : null,
@@ -3337,7 +3381,7 @@ public class RunSimulator
                     ["index"] = i,
                     ["id"] = p.Id.ToString(),
                     ["name"] = _loc.Potion(p.Id.Entry),
-                    ["description"] = _loc.Bilingual("potions", p.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("potions", p.Id.Entry + ".description"),
                     ["vars"] = pvars.Count > 0 ? pvars : null,
                     ["usage"] = p.Usage.ToString(),
                     ["target_type"] = p.TargetType.ToString(),
@@ -3356,7 +3400,7 @@ public class RunSimulator
                     ["cost"] = c.EnergyCost?.GetResolved() ?? 0,
                     ["type"] = c.Type.ToString(),
                     ["upgraded"] = c.IsUpgraded,
-                    ["description"] = _loc.Bilingual("cards", c.Id.Entry + ".description"),
+                    ["description"] = CompactMode ? null : _loc.Bilingual("cards", c.Id.Entry + ".description"),
                     ["stats"] = dstats.Count > 0 ? dstats : null,
                     ["keywords"] = dkws?.Count > 0 ? dkws : null,
                     ["after_upgrade"] = GetUpgradedInfo(c),

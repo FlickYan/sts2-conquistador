@@ -9,6 +9,15 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+try:
+    import orjson as _orjson
+
+    def _loads_json(line: str) -> dict[str, Any]:
+        return _orjson.loads(line)
+except ImportError:
+    def _loads_json(line: str) -> dict[str, Any]:
+        return json.loads(line)
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DLL = REPO_ROOT / "src/Sts2Headless/bin/Release/net9.0/Sts2Headless.dll"
 
@@ -37,9 +46,11 @@ class Sts2HeadlessEnv:
         quiet: bool = True,
         lang: str = "zh",
         allow_debug: bool = False,
+        compact: bool = False,
     ) -> None:
         self.dll_path = Path(dll_path)
         self.lang = lang
+        self.compact = compact
         env = os.environ.copy()
         env.setdefault("STS2_LIB", str(REPO_ROOT / "gamebin/patched"))
         if platform.system() != "Windows":
@@ -55,6 +66,8 @@ class Sts2HeadlessEnv:
             cmd.append("--quiet")
         if allow_debug:
             cmd.append("--allow-debug")
+        if compact:
+            cmd.append("--compact")
 
         self.proc = subprocess.Popen(
             cmd,
@@ -87,7 +100,7 @@ class Sts2HeadlessEnv:
                 f"Sts2Headless failed to start (rc={rc}, cmd={cmd}).\n"
                 f"diag_rc={diag.returncode}\nSTDOUT:\n{diag.stdout[:800]}\nSTDERR:\n{diag.stderr[:1200]}"
             )
-        self.ready: dict[str, Any] = json.loads(ready_line)
+        self.ready: dict[str, Any] = _loads_json(ready_line)
         if not allow_debug and not self.ready.get("nosl_enforced", False):
             raise RuntimeError("Strict No-SL must be enforced for evaluation/standard runs")
 
@@ -104,7 +117,7 @@ class Sts2HeadlessEnv:
         line = self.proc.stdout.readline()
         if not line:
             raise RuntimeError("Sts2Headless process exited unexpectedly")
-        return json.loads(line)
+        return _loads_json(line)
 
     def start_run(
         self,

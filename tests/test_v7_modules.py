@@ -36,7 +36,9 @@ from sts2_ai.entity_obs import (
     RELIC_NUM_DIM,
 )
 from sts2_ai.entity_vocab import ACTION_TYPES, ENTITY_KINDS, EntityVocab
+from sts2_ai.metadata import GameMetadata
 from sts2_ai.v7_combat_arena import CombatSnapshotBank, classify_combat_bucket
+from sts2_ai.v7_combat_search import run_v7_combat_beam_search
 from sts2_ai.v7_distill import compute_v6_to_v7_distill_loss, masked_kl_divergence
 from sts2_ai.v7_gae import compute_combat_arena_gae, compute_decoupled_gae
 
@@ -337,10 +339,96 @@ def test_combat_snapshot_bank_stratification_and_archive() -> None:
     print(f"[PASS] test_combat_snapshot_bank_stratification_and_archive | buckets={bank.bucket_counts()}")
 
 
+def test_v7_combat_beam_search_lethal_and_nosl_invariance() -> None:
+    """Verify exact Bash->Strike lethal discovery AND 100% invariance to draw_pile ordering (Strict No-SL)."""
+    repo = Path(__file__).resolve().parents[1]
+    meta = GameMetadata(repo / "data/meta/latest.json")
+    vocab = EntityVocab.from_metadata(meta)
+
+    def _make_state(draw_pile: list[dict]) -> dict:
+        return {
+            "decision": "combat_play",
+            "energy": 3,
+            "context": {"act": 1, "floor": 5, "room_type": "Monster"},
+            "player": {"hp": 50, "max_hp": 80, "block": 0, "gold": 99, "relics": [], "potions": [], "deck": []},
+            "player_powers": [],
+            "enemies": [
+                {
+                    "index": 0,
+                    "id": "MONSTER.JAW_WORM",
+                    "hp": 17,
+                    "max_hp": 42,
+                    "block": 0,
+                    "intents": [{"type": "Attack", "damage": 12, "hits": 1, "total_damage": 12}],
+                    "powers": [],
+                }
+            ],
+            "hand": [
+                {
+                    "index": 0,
+                    "id": "CARD.STRIKE_IRONCLAD",
+                    "cost": 1,
+                    "type": "Attack",
+                    "rarity": "Basic",
+                    "can_play": True,
+                    "target_type": "AnyEnemy",
+                    "stats": {"damage": 6},
+                },
+                {
+                    "index": 1,
+                    "id": "CARD.BASH",
+                    "cost": 2,
+                    "type": "Attack",
+                    "rarity": "Basic",
+                    "can_play": True,
+                    "target_type": "AnyEnemy",
+                    "stats": {"damage": 8, "vulnerable": 2},
+                },
+                {
+                    "index": 2,
+                    "id": "CARD.SHRUG_IT_OFF",
+                    "cost": 1,
+                    "type": "Skill",
+                    "rarity": "Common",
+                    "can_play": True,
+                    "target_type": "Self",
+                    "stats": {"block": 8, "cards": 1},
+                },
+            ],
+            "draw_pile": draw_pile,
+            "discard_pile": [],
+            "exhaust_pile": [],
+        }
+
+    pile_a = [
+        {"id": "CARD.STRIKE_IRONCLAD", "upgraded": False, "cost": 1, "type": "Attack"},
+        {"id": "CARD.DEFEND_IRONCLAD", "upgraded": False, "cost": 1, "type": "Skill"},
+        {"id": "CARD.BLUDGEON", "upgraded": True, "cost": 3, "type": "Attack"},
+    ]
+    pile_b = list(reversed(pile_a))
+
+    res_a = run_v7_combat_beam_search(_make_state(pile_a), meta, vocab, seed=7)
+    res_b = run_v7_combat_beam_search(_make_state(pile_b), meta, vocab, seed=7)
+
+    # Bash(8 dmg + Vuln) -> Strike(floor(6*1.5)=9 dmg) = 17 exact lethal! Strike->Bash only deals 14!
+    assert res_a.found_lethal is True, f"Missed Bash->Strike exact lethal: {res_a}"
+    assert res_a.best_cmd == "play_card" and res_a.best_args is not None and res_a.best_args["card_index"] == 1
+    # Strict No-SL invariance: reversed draw_pile order MUST produce identical score & distribution!
+    assert res_a.best_action_idx == res_b.best_action_idx
+    assert abs(res_a.best_score - res_b.best_score) < 1e-9
+    assert all(abs(x - y) < 1e-9 for x, y in zip(res_a.improved_probs, res_b.improved_probs))
+    assert abs(sum(res_a.improved_probs) - 1.0) < 1e-6
+    print(
+        f"[PASS] test_v7_combat_beam_search_lethal_and_nosl_invariance | "
+        f"lethal=True first=BASH nodes={res_a.nodes_expanded} draw_order_invariant=True"
+    )
+
+
 if __name__ == "__main__":
     test_v7_architecture_shapes_and_scale()
     test_v7_strict_gradient_isolation()
     test_decoupled_gae_math_and_credit_assignment()
     test_v6_to_v7_distillation_and_checkpoint_roundtrip()
     test_combat_snapshot_bank_stratification_and_archive()
+    test_v7_combat_beam_search_lethal_and_nosl_invariance()
     print("ALL BRAIN V7 UNIT TESTS PASSED!")
