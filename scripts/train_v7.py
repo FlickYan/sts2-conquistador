@@ -37,6 +37,9 @@ def main() -> int:
     ap.add_argument("--fdr-ratio", type=float, default=0.25)
     ap.add_argument("--combat-target-ent", type=float, default=0.34)
     ap.add_argument("--combat-ent-weight", type=float, default=0.025)
+    ap.add_argument("--ppo-epochs", type=int, default=2)
+    ap.add_argument("--ema-decay", type=float, default=0.996)
+    ap.add_argument("--optimizer", choices=("muon", "adamw"), default="muon")
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
@@ -71,6 +74,9 @@ def main() -> int:
         fdr_ratio=args.fdr_ratio,
         combat_target_ent=args.combat_target_ent,
         combat_ent_weight=args.combat_ent_weight,
+        ppo_epochs=args.ppo_epochs,
+        ema_decay=args.ema_decay,
+        optimizer_type=args.optimizer,
         run_tag=args.run_tag,
         hf_repo=args.hf_repo,
         hf_token=args.hf_token,

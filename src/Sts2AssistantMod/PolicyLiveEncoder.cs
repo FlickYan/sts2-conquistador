@@ -135,10 +135,102 @@ public static class PolicyLiveEncoder
         bool hasPaperPhrog = (player.Relics ?? Enumerable.Empty<RelicModel>())
             .Any(r => r != null && r.Id.ToString().Contains("PAPER_PHROG", StringComparison.OrdinalIgnoreCase));
 
+        // v8 Engine-Computed Public Combat Consequences (1:1 parity with python/sts2_ai/entity_obs.py act_v5[5..11])
+        int maxHp = Math.Max(1, player.Creature?.MaxHp ?? 80);
+        bool hasIntang = GetPowerAmt(player.Creature?.Powers, "INTANGIBLE") > 0;
+        int bufCnt = (int)GetPowerAmt(player.Creature?.Powers, "BUFFER");
+        float eotBlkBase = GetPowerAmt(player.Creature?.Powers, "METALLICIZE") + GetPowerAmt(player.Creature?.Powers, "PLATING");
+        bool hasOrich = (player.Relics ?? Enumerable.Empty<RelicModel>())
+            .Any(r => r != null && r.Id.ToString().Contains("ORICHALCUM", StringComparison.OrdinalIgnoreCase));
+
+        var aliveEnemies = enemies.Where(e => e.CurrentHp > 0).ToList();
+        int nAlive = aliveEnemies.Count;
+        var enemyIncHits = new Dictionary<Creature, List<float>>(nAlive);
         float totInc = 0f;
-        foreach (var e in enemies.Take(MaxEnemies))
-            totInc += GetEnemyIntentVals(e, playerCreatures).Damage;
+        foreach (var e in aliveEnemies)
+        {
+            var iv = GetEnemyIntentVals(e, playerCreatures);
+            if (enemies.IndexOf(e) < MaxEnemies) totInc += iv.Damage;
+            var hList = new List<float>();
+            if (iv.Damage > 0f)
+            {
+                int hc = 1;
+                try
+                {
+                    var atkI = e.Monster?.NextMove?.Intents?.OfType<AttackIntent>().FirstOrDefault();
+                    if (atkI != null) hc = Math.Max(1, atkI.Repeats);
+                }
+                catch { }
+                float perHit = iv.Damage / hc;
+                for (int hi = 0; hi < hc; hi++) hList.Add(hasIntang ? 1f : perHit);
+            }
+            enemyIncHits[e] = hList;
+        }
         float unblkInc = Math.Max(0f, totInc - pBlk);
+
+        float handEotBlkable = 0f, handEotUnblk = 0f;
+        foreach (var hc in hand)
+        {
+            string hcid = hc.Id.ToString().ToUpperInvariant();
+            if (hcid.Contains("BURN")) handEotBlkable += hasIntang ? 1f : (hc.IsUpgraded ? 4f : 2f);
+            else if (hcid.Contains("DECAY")) handEotBlkable += hasIntang ? 1f : 2f;
+            else if (hcid.Contains("REGRET")) handEotUnblk += hand.Count;
+        }
+
+        float SimEotLoss(float extraBlk, HashSet<Creature>? killed, string remCid = "")
+        {
+            float curB = pBlk + extraBlk;
+            float eotB = eotBlkBase + (hasOrich && curB <= 0f ? 6f : 0f);
+            float remB = curB + eotB;
+            int remBuf = bufCnt;
+            float loss = 0f;
+            float hb = handEotBlkable, hu = handEotUnblk;
+            if (!string.IsNullOrEmpty(remCid))
+            {
+                if (remCid.Contains("BURN")) hb = Math.Max(0f, hb - (hasIntang ? 1f : 2f));
+                else if (remCid.Contains("DECAY")) hb = Math.Max(0f, hb - (hasIntang ? 1f : 2f));
+                else if (remCid.Contains("REGRET")) hu = Math.Max(0f, hu - hand.Count);
+            }
+            if (hb > 0f)
+            {
+                float used = Math.Min(remB, hb);
+                remB -= used;
+                float unb = hb - used;
+                if (unb > 0f) { if (remBuf > 0) remBuf--; else loss += unb; }
+            }
+            if (hu > 0f)
+            {
+                if (remBuf > 0) remBuf--; else loss += hu;
+            }
+            foreach (var kv in enemyIncHits)
+            {
+                if (killed != null && killed.Contains(kv.Key)) continue;
+                foreach (var hd in kv.Value)
+                {
+                    float used = Math.Min(remB, hd);
+                    remB -= used;
+                    float unb = hd - used;
+                    if (unb > 0f) { if (remBuf > 0) remBuf--; else loss += unb; }
+                }
+            }
+            return loss;
+        }
+
+        float eotLossNow = SimEotLoss(0f, null);
+
+        void FillCombatConseq(float[] v5, float extraBlk, HashSet<Creature>? killed, float hpAfter, string remCid = "")
+        {
+            float eotAfter = SimEotLoss(extraBlk, killed, remCid);
+            float hpSaved = Math.Clamp((eotLossNow - eotAfter) / 30f, -1f, 1f);
+            int kCnt = killed?.Count ?? 0;
+            v5[5] = Math.Min(eotLossNow, 40f) / 40f;
+            v5[6] = Math.Min(eotAfter, 40f) / 40f;
+            v5[7] = hpSaved;
+            v5[8] = hpAfter > eotAfter ? 1f : 0f;
+            v5[9] = (hp <= eotLossNow && hpAfter > eotAfter) ? 1f : 0f;
+            v5[10] = nAlive > 0 ? kCnt / (float)nAlive : 0f;
+            v5[11] = (nAlive > 0 && kCnt >= nAlive) ? 1f : 0f;
+        }
 
         bool hasPlayable = false;
         foreach (var c in hand)
@@ -147,6 +239,8 @@ public static class PolicyLiveEncoder
         }
 
         // Action 0: end_turn
+        var etActV5 = new float[12];
+        FillCombatConseq(etActV5, 0f, null, hp);
         obs.Actions.Add(new V4ActionToken
         {
             ActType = V4VocabConst.ActEndTurn,
@@ -158,6 +252,7 @@ public static class PolicyLiveEncoder
                 hasPlayable ? 1f : 0f,
                 Math.Min(unblkInc, 60f) / 60f,
                 unblkInc >= hp ? 1f : 0f),
+            ActV5 = etActV5,
             Label = "结束回合",
             SubTag = "end_turn",
         });
@@ -205,6 +300,10 @@ public static class PolicyLiveEncoder
                     float incD = GetEnemyIntentVals(e, playerCreatures).Damage;
                     float kill = edmg >= (ehp + eblk) && edmg > 0f ? 1f : 0f;
 
+                    var tgtActV5 = (float[])cardActV5.Clone();
+                    HashSet<Creature>? tgtKilled = kill > 0.5f ? new HashSet<Creature> { e } : null;
+                    FillCombatConseq(tgtActV5, liveBlk, tgtKilled, hp, c.Id.ToString().ToUpperInvariant());
+
                     string eName = SafeMonsterTitle(e);
                     string targetPart = enemies.Count > 1 ? $" → {eName}" : "";
                     obs.Actions.Add(new V4ActionToken
@@ -230,7 +329,7 @@ public static class PolicyLiveEncoder
                             Math.Min(ehp + eblk, 200f) / 200f,
                             Math.Min(incD, 60f) / 60f,
                             eVuln ? 1f : 0f),
-                        ActV5 = cardActV5,
+                        ActV5 = tgtActV5,
                         Label = $"{cTitle}{targetPart}",
                         SubTag = kill > 0.5f ? $"{cost}费·斩杀" : $"{cost}费",
                         Payload = c,
@@ -241,6 +340,18 @@ public static class PolicyLiveEncoder
             {
                 float liveDmg = baseSingleDmg > 0f ? Math.Max(0f, baseSingleDmg + pStr) * hits : 0f;
                 if (pWeak) liveDmg *= 0.75f;
+                var selfActV5 = (float[])cardActV5.Clone();
+                HashSet<Creature>? aoeKilled = null;
+                if (c.TargetType == TargetType.AllEnemies && liveDmg > 0f)
+                {
+                    foreach (var ae in aliveEnemies)
+                    {
+                        bool aeVuln = GetPowerAmt(ae.Powers, "VULNERABLE") > 0;
+                        float admg = liveDmg * (aeVuln ? (hasPaperPhrog ? 1.75f : 1.5f) : 1f);
+                        if (admg >= ae.CurrentHp + ae.Block) (aoeKilled ??= new HashSet<Creature>()).Add(ae);
+                    }
+                }
+                FillCombatConseq(selfActV5, liveBlk, aoeKilled, hp, c.Id.ToString().ToUpperInvariant());
                 obs.Actions.Add(new V4ActionToken
                 {
                     ActType = V4VocabConst.ActPlayCard,
@@ -260,7 +371,7 @@ public static class PolicyLiveEncoder
                         weak ? 1f : 0f,
                         exh ? 1f : 0f,
                         c.IsUpgraded ? 1f : 0f),
-                    ActV5 = cardActV5,
+                    ActV5 = selfActV5,
                     Label = cTitle,
                     SubTag = $"{cost}费",
                     Payload = c,
@@ -279,6 +390,12 @@ public static class PolicyLiveEncoder
 
             int pidIdx = engine.Vocab.PotionId(pidStr);
             string pName = SafePotionTitle(pot);
+            float potHpAfter = hp;
+            if (prof.HealPctOrFlat > 0f)
+            {
+                float hAmt = prof.HealPctOrFlat <= 1f ? prof.HealPctOrFlat * maxHp : prof.HealPctOrFlat;
+                potHpAfter = Math.Min(maxHp, hp + hAmt);
+            }
             if (prof.TargetType == "AnyEnemy")
             {
                 foreach (var e in enemies.Take(MaxEnemies))
@@ -288,6 +405,9 @@ public static class PolicyLiveEncoder
                     float emax = Math.Max(1f, e.MaxHp);
                     float eblk = e.Block;
                     float kill = prof.Damage >= (ehp + eblk) && prof.Damage > 0 ? 1f : 0f;
+                    var potActV5 = new float[12];
+                    HashSet<Creature>? pKilled = kill > 0.5f ? new HashSet<Creature> { e } : null;
+                    FillCombatConseq(potActV5, prof.Block, pKilled, potHpAfter);
                     string tgt = enemies.Count > 1 ? $" → {SafeMonsterTitle(e)}" : "";
                     obs.Actions.Add(new V4ActionToken
                     {
@@ -306,6 +426,7 @@ public static class PolicyLiveEncoder
                             Math.Min(prof.UtilityCombatValue, 85f) / 85f,
                             kill,
                             ehp / emax),
+                        ActV5 = potActV5,
                         Label = $"[药水] {pName}{tgt}",
                         SubTag = "potion",
                         Payload = pot,
@@ -314,6 +435,14 @@ public static class PolicyLiveEncoder
             }
             else
             {
+                var potActV5 = new float[12];
+                HashSet<Creature>? pAoeKilled = null;
+                if (prof.IsAoeDamage && prof.Damage > 0)
+                {
+                    foreach (var ae in aliveEnemies)
+                        if (prof.Damage >= ae.CurrentHp + ae.Block) (pAoeKilled ??= new HashSet<Creature>()).Add(ae);
+                }
+                FillCombatConseq(potActV5, prof.Block, pAoeKilled, potHpAfter);
                 obs.Actions.Add(new V4ActionToken
                 {
                     ActType = V4VocabConst.ActUsePotion,
@@ -329,6 +458,7 @@ public static class PolicyLiveEncoder
                         Math.Min(prof.Energy, 3f) / 3f,
                         Math.Min(prof.Draw, 5f) / 5f,
                         Math.Min(prof.UtilityCombatValue, 85f) / 85f),
+                    ActV5 = potActV5,
                     Label = $"[药水] {pName}",
                     SubTag = "potion",
                     Payload = pot,

@@ -103,7 +103,7 @@ class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
-        "in_combat_prev", "combat_seq", "last_saved_floor", "latest_save_json", "tmp_save",
+        "in_combat_prev", "combat_seq", "a10_boss1_rewarded", "last_saved_floor", "latest_save_json", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
         "tel",
     )
@@ -124,6 +124,7 @@ class _WorkerSlot:
         self.prev_room_type = "Monster"
         self.in_combat_prev = False
         self.combat_seq = 0
+        self.a10_boss1_rewarded = False
         self.last_saved_floor = -1
         self.latest_save_json: str | None = None
         self.tmp_save = Path(tempfile.gettempdir()) / f"sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json"
@@ -259,6 +260,18 @@ def _worker_main(
                     sl.in_combat_prev = True
                     sl.prev_room_type = cur_room
                 elif sl.in_combat_prev:
+                    # v8 A10 Double-Boss Bridge Reward (inspired by AlphaDefect):
+                    # Defeating A10 Act-3 Boss #1 and surviving to fight Boss #2 earns +2.5 milestone credit!
+                    if (
+                        sl.ascension >= 10
+                        and cur_act >= 3
+                        and sl.prev_room_type == "Boss"
+                        and not sl.a10_boss1_rewarded
+                        and dec != "game_over"
+                        and sl.ep_steps
+                    ):
+                        sl.ep_steps[-1]["r"] += 2.50
+                        sl.a10_boss1_rewarded = True
                     sl.in_combat_prev = False
 
                 if sl.state.get("map") and (sl.act_map is None or cur_act != sl.act_map_act):
@@ -314,6 +327,7 @@ def _worker_main(
         sl.prev_room_type = "Monster"
         sl.in_combat_prev = False
         sl.combat_seq = 0
+        sl.a10_boss1_rewarded = False
         sl.last_saved_floor = -1
         sl.latest_save_json = None
         sl.restarted_fdr = False
@@ -469,8 +483,8 @@ def _worker_main(
                                 dones=dones_list,
                                 v_macro=v_mac_list,
                                 w_combat=w_cmb_list,
-                                gamma_macro=0.995,
-                                lam_macro=0.97,
+                                gamma_macro=1.0,
+                                lam_macro=0.96,
                                 gamma_combat=0.996,
                                 lam_combat=0.95,
                             )
@@ -717,12 +731,20 @@ class MultiProcSts2Pool:
         last_log = t0
 
         while active_conns:
-            # Wait for at least 1 worker, then immediately grab any other ready workers for larger GPU batch!
+            # Wait for at least 1 worker, then coalesce up to half the active workers (<=3ms)
+            # so GPU inference runs large saturated batches (B=24..64) instead of tiny B=3 launches!
             ready = list(wait(active_conns))
-            # Tiny 0.5ms coalesce window to batch multiple workers into a single GPU kernel launch
-            if len(ready) < len(active_conns):
-                extra = wait([c for c in active_conns if c not in ready], timeout=0.0008)
-                ready.extend(extra)
+            target_ready = max(2, (len(active_conns) + 1) // 2)
+            if len(ready) < target_ready:
+                t_coal = time.perf_counter() + 0.003
+                while len(ready) < target_ready:
+                    rem_t = t_coal - time.perf_counter()
+                    if rem_t <= 0.0:
+                        break
+                    extra = wait([c for c in active_conns if c not in ready], timeout=rem_t)
+                    if not extra:
+                        break
+                    ready.extend(extra)
 
             pending_obs_conns: list[Connection] = []
             pending_obs_dicts: list[dict[str, Any]] = []

@@ -1243,8 +1243,12 @@ public class RunSimulator
             var idx = Convert.ToInt32(args["card_index"]);
             Log($"Resolving event card reward: index {idx}");
             _cardSelector.ResolveReward(idx);
-            Thread.Sleep(50);
-            _syncCtx.Pump();
+            for (int w = 0; w < 20; w++)
+            {
+                _syncCtx.Pump();
+                if (!(_cardSelector.HasPending || _cardSelector.HasPendingReward)) break;
+                AdaptiveYield(w);
+            }
             WaitForActionExecutor();
             return DetectDecisionPoint();
         }
@@ -1284,8 +1288,12 @@ public class RunSimulator
         {
             Log("Skipping event card reward");
             _cardSelector.SkipReward();
-            Thread.Sleep(50);
-            _syncCtx.Pump();
+            for (int w = 0; w < 20; w++)
+            {
+                _syncCtx.Pump();
+                if (!(_cardSelector.HasPending || _cardSelector.HasPendingReward)) break;
+                AdaptiveYield(w);
+            }
             WaitForActionExecutor();
             return DetectDecisionPoint();
         }
@@ -1350,7 +1358,7 @@ public class RunSimulator
                     if (_cardSelector.HasPending || _cardSelector.HasPendingReward || _pendingBundles != null)
                         return DetectDecisionPoint();
                     if (task.IsCompleted) break;
-                    Thread.Sleep(5);
+                    AdaptiveYield(i);
                 }
                 if (!task.IsCompleted) task.Wait(2000);
                 _syncCtx.Pump();
@@ -2089,9 +2097,9 @@ public class RunSimulator
             for (int i = 0; i < 20; i++)
             {
                 _syncCtx.Pump();
-                Thread.Sleep(5);
                 if (IsPlayPhase()) return CombatPlayState(player);
                 if (!CombatManager.Instance.IsInProgress) return DetectPostCombatState(player, combatRoom);
+                AdaptiveYield(i);
             }
             return CombatPlayState(player);
         }
@@ -2268,13 +2276,16 @@ public class RunSimulator
             }
             catch { }
 
-            // Per-target resolved damage for attack cards: the scalar `stats` above use the
-            // card's CurrentTarget, but a single value can't capture target-specific modifiers
-            // (Vulnerable #60, Slow #77) or conditional hit counts (Dismantle #78, X-cost
-            // Whirlwind #82). Re-run the preview per enemy via MultiCreatureTargeting, the same
-            // path the game uses to draw multi-target previews, and read the resolved vars.
+            // Use CurrentStarCost (combat-modified) for UI/can_play; BaseStarCost ignores temporary reductions.
+            var starCost = c.CurrentStarCost;
+            var canPlayCard = c.CanPlay(out _, out _);
+            if (starCost > 0 && pcs != null && pcs.Stars < starCost)
+                canPlayCard = false;
+
+            // Per-target resolved damage for attack cards: in CompactMode skip unplayable cards
+            // (Python/Mod never builds play_card candidates for unplayable cards!).
             List<Dictionary<string, object?>>? damageByTarget = null;
-            if (c.Type == CardType.Attack && aliveEnemiesForTargeting.Count > 0
+            if ((!CompactMode || canPlayCard) && c.Type == CardType.Attack && aliveEnemiesForTargeting.Count > 0
                 && (c.TargetType == TargetType.AnyEnemy || c.TargetType == TargetType.AllEnemies))
             {
                 damageByTarget = new List<Dictionary<string, object?>>();
@@ -2311,7 +2322,7 @@ public class RunSimulator
                         var row = new Dictionary<string, object?>
                         {
                             ["target_index"] = ti,
-                            ["name"] = _loc.Monster(tgt.Monster?.Id.Entry ?? "UNKNOWN"),
+                            ["name"] = CompactMode ? null : _loc.Monster(tgt.Monster?.Id.Entry ?? "UNKNOWN"),
                         };
                         if (perHit != null) row["damage"] = perHit;
                         if (repeat > 1)
@@ -2326,18 +2337,16 @@ public class RunSimulator
                 }
             }
 
-            // Use CurrentStarCost (combat-modified) for UI/can_play; BaseStarCost ignores temporary reductions.
-            var starCost = c.CurrentStarCost;
             var cardInfo = new Dictionary<string, object?>
             {
                 ["index"] = i,
                 ["id"] = c.Id.ToString(),
-                ["name"] = _loc.Card(c.Id.Entry),
+                ["name"] = CompactMode ? null : _loc.Card(c.Id.Entry),
                 ["cost"] = c.EnergyCost?.GetResolved() ?? 0,
                 ["type"] = c.Type.ToString(),
                 ["rarity"] = c.Rarity.ToString(),
                 ["upgraded"] = c.IsUpgraded,
-                ["can_play"] = c.CanPlay(out _, out _),
+                ["can_play"] = canPlayCard,
                 ["target_type"] = c.TargetType.ToString(),
                 ["stats"] = stats.Count > 0 ? stats : null,
                 ["description"] = CompactMode ? null : _loc.Bilingual("cards", c.Id.Entry + ".description"),
@@ -2345,9 +2354,6 @@ public class RunSimulator
             if (starCost > 0)
             {
                 cardInfo["star_cost"] = starCost;
-                // BUG-007: Override can_play for star-cost cards when player lacks stars
-                if (pcs != null && pcs.Stars < starCost)
-                    cardInfo["can_play"] = false;
             }
             var kws = c.Keywords?.Where(k => k != CardKeyword.None).Select(k => k.ToString()).ToList();
             if (kws?.Count > 0) cardInfo["keywords"] = kws;
@@ -2417,7 +2423,7 @@ public class RunSimulator
                 var ePowers = e.Powers?.Select(pw => new Dictionary<string, object?>
                 {
                     ["id"] = pw.Id.ToString(),
-                    ["name"] = _loc.Power(pw.Id.Entry),
+                    ["name"] = CompactMode ? null : _loc.Power(pw.Id.Entry),
                     ["description"] = CompactMode ? null : _loc.Bilingual("powers", pw.Id.Entry + ".description"),
                     ["amount"] = pw.Amount,
                 }).ToList();
@@ -2426,7 +2432,7 @@ public class RunSimulator
                 {
                     ["index"] = i,
                     ["id"] = e.Monster?.Id.ToString() ?? "MONSTER.UNKNOWN",
-                    ["name"] = _loc.Monster(e.Monster?.Id.Entry ?? "UNKNOWN"),
+                    ["name"] = CompactMode ? null : _loc.Monster(e.Monster?.Id.Entry ?? "UNKNOWN"),
                     ["hp"] = e.CurrentHp,
                     ["max_hp"] = e.MaxHp,
                     ["block"] = e.Block,
@@ -2440,7 +2446,7 @@ public class RunSimulator
         var playerPowers = player.Creature?.Powers?.Select(pw => new Dictionary<string, object?>
         {
             ["id"] = pw.Id.ToString(),
-            ["name"] = _loc.Power(pw.Id.Entry),
+            ["name"] = CompactMode ? null : _loc.Power(pw.Id.Entry),
             ["description"] = CompactMode ? null : _loc.Bilingual("powers", pw.Id.Entry + ".description"),
             ["amount"] = pw.Amount,
         }).ToList();
@@ -3507,6 +3513,10 @@ public class RunSimulator
         // Patch TalkCmd.Play to a no-op (issue #64). Monster speech-bubble VFX during
         // moves (e.g. BygoneEffigy.WakeMove) NRE in headless and break the enemy turn.
         PatchTalkCmd();
+
+        // Install 100% result-neutral performance patches (CombatState list cache,
+        // MapPathPruning fast-dedup, StringHelper.Slugify cache, simulator-thread Task.Delay).
+        PerfPatches.Install();
 
         // Initialize localization system (needed for events, cards, etc.)
         InitLocManager();

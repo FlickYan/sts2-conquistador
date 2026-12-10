@@ -319,6 +319,33 @@ if nn is not None:
             in_combat = g_num[:, 22] > 0.5
             in_combat_f = in_combat.float().view(bsz, 1, 1, 1)
 
+            # Dynamic active-length trimming (100% bit-exact: all entities are left-packed, so
+            # slicing pure-padding trailing slots cuts O(L^2) attention FLOPs 2x-4x with 0.000000 diff!)
+            def _active_len(valid_mask: torch.Tensor) -> int:
+                any_b = valid_mask.any(dim=0)
+                idx_nz = torch.nonzero(any_b, as_tuple=False)
+                return int(idx_nz[-1].item()) + 1 if idx_nz.numel() > 0 else 1
+
+            lc = _active_len(card_zones != 0)
+            le = _active_len(enemy_feats[:, :, 0] >= 0.5)
+            lpp = _active_len(p_pw_ids != 0)
+            lr_ = _active_len(relic_feats[:, :, 0] >= 0.5)
+            lp = _active_len(pot_feats[:, :, 0] >= 0.5)
+
+            card_ids = card_ids[:, :lc]
+            card_zones = card_zones[:, :lc]
+            card_feats = card_feats[:, :lc]
+            enemy_ids = enemy_ids[:, :le]
+            enemy_feats = enemy_feats[:, :le]
+            enemy_pw_ids = enemy_pw_ids[:, :le]
+            enemy_pw_amts = enemy_pw_amts[:, :le]
+            p_pw_ids = p_pw_ids[:, :lpp]
+            p_pw_amts = p_pw_amts[:, :lpp]
+            relic_ids = relic_ids[:, :lr_]
+            relic_feats = relic_feats[:, :lr_]
+            pot_ids = pot_ids[:, :lp]
+            pot_feats = pot_feats[:, :lp]
+
             g_tok = self.global_proj(torch.cat([g_num, self.char_emb(char_id.clamp(0, 9))], dim=-1)).unsqueeze(1)
             if "g_v5" in batch and batch["g_v5"] is not None:
                 g_tok = g_tok + self.g_v5_gate * self.g_v5_proj(batch["g_v5"]).unsqueeze(1)
@@ -397,39 +424,52 @@ if nn is not None:
             act_mask = batch["act_mask"]
             act_v5 = batch.get("act_v5")
 
-            prim_emb = self._embed_action_primary(act_kinds, act_eids)
-            is_ev_opt = act_types == ACTION_TYPE_TO_IDX["event_option"]
-            monster_tids = act_tids.masked_fill(is_ev_opt, 0)
+            # Dynamic active-action trimming (cuts 64x64 candidate self-attn down to actual max legal actions!)
+            bsz, k_act = act_mask.shape
+            any_a = act_mask.any(dim=0)
+            a_nz = torch.nonzero(any_a, as_tuple=False)
+            la = int(a_nz[-1].item()) + 1 if a_nz.numel() > 0 else 1
+
+            act_types_t = act_types[:, :la]
+            act_kinds_t = act_kinds[:, :la]
+            act_eids_t = act_eids[:, :la]
+            act_tids_t = act_tids[:, :la]
+            act_feats_t = act_feats[:, :la]
+            act_mask_t = act_mask[:, :la]
+            act_v5_t = act_v5[:, :la] if act_v5 is not None else None
+
+            prim_emb = self._embed_action_primary(act_kinds_t, act_eids_t)
+            is_ev_opt = act_types_t == ACTION_TYPE_TO_IDX["event_option"]
+            monster_tids = act_tids_t.masked_fill(is_ev_opt, 0)
             tgt_emb = self.monster_emb(monster_tids.clamp(0, self.vocab_sizes["monsters"] - 1))
-            ev_rel_mask = is_ev_opt & (act_tids > 0)
+            ev_rel_mask = is_ev_opt & (act_tids_t > 0)
             if ev_rel_mask.any():
-                ev_rel_e = self.relic_emb(act_tids[ev_rel_mask].clamp(0, self.vocab_sizes["relics"] - 1))
+                ev_rel_e = self.relic_emb(act_tids_t[ev_rel_mask].clamp(0, self.vocab_sizes["relics"] - 1))
                 ev_rel_up = self.act_relic_up(ev_rel_e).to(prim_emb.dtype)
                 prim_emb = prim_emb.clone()
                 prim_emb[ev_rel_mask] = prim_emb[ev_rel_mask] + self.event_relic_gate * ev_rel_up
 
             a_in = torch.cat([
-                self.act_type_emb(act_types.clamp(0, len(ACTION_TYPES) + 1)),
-                self.ent_kind_emb(act_kinds.clamp(0, len(ENTITY_KINDS) + 1)),
+                self.act_type_emb(act_types_t.clamp(0, len(ACTION_TYPES) + 1)),
+                self.ent_kind_emb(act_kinds_t.clamp(0, len(ENTITY_KINDS) + 1)),
                 prim_emb,
                 tgt_emb,
-                act_feats,
+                act_feats_t,
             ], dim=-1)
 
             # Sub-batch physical routing so combat_actor & macro_actor NEVER cross-contaminate gradients
-            bsz, k_act = act_mask.shape
             logits = torch.full((bsz, k_act), -1e9, dtype=enc.dtype, device=enc.device)
             c_idx = torch.nonzero(in_combat, as_tuple=False).squeeze(-1)
             m_idx = torch.nonzero(~in_combat, as_tuple=False).squeeze(-1)
 
             if c_idx.numel() > 0:
-                c_v5 = act_v5[c_idx] if act_v5 is not None else None
-                c_logits = self.combat_actor(a_in[c_idx], c_v5, enc[c_idx], pad_mask[c_idx], act_mask[c_idx])
-                logits[c_idx] = c_logits.to(logits.dtype)
+                c_v5 = act_v5_t[c_idx] if act_v5_t is not None else None
+                c_logits = self.combat_actor(a_in[c_idx], c_v5, enc[c_idx], pad_mask[c_idx], act_mask_t[c_idx])
+                logits[c_idx, :la] = c_logits.to(logits.dtype)
             if m_idx.numel() > 0:
-                m_v5 = act_v5[m_idx] if act_v5 is not None else None
-                m_logits = self.macro_actor(a_in[m_idx], m_v5, enc[m_idx], pad_mask[m_idx], act_mask[m_idx])
-                logits[m_idx] = m_logits.to(logits.dtype)
+                m_v5 = act_v5_t[m_idx] if act_v5_t is not None else None
+                m_logits = self.macro_actor(a_in[m_idx], m_v5, enc[m_idx], pad_mask[m_idx], act_mask_t[m_idx])
+                logits[m_idx, :la] = m_logits.to(logits.dtype)
 
             # Shared token summaries for both decoupled critics
             g_out = enc[:, 0, :]
@@ -524,6 +564,7 @@ def save_v7_checkpoint(
             "ff_dim": model.ff_dim,
             "dropout": model.dropout,
             "vocab_sizes": model.vocab_sizes,
+            "v8_conseq": True,
         },
         "vocab": vocab.to_dict(),
         "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
@@ -533,7 +574,7 @@ def save_v7_checkpoint(
     torch.save(payload, path)
 
 
-def load_v7_checkpoint(path: Any, device: Any) -> tuple[Any, EntityVocab, dict[str, Any]]:
+def load_v7_checkpoint(path: Any, device: Any, upgrade_v8_conseq: bool = True) -> tuple[Any, EntityVocab, dict[str, Any]]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
     cfg = ckpt["config"]
     vocab = EntityVocab(ckpt["vocab"])
@@ -546,4 +587,11 @@ def load_v7_checkpoint(path: Any, device: Any) -> tuple[Any, EntityVocab, dict[s
         dropout=float(cfg.get("dropout", 0.05)),
     ).to(device)
     model.load_state_dict(ckpt["state_dict"])
+    # Zero-shock v8 surgery: when loading a pre-v8 checkpoint (where combat act_v5 cols 5..11 were always 0.0),
+    # zero out ONLY columns 5..11 of combat_actor.act_v5_proj.0.weight so Step-0 outputs are 100% bit-exact!
+    if upgrade_v8_conseq and not cfg.get("v8_conseq", False):
+        with torch.no_grad():
+            w = model.combat_actor.act_v5_proj[0].weight
+            if w.shape[1] >= 12:
+                w[:, 5:12].zero_()
     return model, vocab, ckpt

@@ -36,6 +36,7 @@ from .hf_sync import (
 )
 from .metadata import GameMetadata
 from .mp_pool import MultiProcSts2Pool
+from .muon import MuonOptimizer, select_muon_params
 from .ppo_trainer import (
     FLOAT_KEYS,
     LONG_KEYS,
@@ -156,19 +157,20 @@ def v7_gpu_ppo_update(
     device: Any,
     use_bf16: bool = True,
     lr: float = 1.6e-5,
-    epochs: int = 3,
+    epochs: int = 2,
     batch_size: int = 512,
     clip_eps: float = 0.16,
     target_kl: float = 0.025,
     ent_coef: float = 0.014,
-    combat_target_ent: float = 0.42,
-    combat_ent_weight: float = 0.012,
+    combat_target_ent: float = 0.34,
+    combat_ent_weight: float = 0.025,
     kl_coef: float = 0.04,
     ema_model: Sts2UnifiedEntityAgentV7 | None = None,
-    ema_decay: float = 0.992,
+    ema_decay: float = 0.996,
     sil_buf: EliteSilBuffer | None = None,
     sil_weight: float = 0.10,
     rem_teach_coef: float = 0.0,
+    optimizer_type: str = "adamw",
 ) -> dict[str, Any]:
     """Decoupled Combat/Macro GPU PPO update with VRAM staging & float32 mask-safe ref_logits."""
     t0 = time.perf_counter()
@@ -240,10 +242,21 @@ def v7_gpu_ppo_update(
             sil_ref_logits_all = torch.cat(s_ref_chunks, dim=0)
 
     model.train()
+    muon_opt: MuonOptimizer | None = None
+    if optimizer_type == "muon":
+        muon_items = select_muon_params(model)
+        if muon_items:
+            muon_opt = MuonOptimizer(muon_items, lr=lr, momentum=0.95, nesterov=True, ns_steps=5, rms=0.2, weight_decay=1e-4)
+            adam_params = [p for p in model.parameters() if p.requires_grad and id(p) not in muon_opt.param_ids]
+        else:
+            adam_params = [p for p in model.parameters() if p.requires_grad]
+    else:
+        adam_params = [p for p in model.parameters() if p.requires_grad]
+
     try:
-        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4, fused=(device.type == "cuda"))
+        opt = torch.optim.AdamW(adam_params, lr=lr, weight_decay=1e-4, fused=(device.type == "cuda"))
     except (TypeError, RuntimeError):
-        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+        opt = torch.optim.AdamW(adam_params, lr=lr, weight_decay=1e-4)
 
     huber_none = nn.SmoothL1Loss(reduction="none")
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
@@ -478,13 +491,21 @@ def v7_gpu_ppo_update(
                 )
 
             opt.zero_grad(set_to_none=True)
+            if muon_opt is not None:
+                for _n, mp, _k in muon_opt.items:
+                    mp.grad = None
             loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
-            opt.step()
-
-            if ema_params:
-                with torch.no_grad():
-                    torch._foreach_lerp_(ema_params, src_params, 1.0 - ema_decay)
+            grad_norm = nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            ok = torch.isfinite(grad_norm)
+            if muon_opt is not None:
+                muon_opt.step(ok)
+            if bool(ok.item()):
+                opt.step()
+                if ema_params:
+                    with torch.no_grad():
+                        torch._foreach_lerp_(ema_params, src_params, 1.0 - ema_decay)
+            else:
+                opt.zero_grad(set_to_none=True)
 
             with torch.no_grad():
                 acc[0] += pi_combat.detach()
@@ -554,6 +575,9 @@ def run_v7_training(
     fdr_ratio: float = 0.25,
     combat_target_ent: float = 0.34,
     combat_ent_weight: float = 0.025,
+    ppo_epochs: int = 2,
+    ema_decay: float = 0.996,
+    optimizer_type: str = "muon",
     run_tag: str = "v7_00",
     hf_repo: str | None = None,
     hf_token: str | None = None,
@@ -875,14 +899,16 @@ def run_v7_training(
                 device=device,
                 use_bf16=use_bf16,
                 lr=cur_lr,
-                epochs=3,
+                epochs=ppo_epochs,
                 batch_size=batch_size,
                 combat_target_ent=combat_target_ent,
                 combat_ent_weight=combat_ent_weight,
                 ema_model=ema_model,
+                ema_decay=ema_decay,
                 sil_buf=sil_buf,
                 sil_weight=0.10,
                 rem_teach_coef=rem_t_coef,
+                optimizer_type=optimizer_type,
             )
             print(f"[CUDA V7 PPO Iter {it}] {json.dumps(ppo_stats)}", flush=True)
 

@@ -23,6 +23,12 @@ A10_MIX = os.environ.get("STS2_A10_MIX", "0.25")
 FDR_RATIO = os.environ.get("STS2_FDR_RATIO", "0.25")
 COMBAT_TARGET_ENT = os.environ.get("STS2_COMBAT_TARGET_ENT", "0.34")
 COMBAT_ENT_WEIGHT = os.environ.get("STS2_COMBAT_ENT_WEIGHT", "0.025")
+GAMES_PER_ITER = os.environ.get("STS2_GAMES_PER_ITER", "400")
+WORKERS = os.environ.get("STS2_WORKERS", "8")
+ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "6")
+PPO_EPOCHS = os.environ.get("STS2_PPO_EPOCHS", "2")
+EMA_DECAY = os.environ.get("STS2_EMA_DECAY", "0.996")
+OPTIMIZER = os.environ.get("STS2_OPTIMIZER", "muon")
 DISTILL_GAMES = os.environ.get("STS2_DISTILL_GAMES", "450")
 DISTILL_EPOCHS = os.environ.get("STS2_DISTILL_EPOCHS", "12")
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
@@ -108,14 +114,18 @@ def main() -> None:
         "--character", CHARACTER,
         "--teacher-ckpt", TEACHER_CKPT,
         "--iters", ITERS,
+        "--games-per-iter", GAMES_PER_ITER,
         "--a10-mix", A10_MIX,
         "--fdr-ratio", FDR_RATIO,
         "--combat-target-ent", COMBAT_TARGET_ENT,
         "--combat-ent-weight", COMBAT_ENT_WEIGHT,
+        "--ppo-epochs", PPO_EPOCHS,
+        "--ema-decay", EMA_DECAY,
+        "--optimizer", OPTIMIZER,
         "--distill-games", DISTILL_GAMES,
         "--distill-epochs", DISTILL_EPOCHS,
-        "--workers", "6",
-        "--envs-per-worker", "3",
+        "--workers", WORKERS,
+        "--envs-per-worker", ENVS_PER_WORKER,
         "--batch-size", "512",
         "--hf-repo", HF_REPO,
     ]
