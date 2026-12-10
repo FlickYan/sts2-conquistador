@@ -96,6 +96,8 @@ def sync_pull_run_state(
         f"{run_tag}_state.json",
         f"{run_tag}_latest.pt",
         f"{run_tag}_best.pt",
+        f"{run_tag}_best_a10.pt",
+        f"{run_tag}_soup.pt",
         f"sprint_{run_tag}_history.jsonl",
         f"{run_tag}_sil_buffer.npz",
     ]
@@ -163,6 +165,8 @@ def sync_push_run_state(
         f"{run_tag}_state.json",
         f"{run_tag}_latest.pt",
         f"{run_tag}_best.pt",
+        f"{run_tag}_best_a10.pt",
+        f"{run_tag}_soup.pt",
         f"sprint_{run_tag}_history.jsonl",
     ]
     if include_fdr:

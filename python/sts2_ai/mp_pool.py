@@ -137,6 +137,34 @@ class _WorkerSlot:
         self.tel: dict[str, int] = {}
 
 
+def select_stratified_fdr(new_fdr_scored: list[tuple[int, int, str]], max_total: int = 24) -> list[str]:
+    """Select up to `max_total` deep-boss FDR failure saves, scaling cleanly across Pure A0, Mixed, and Pure A10."""
+    a0_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i == 0], key=lambda x: x[0], reverse=True)
+    a10_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i > 0], key=lambda x: x[0], reverse=True)
+    if not a0_fdr:
+        # Pure A10 mode: dedicate 100% of FDR slots to deep A10 failures (prefer fl>=20, fallback fl>=16, else deepest)
+        a10_vdeep = [sv for fl, sv in a10_fdr if fl >= 20]
+        a10_deep = [sv for fl, sv in a10_fdr if fl >= 16]
+        if len(a10_vdeep) >= max(8, max_total // 3):
+            return a10_vdeep[:max_total]
+        if len(a10_deep) >= max(6, max_total // 4):
+            return a10_deep[:max_total]
+        return [sv for _, sv in a10_fdr[:max_total]]
+    if not a10_fdr:
+        # Pure A0 mode: dedicate 100% of FDR slots to deep A0 failures
+        a0_deep = [sv for fl, sv in a0_fdr if fl >= 30]
+        return (a0_deep if len(a0_deep) >= 8 else [sv for _, sv in a0_fdr])[:max_total]
+
+    # Mixed A0 + A10: balanced quota with dynamic overflow so neither half wastes capacity
+    a0_deep = [sv for fl, sv in a0_fdr if fl >= 30]
+    a10_deep = [sv for fl, sv in a10_fdr if fl >= 18]
+    a0_cand = a0_deep if len(a0_deep) >= 6 else [sv for _, sv in a0_fdr]
+    a10_cand = a10_deep if len(a10_deep) >= 4 else [sv for _, sv in a10_fdr]
+    q_a10 = min(len(a10_cand), max(10, max_total - len(a0_cand)))
+    q_a0 = min(len(a0_cand), max_total - q_a10)
+    return (a0_cand[:q_a0] + a10_cand[:q_a10])[:max_total]
+
+
 def _worker_main(
     worker_id: int,
     envs_per_worker: int,
@@ -618,14 +646,7 @@ def _worker_main(
 
                 list(io_pool.map(_step_one, step_tasks))
 
-            # v7.01 Stratified Ascension-Balanced Deep-Boss FDR: preserve BOTH deep A0 (fl>=30) & deep A10 (fl>=18)!
-            a0_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i == 0], key=lambda x: x[0], reverse=True)
-            a10_fdr = sorted([(fl, sv) for asc_i, fl, sv in new_fdr_scored if asc_i > 0], key=lambda x: x[0], reverse=True)
-            a0_deep = [sv for fl, sv in a0_fdr if fl >= 30]
-            a10_deep = [sv for fl, sv in a10_fdr if fl >= 18]
-            a0_pick = (a0_deep if len(a0_deep) >= 6 else [sv for _, sv in a0_fdr])[:14]
-            a10_pick = (a10_deep if len(a10_deep) >= 4 else [sv for _, sv in a10_fdr])[:10]
-            new_fdr = (a0_pick + a10_pick)[:24]
+            new_fdr = select_stratified_fdr(new_fdr_scored, max_total=24)
             conn.send(("done", worker_id, summaries, _pack_transitions(transitions), new_fdr))
     finally:
         for sl in slots:

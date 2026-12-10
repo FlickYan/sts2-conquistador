@@ -553,6 +553,82 @@ def v7_gpu_ppo_update(
     }
 
 
+def score_eval_metrics(
+    sa0: dict[str, Any],
+    sa10: dict[str, Any],
+    a10_mix: float = 0.25,
+    is_pure_a10: bool = False,
+) -> tuple[float, float, float]:
+    """Compute `(total_score, a0_score, a10_score)` for gating.
+
+    - Pure A10 (`stage == 'a10'` or `a10_mix >= 0.99`): 100% gated on `a10_score`.
+    - Mixed (`0 < a10_mix < 0.99`): `a0_score + 0.60 * a10_score` (balanced A0+A10).
+    - Pure A0 (`a10_mix <= 0`): 100% gated on `a0_score`.
+    """
+    a0_sc = (
+        sa0["win_rate_pct"] * 100.0 + sa0["act3_pct"] * 8.0 + sa0["act2_pct"] * 1.5 + sa0["avg_floor"] * 2.0
+        if sa0 and int(sa0.get("runs", 0)) > 0
+        else 0.0
+    )
+    a10_sc = (
+        sa10["win_rate_pct"] * 120.0 + sa10["act3_pct"] * 15.0 + sa10["act2_pct"] * 3.0 + sa10["avg_floor"] * 2.0
+        if sa10 and int(sa10.get("runs", 0)) > 0
+        else 0.0
+    )
+    if is_pure_a10:
+        return a10_sc, a0_sc, a10_sc
+    total = a0_sc + (0.60 * a10_sc if a10_mix > 0.0 else 0.0)
+    return total, a0_sc, a10_sc
+
+
+def average_v7_checkpoints(
+    ckpt_paths: list[Path],
+    device: Any,
+    use_ema_if_present: bool = False,
+) -> tuple[Sts2UnifiedEntityAgentV7, EntityVocab, dict[str, Any]]:
+    """Uniformly average a list of Brain v7/v8 checkpoints (Model Soup) in FP64 with 0-NaN verification."""
+    if not ckpt_paths:
+        raise ValueError("average_v7_checkpoints requires at least one checkpoint path")
+
+    base_model, vocab, base_payload = load_v7_checkpoint(ckpt_paths[0], torch.device("cpu"))
+    base_cfg = base_payload["config"]
+    acc: dict[str, Any] = {}
+    ref_sd = base_model.state_dict()
+    if use_ema_if_present and "ema_state_dict" in base_payload:
+        ref_sd = base_payload["ema_state_dict"]
+
+    for k, v in ref_sd.items():
+        acc[k] = v.detach().to(dtype=torch.float64) if v.is_floating_point() else v.detach().clone()
+
+    for p in ckpt_paths[1:]:
+        m_i, _, pl_i = load_v7_checkpoint(p, torch.device("cpu"))
+        cfg_i = pl_i["config"]
+        for ck in ("d_model", "n_heads", "n_layers", "ff_dim", "vocab_sizes"):
+            if cfg_i.get(ck) != base_cfg.get(ck):
+                raise ValueError(f"Model Soup config mismatch on '{ck}' between {ckpt_paths[0].name} and {p.name}")
+        sd_i = pl_i["ema_state_dict"] if (use_ema_if_present and "ema_state_dict" in pl_i) else m_i.state_dict()
+        for k, v in sd_i.items():
+            if v.is_floating_point():
+                acc[k] += v.detach().to(dtype=torch.float64)
+
+    n = float(len(ckpt_paths))
+    merged_sd: dict[str, Any] = {}
+    nan_count = 0
+    for k, v in ref_sd.items():
+        if v.is_floating_point():
+            t = (acc[k] / n).to(dtype=v.dtype)
+            nan_count += int((~torch.isfinite(t)).sum().item())
+            merged_sd[k] = t
+        else:
+            merged_sd[k] = acc[k]
+    if nan_count > 0:
+        raise RuntimeError(f"Model Soup produced {nan_count} non-finite weights!")
+
+    base_model.load_state_dict(merged_sd)
+    base_model = base_model.to(device).eval()
+    return base_model, vocab, {"soup_sources": [p.name for p in ckpt_paths], "n_sources": len(ckpt_paths)}
+
+
 def run_v7_training(
     meta_path: Path,
     out_dir: Path,
@@ -568,6 +644,7 @@ def run_v7_training(
     distill_epochs: int = 12,
     eval_every: int = 4,
     eval_games: int = 150,
+    eval_a10_games: int | None = None,
     num_workers: int = 6,
     envs_per_worker: int = 3,
     batch_size: int = 512,
@@ -578,15 +655,21 @@ def run_v7_training(
     ppo_epochs: int = 2,
     ema_decay: float = 0.996,
     optimizer_type: str = "muon",
+    soup_top_k: int = 5,
     run_tag: str = "v7_00",
     hf_repo: str | None = None,
     hf_token: str | None = None,
     device_req: str = "auto",
 ) -> dict[str, Any]:
-    """Full resumable Brain v7 trainer: Phase 0 v6->v7 Distillation (or direct v7 warm-start) + Decoupled PPO + Deep-Boss FDR."""
+    """Full resumable Brain v7/v8 trainer: Distillation or warm-start + Decoupled PPO + Dual Champion + Model Soup."""
     out_dir.mkdir(parents=True, exist_ok=True)
     fdr_dir.mkdir(parents=True, exist_ok=True)
+    soup_dir = out_dir / "soup_pool"
+    soup_dir.mkdir(parents=True, exist_ok=True)
     device, use_bf16 = detect_device(device_req)
+
+    is_pure_a10 = (stage.lower() == "a10") or (a10_mix >= 0.99)
+    n_eval_a10 = int(eval_a10_games) if eval_a10_games is not None else (200 if is_pure_a10 else min(100, eval_games))
 
     meta = GameMetadata(meta_path)
     vocab = EntityVocab.from_metadata(meta)
@@ -597,6 +680,8 @@ def run_v7_training(
     state_p = out_dir / f"{run_tag}_state.json"
     latest_ckpt = out_dir / f"{run_tag}_latest.pt"
     best_ckpt = out_dir / f"{run_tag}_best.pt"
+    best_a10_ckpt = out_dir / f"{run_tag}_best_a10.pt"
+    soup_ckpt = out_dir / f"{run_tag}_soup.pt"
     hist_p = out_dir / f"sprint_{run_tag}_history.jsonl"
     sil_buf = EliteSilBuffer(out_dir / f"{run_tag}_sil_buffer.npz", max_steps=28000)
 
@@ -619,10 +704,8 @@ def run_v7_training(
             return [int(x) for x in packed_out[0]], packed_out[1], packed_out[2]
         return _fn
 
-    def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> float:
-        a0_sc = sa0["win_rate_pct"] * 100.0 + sa0["act3_pct"] * 8.0 + sa0["act2_pct"] * 1.5 + sa0["avg_floor"] * 2.0
-        a10_sc = sa10["win_rate_pct"] * 120.0 + sa10["act3_pct"] * 15.0 + sa10["act2_pct"] * 3.0 + sa10["avg_floor"] * 2.0
-        return a0_sc + (0.35 * a10_sc if a10_mix > 0.0 else 0.0)
+    def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> tuple[float, float, float]:
+        return score_eval_metrics(sa0, sa10, a10_mix=a10_mix, is_pure_a10=is_pure_a10)
 
     def _load_fdr_saves(limit: int = 160) -> list[str]:
         out: list[str] = []
@@ -639,21 +722,50 @@ def run_v7_training(
             (fdr_dir / f"fdr_{slot:04d}.json").write_text(sv, encoding="utf-8")
 
     eval_jobs = (
-        [(f"heldout_a0_{i + 1:04d}", 0) for i in range(eval_games)]
-        + [(f"heldout_a10_{i + 1:04d}", 10) for i in range(min(100, eval_games))]
+        [(f"heldout_a0_{i + 1:04d}", 0) for i in range(max(0, eval_games))]
+        + [(f"heldout_a10_{i + 1:04d}", 10) for i in range(max(0, n_eval_a10))]
     )
 
     start_iter = 1
     best_score = -1e9
+    best_a10_score = -1e9
     cur_lr = 1.8e-5
     fdr_enabled = True
+    soup_entries: list[dict[str, Any]] = []
+
+    def _update_soup_pool(it_num: int, sc_val: float, a10_val: float, sa0_d: dict[str, Any], sa10_d: dict[str, Any], ema_net: Sts2UnifiedEntityAgentV7) -> None:
+        nonlocal soup_entries
+        if soup_top_k <= 1 or it_num < 1:
+            return
+        # Remove any stale entry for the same iter
+        soup_entries = [e for e in soup_entries if int(e.get("iter", -1)) != it_num and (soup_dir / str(e.get("file", ""))).exists()]
+        if len(soup_entries) < soup_top_k or sc_val > min(float(e["score"]) for e in soup_entries):
+            fname = f"{run_tag}_ema_it{it_num:02d}.pt"
+            save_v7_checkpoint(
+                soup_dir / fname,
+                ema_net,
+                vocab,
+                extra={"iter": it_num, "score": sc_val, "a10_score": a10_val, "a0": sa0_d, "a10": sa10_d},
+            )
+            soup_entries.append({"iter": it_num, "score": round(sc_val, 3), "a10_score": round(a10_val, 3), "file": fname})
+            soup_entries.sort(key=lambda e: float(e["score"]), reverse=True)
+            for dropped in soup_entries[soup_top_k:]:
+                dp = soup_dir / str(dropped["file"])
+                if dp.exists():
+                    try:
+                        dp.unlink()
+                    except Exception:
+                        pass
+            soup_entries = soup_entries[:soup_top_k]
 
     if state_p.exists() and latest_ckpt.exists():
         st = json.loads(state_p.read_text(encoding="utf-8"))
         start_iter = int(st.get("last_iter", 0)) + 1
         best_score = float(st.get("best_score", -1e9))
+        best_a10_score = float(st.get("best_a10_score", -1e9))
         cur_lr = float(st.get("cur_lr", 1.8e-5))
         fdr_enabled = bool(st.get("fdr_enabled", True))
+        soup_entries = [e for e in (st.get("soup_entries") or []) if (soup_dir / str(e.get("file", ""))).exists()]
         model, vocab, payload = load_v7_checkpoint(latest_ckpt, device)
         model.eval()
         ema_model = copy.deepcopy(model).eval()
@@ -662,11 +774,12 @@ def run_v7_training(
             ema_model.eval()
         print(
             f"[V7 AUTO-RESUME] Resumed {run_tag}_{stage} from iter {start_iter - 1} "
-            f"(params={model.param_count():,}, best={best_score:.2f}, lr={cur_lr:.6f})",
+            f"(params={model.param_count():,}, best={best_score:.2f}, best_a10={best_a10_score:.2f}, "
+            f"soup_pool={len(soup_entries)}, lr={cur_lr:.6f})",
             flush=True,
         )
     elif init_v7_ckpt:
-        # Direct v7 -> v7 Zero-Shock Warm-Start (e.g. v7_00_best.pt -> v7_01 Boss-Breaker / Combat Arena!)
+        # Direct v7/v8 -> v8 Zero-Shock Warm-Start (e.g. v8_00_best.pt -> v8_01 Pure A10 Specialist!)
         init_p = Path(init_v7_ckpt)
         if not init_p.exists() and hf_repo:
             init_p = sync_pull_init_ckpt(hf_repo, init_v7_ckpt, out_dir / "v7_init.pt", token=hf_token)
@@ -681,7 +794,7 @@ def run_v7_training(
             ema_model.eval()
         print(
             f"[V7 WARM-START] Loaded {init_p.name} ({model.param_count():,} params, "
-            f"src_best={init_payload.get('best_score')}) -> running Iter-0 held-out baseline...",
+            f"src_best={init_payload.get('best_score')}, pure_a10={is_pure_a10}) -> running Iter-0 held-out baseline...",
             flush=True,
         )
         with MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=False) as epool:
@@ -696,26 +809,42 @@ def run_v7_training(
         sums0 = ev0["summaries"]
         sa0_0 = summarize_runs([s for s in sums0 if s["ascension"] == 0], f"{run_tag.upper()} INIT0 HELD-OUT A0 (Strict No-SL)")
         sa10_0 = summarize_runs([s for s in sums0 if s["ascension"] == 10], f"{run_tag.upper()} INIT0 HELD-OUT A10 (Strict No-SL)")
-        best_score = _eval_score(sa0_0, sa10_0)
-        print(f"[V7 WARM-START DONE] Init Iter-0 Score={best_score:.2f}", flush=True)
+        best_score, _, best_a10_score = _eval_score(sa0_0, sa10_0)
+        print(f"[V7 WARM-START DONE] Init Iter-0 Score={best_score:.2f} | A10_Score={best_a10_score:.2f}", flush=True)
 
         extra0 = {
             "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()},
             "iter": 0,
             "best_score": best_score,
+            "best_a10_score": best_a10_score,
             "score": best_score,
+            "a10_score": best_a10_score,
             "a0": sa0_0,
             "a10": sa10_0,
             "init_from": str(init_v7_ckpt),
         }
         save_v7_checkpoint(latest_ckpt, model, vocab, extra=extra0)
-        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": 0, "best_score": best_score, "score": best_score, "a0": sa0_0, "a10": sa10_0})
+        best_extra0 = {"iter": 0, "best_score": best_score, "best_a10_score": best_a10_score, "score": best_score, "a10_score": best_a10_score, "a0": sa0_0, "a10": sa10_0}
+        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra=best_extra0)
+        if n_eval_a10 > 0:
+            save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra=best_extra0)
         state_p.write_text(
-            json.dumps({"last_iter": 0, "best_score": best_score, "cur_lr": 1.4e-5, "fdr_enabled": True, "stage": stage}, indent=2),
+            json.dumps(
+                {
+                    "last_iter": 0,
+                    "best_score": round(best_score, 3),
+                    "best_a10_score": round(best_a10_score, 3),
+                    "cur_lr": 1.4e-5,
+                    "fdr_enabled": True,
+                    "stage": stage,
+                    "soup_entries": soup_entries,
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
         with hist_p.open("a", encoding="utf-8") as hf:
-            hf.write(json.dumps({"iter": 0, "score": round(best_score, 3), "status": "v7_warm_start", "a0": sa0_0, "a10": sa10_0}) + "\n")
+            hf.write(json.dumps({"iter": 0, "score": round(best_score, 3), "a10_score": round(best_a10_score, 3), "status": "v7_warm_start", "a0": sa0_0, "a10": sa10_0}) + "\n")
         if hf_repo:
             sync_push_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, include_fdr=True, token=hf_token)
     else:
@@ -753,7 +882,7 @@ def run_v7_training(
             flush=True,
         )
 
-        n_a10_d = int(distill_games * a10_mix)
+        n_a10_d = distill_games if is_pure_a10 else int(distill_games * a10_mix)
         d_jobs = (
             [(f"v7d_a0_{i:04d}", 0, 0) for i in range(distill_games - n_a10_d)]
             + [(f"v7d_a10_{i:04d}", 10, 0) for i in range(n_a10_d)]
@@ -800,23 +929,37 @@ def run_v7_training(
         sums0 = ev0["summaries"]
         sa0_0 = summarize_runs([s for s in sums0 if s["ascension"] == 0], f"{run_tag.upper()} DISTILL0 HELD-OUT A0 (Strict No-SL)")
         sa10_0 = summarize_runs([s for s in sums0 if s["ascension"] == 10], f"{run_tag.upper()} DISTILL0 HELD-OUT A10 (Strict No-SL)")
-        best_score = _eval_score(sa0_0, sa10_0)
-        print(f"[V7 PHASE-0 DONE] Distilled Iter-0 Score={best_score:.2f} | stats={d_stats}", flush=True)
+        best_score, _, best_a10_score = _eval_score(sa0_0, sa10_0)
+        print(f"[V7 PHASE-0 DONE] Distilled Iter-0 Score={best_score:.2f} | A10_Score={best_a10_score:.2f} | stats={d_stats}", flush=True)
 
         extra0 = {
             "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()},
             "iter": 0,
             "best_score": best_score,
+            "best_a10_score": best_a10_score,
             "distill_stats": d_stats,
         }
         save_v7_checkpoint(latest_ckpt, model, vocab, extra=extra0)
-        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": 0, "best_score": best_score})
+        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": 0, "best_score": best_score, "best_a10_score": best_a10_score, "a0": sa0_0, "a10": sa10_0})
+        if n_eval_a10 > 0:
+            save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra={"iter": 0, "best_score": best_score, "best_a10_score": best_a10_score, "a0": sa0_0, "a10": sa10_0})
         state_p.write_text(
-            json.dumps({"last_iter": 0, "best_score": best_score, "cur_lr": cur_lr, "fdr_enabled": True, "stage": stage}, indent=2),
+            json.dumps(
+                {
+                    "last_iter": 0,
+                    "best_score": round(best_score, 3),
+                    "best_a10_score": round(best_a10_score, 3),
+                    "cur_lr": cur_lr,
+                    "fdr_enabled": True,
+                    "stage": stage,
+                    "soup_entries": soup_entries,
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
         with hist_p.open("a", encoding="utf-8") as hf:
-            hf.write(json.dumps({"iter": 0, "score": round(best_score, 3), "status": "distill_init", "a0": sa0_0, "a10": sa10_0, "distill": d_stats}) + "\n")
+            hf.write(json.dumps({"iter": 0, "score": round(best_score, 3), "a10_score": round(best_a10_score, 3), "status": "distill_init", "a0": sa0_0, "a10": sa10_0, "distill": d_stats}) + "\n")
         if hf_repo:
             sync_push_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, include_fdr=True, token=hf_token)
 
@@ -828,7 +971,7 @@ def run_v7_training(
     train_pool.__enter__()
     try:
         for it in range(start_iter, iters + 1):
-            # Smooth LR schedule across 48 iters (gentler when polishing from an already-strong v7 checkpoint)
+            # Smooth LR schedule across 48 iters (gentler when polishing from an already-strong v7/v8 checkpoint)
             if init_v7_ckpt:
                 if it <= 16:
                     cur_lr = 1.4e-5
@@ -846,7 +989,7 @@ def run_v7_training(
 
             print(
                 f"\n================ V7-DECOUPLED ({run_tag}/{stage.upper()}) ITER {it}/{iters} "
-                f"(lr={cur_lr:.6f}, a10_mix={a10_mix:.2f}, fdr_ratio={fdr_ratio:.2f}, c_ent_tgt={combat_target_ent:.2f}) ================",
+                f"(lr={cur_lr:.6f}, a10_mix={a10_mix:.2f}, pure_a10={is_pure_a10}, fdr_ratio={fdr_ratio:.2f}, c_ent_tgt={combat_target_ent:.2f}) ================",
                 flush=True,
             )
 
@@ -856,9 +999,9 @@ def run_v7_training(
             n_fdr_tot = int(round(games_per_iter * eff_fdr_ratio))
             n_full_tot = max(2, games_per_iter - n_fdr_tot)
 
-            n_a10_full = int(n_full_tot * a10_mix)
+            n_a10_full = n_full_tot if is_pure_a10 else int(n_full_tot * a10_mix)
             n_a0_full = n_full_tot - n_a10_full
-            n_a10_fdr = int(n_fdr_tot * max(a10_mix, 0.35))
+            n_a10_fdr = n_fdr_tot if is_pure_a10 else int(n_fdr_tot * max(a10_mix, 0.35))
             n_a0_fdr = n_fdr_tot - n_a10_fdr
 
             jobs: list[tuple[str, int, int]] = []
@@ -929,7 +1072,7 @@ def run_v7_training(
                 sums = ev["summaries"]
                 sa0 = summarize_runs([s for s in sums if s["ascension"] == 0], f"{run_tag.upper()} PPO{it} HELD-OUT A0 (Strict No-SL)")
                 sa10 = summarize_runs([s for s in sums if s["ascension"] == 10], f"{run_tag.upper()} PPO{it} HELD-OUT A10 (Strict No-SL)")
-                sc = _eval_score(sa0, sa10)
+                sc, _, a10_sc = _eval_score(sa0, sa10)
                 status = "kept"
                 if sc > best_score:
                     best_score = sc
@@ -938,12 +1081,41 @@ def run_v7_training(
                         best_ckpt,
                         ema_model,
                         vocab,
-                        extra={"iter": it, "best_score": best_score, "score": best_score, "a0": sa0, "a10": sa10},
+                        extra={"iter": it, "best_score": best_score, "best_a10_score": max(best_a10_score, a10_sc), "score": sc, "a10_score": a10_sc, "a0": sa0, "a10": sa10},
                     )
-                print(f"[V7 Gating Iter {it}] score={sc:.2f} (best={best_score:.2f}) -> {status}", flush=True)
+                a10_status = "kept"
+                if n_eval_a10 > 0 and a10_sc > best_a10_score:
+                    best_a10_score = a10_sc
+                    a10_status = "new_best_a10"
+                    save_v7_checkpoint(
+                        best_a10_ckpt,
+                        ema_model,
+                        vocab,
+                        extra={"iter": it, "best_score": best_score, "best_a10_score": best_a10_score, "score": sc, "a10_score": a10_sc, "a0": sa0, "a10": sa10},
+                    )
+                _update_soup_pool(it, sc, a10_sc, sa0, sa10, ema_model)
+                print(
+                    f"[V7 Gating Iter {it}] score={sc:.2f} (best={best_score:.2f} -> {status}) | "
+                    f"a10_score={a10_sc:.2f} (best_a10={best_a10_score:.2f} -> {a10_status}) | soup_pool={len(soup_entries)}",
+                    flush=True,
+                )
 
                 with hist_p.open("a", encoding="utf-8") as hf:
-                    hf.write(json.dumps({"iter": it, "score": round(sc, 3), "status": status, "a0": sa0, "a10": sa10, "ppo": ppo_stats}) + "\n")
+                    hf.write(
+                        json.dumps(
+                            {
+                                "iter": it,
+                                "score": round(sc, 3),
+                                "a10_score": round(a10_sc, 3),
+                                "status": status,
+                                "a10_status": a10_status,
+                                "a0": sa0,
+                                "a10": sa10,
+                                "ppo": ppo_stats,
+                            }
+                        )
+                        + "\n"
+                    )
                 if it < iters:
                     train_pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=True)
                     train_pool.__enter__()
@@ -954,10 +1126,26 @@ def run_v7_training(
                     latest_ckpt,
                     model,
                     vocab,
-                    extra={"ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}, "iter": it, "best_score": best_score},
+                    extra={
+                        "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()},
+                        "iter": it,
+                        "best_score": best_score,
+                        "best_a10_score": best_a10_score,
+                    },
                 )
                 state_p.write_text(
-                    json.dumps({"last_iter": it, "best_score": round(best_score, 3), "cur_lr": cur_lr, "fdr_enabled": fdr_enabled, "stage": stage}, indent=2),
+                    json.dumps(
+                        {
+                            "last_iter": it,
+                            "best_score": round(best_score, 3),
+                            "best_a10_score": round(best_a10_score, 3),
+                            "cur_lr": cur_lr,
+                            "fdr_enabled": fdr_enabled,
+                            "stage": stage,
+                            "soup_entries": soup_entries,
+                        },
+                        indent=2,
+                    ),
                     encoding="utf-8",
                 )
                 if hf_repo:
@@ -968,4 +1156,104 @@ def run_v7_training(
         except Exception:
             pass
 
-    return {"run_tag": run_tag, "best_score": best_score}
+    # Phase 3: Automatic End-of-Run Model Soup (Uniform Top-3 / Top-5 EMA Checkpoint Averaging)
+    soup_result: dict[str, Any] | None = None
+    valid_soup = [e for e in sorted(soup_entries, key=lambda x: float(x["score"]), reverse=True) if (soup_dir / str(e["file"])).exists()]
+    if len(valid_soup) >= 2 and eval_jobs:
+        cand_ks = [min(3, len(valid_soup))]
+        if len(valid_soup) >= 4:
+            cand_ks.append(min(soup_top_k, len(valid_soup)))
+        best_soup_bundle: tuple[float, float, Sts2UnifiedEntityAgentV7, dict[str, Any], dict[str, Any], dict[str, Any]] | None = None
+        print(f"\n================ MODEL SOUP ({run_tag}/{stage.upper()}) candidates={cand_ks} from {len(valid_soup)} top EMA ckpts ================", flush=True)
+        with MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=False) as spool:
+            for k_soup in cand_ks:
+                paths_k = [soup_dir / str(e["file"]) for e in valid_soup[:k_soup]]
+                soup_net, _, smeta = average_v7_checkpoints(paths_k, device)
+                t_sp = time.perf_counter()
+                ev_s = spool.run_batch(
+                    eval_jobs,
+                    _make_gpu_fn(soup_net, deterministic=True),
+                    record_transitions=False,
+                    mode="eval",
+                    character=character,
+                    seed_rng=99999,
+                )
+                sums_s = ev_s["summaries"]
+                sa0_s = summarize_runs([s for s in sums_s if s["ascension"] == 0], f"{run_tag.upper()} SOUP-TOP{k_soup} HELD-OUT A0 (Strict No-SL)")
+                sa10_s = summarize_runs([s for s in sums_s if s["ascension"] == 10], f"{run_tag.upper()} SOUP-TOP{k_soup} HELD-OUT A10 (Strict No-SL)")
+                sc_s, _, a10_s = _eval_score(sa0_s, sa10_s)
+                print(
+                    f"[MODEL SOUP top-{k_soup}] score={sc_s:.2f} | a10_score={a10_s:.2f} | "
+                    f"sources={smeta['soup_sources']} | {time.perf_counter() - t_sp:.1f}s",
+                    flush=True,
+                )
+                if best_soup_bundle is None or sc_s > best_soup_bundle[0]:
+                    best_soup_bundle = (sc_s, a10_s, soup_net, sa0_s, sa10_s, smeta)
+
+        if best_soup_bundle is not None:
+            sc_s, a10_s, soup_net, sa0_s, sa10_s, smeta = best_soup_bundle
+            soup_extra = {
+                "iter": iters,
+                "score": sc_s,
+                "a10_score": a10_s,
+                "best_score": max(best_score, sc_s),
+                "best_a10_score": max(best_a10_score, a10_s),
+                "a0": sa0_s,
+                "a10": sa10_s,
+                **smeta,
+            }
+            save_v7_checkpoint(soup_ckpt, soup_net, vocab, extra=soup_extra)
+            soup_status = "soup_kept"
+            if sc_s > best_score:
+                best_score = sc_s
+                soup_status = "soup_new_best"
+                save_v7_checkpoint(best_ckpt, soup_net, vocab, extra=soup_extra)
+            soup_a10_status = "soup_kept"
+            if n_eval_a10 > 0 and a10_s > best_a10_score:
+                best_a10_score = a10_s
+                soup_a10_status = "soup_new_best_a10"
+                save_v7_checkpoint(best_a10_ckpt, soup_net, vocab, extra=soup_extra)
+            soup_result = {
+                "score": round(sc_s, 3),
+                "a10_score": round(a10_s, 3),
+                "status": soup_status,
+                "a10_status": soup_a10_status,
+                **smeta,
+            }
+            print(f"[MODEL SOUP FINAL] {json.dumps(soup_result)}", flush=True)
+            with hist_p.open("a", encoding="utf-8") as hf:
+                hf.write(
+                    json.dumps(
+                        {
+                            "iter": iters,
+                            "score": round(sc_s, 3),
+                            "a10_score": round(a10_s, 3),
+                            "status": soup_status,
+                            "a10_status": soup_a10_status,
+                            "soup": smeta,
+                            "a0": sa0_s,
+                            "a10": sa10_s,
+                        }
+                    )
+                    + "\n"
+                )
+            state_p.write_text(
+                json.dumps(
+                    {
+                        "last_iter": iters,
+                        "best_score": round(best_score, 3),
+                        "best_a10_score": round(best_a10_score, 3),
+                        "cur_lr": cur_lr,
+                        "fdr_enabled": fdr_enabled,
+                        "stage": stage,
+                        "soup_entries": soup_entries,
+                        "soup_result": soup_result,
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            if hf_repo:
+                sync_push_run_state(hf_repo, run_tag, stage, out_dir, fdr_dir=fdr_dir, include_fdr=True, token=hf_token)
+
+    return {"run_tag": run_tag, "best_score": best_score, "best_a10_score": best_a10_score, "soup": soup_result}

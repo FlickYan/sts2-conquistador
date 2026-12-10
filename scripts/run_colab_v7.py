@@ -23,7 +23,10 @@ A10_MIX = os.environ.get("STS2_A10_MIX", "0.25")
 FDR_RATIO = os.environ.get("STS2_FDR_RATIO", "0.25")
 COMBAT_TARGET_ENT = os.environ.get("STS2_COMBAT_TARGET_ENT", "0.34")
 COMBAT_ENT_WEIGHT = os.environ.get("STS2_COMBAT_ENT_WEIGHT", "0.025")
-GAMES_PER_ITER = os.environ.get("STS2_GAMES_PER_ITER", "400")
+GAMES_PER_ITER = os.environ.get("STS2_GAMES_PER_ITER", "600")
+EVAL_GAMES = os.environ.get("STS2_EVAL_GAMES", "").strip()
+EVAL_A10_GAMES = os.environ.get("STS2_EVAL_A10_GAMES", "").strip()
+SOUP_TOP_K = os.environ.get("STS2_SOUP_TOP_K", "5")
 WORKERS = os.environ.get("STS2_WORKERS", "8")
 ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "6")
 PPO_EPOCHS = os.environ.get("STS2_PPO_EPOCHS", "2")
@@ -122,6 +125,7 @@ def main() -> None:
         "--ppo-epochs", PPO_EPOCHS,
         "--ema-decay", EMA_DECAY,
         "--optimizer", OPTIMIZER,
+        "--soup-top-k", SOUP_TOP_K,
         "--distill-games", DISTILL_GAMES,
         "--distill-epochs", DISTILL_EPOCHS,
         "--workers", WORKERS,
@@ -129,6 +133,10 @@ def main() -> None:
         "--batch-size", "512",
         "--hf-repo", HF_REPO,
     ]
+    if EVAL_GAMES:
+        train_cmd.extend(["--eval-games", EVAL_GAMES])
+    if EVAL_A10_GAMES:
+        train_cmd.extend(["--eval-a10-games", EVAL_A10_GAMES])
     if INIT_V7_CKPT:
         train_cmd.extend(["--init-v7-ckpt", INIT_V7_CKPT])
     run(train_cmd, cwd=REPO_DIR, env=env)

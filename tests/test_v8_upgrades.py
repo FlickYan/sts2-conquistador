@@ -25,8 +25,10 @@ from sts2_ai.entity_model_v7 import Sts2UnifiedEntityAgentV7, load_v7_checkpoint
 from sts2_ai.entity_obs import encode_v4_obs
 from sts2_ai.entity_vocab import EntityVocab
 from sts2_ai.metadata import GameMetadata
+from sts2_ai.mp_pool import select_stratified_fdr
 from sts2_ai.muon import MuonOptimizer, select_muon_params
-from sts2_ai.v7_trainer import v7_gpu_ppo_update
+from sts2_ai.ppo_trainer import EliteSilBuffer, SIL_KEYS
+from sts2_ai.v7_trainer import average_v7_checkpoints, score_eval_metrics, v7_gpu_ppo_update
 
 
 def _make_combat_state() -> dict:
@@ -240,8 +242,97 @@ def test_muon_hybrid_ppo_and_nan_guard() -> None:
     print(f"[PASS] test_muon_hybrid_ppo_and_nan_guard | muon_params={muon_numel:,}/{tot_numel:,} ({muon_numel/tot_numel*100:.1f}%) | stats={stats}")
 
 
+def test_pure_a10_sil_and_fdr_full_capacity() -> None:
+    meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
+    vocab = EntityVocab.from_metadata(meta)
+    obs = encode_v4_obs(_make_combat_state(), meta, vocab)
+
+    def _make_win_chunk(n_steps: int, asc_val: float) -> dict:
+        chunk = {}
+        for k, v in obs.items():
+            if k in ("act_payloads", "decision"):
+                continue
+            arr = np.repeat(np.asarray(v)[None, ...], n_steps, axis=0)
+            chunk[k] = arr.copy()
+        chunk["g_num"][:, 6] = asc_val
+        chunk["a"] = np.zeros(n_steps, dtype=np.int64)
+        chunk["act_types"][:, 0] = 0  # play_card, not wasted end_turn
+        chunk["ret"] = np.ones(n_steps, dtype=np.float32)
+        chunk["y_aux"] = np.ones((n_steps, 5), dtype=np.float32)
+        return {k: chunk[k] for k in SIL_KEYS}
+
+    with tempfile.TemporaryDirectory() as td:
+        buf = EliteSilBuffer(Path(td) / "sil.npz", max_steps=100)
+        buf.ingest(_make_win_chunk(140, asc_val=1.0))
+        assert buf.size == 100, f"Pure A10 SIL should fill 100% (100/100), got {buf.size}"
+        assert int((buf.data["g_num"][:, 6] >= 0.5).sum()) == 100
+
+        # Mixed mode where A0 only has 20 steps -> A10 should expand to 80 instead of wasting 30 slots!
+        buf2 = EliteSilBuffer(Path(td) / "sil2.npz", max_steps=100)
+        buf2.ingest(_make_win_chunk(90, asc_val=1.0))
+        buf2.ingest(_make_win_chunk(20, asc_val=0.0))
+        assert buf2.size == 100, f"Mixed SIL overflow expected 100, got {buf2.size}"
+        assert int((buf2.data["g_num"][:, 6] >= 0.5).sum()) == 80
+        assert int((buf2.data["g_num"][:, 6] < 0.5).sum()) == 20
+
+    # Pure A10 FDR should allocate all 24 slots to deep A10 (fl>=20)
+    a10_only = [(10, 20 + (i % 25), f"a10_deep_{i}") for i in range(30)] + [(10, 12, f"a10_shallow_{i}") for i in range(10)]
+    picked_a10 = select_stratified_fdr(a10_only, max_total=24)
+    assert len(picked_a10) == 24 and all(s.startswith("a10_deep_") for s in picked_a10), f"Bad pure A10 FDR: {len(picked_a10)}"
+
+    # Mixed mode FDR should preserve both A0 and A10
+    mixed = [(0, 35, f"a0_{i}") for i in range(20)] + [(10, 22, f"a10_{i}") for i in range(20)]
+    picked_mix = select_stratified_fdr(mixed, max_total=24)
+    assert len(picked_mix) == 24
+    assert sum(1 for s in picked_mix if s.startswith("a10_")) == 10
+    assert sum(1 for s in picked_mix if s.startswith("a0_")) == 14
+    print("[PASS] test_pure_a10_sil_and_fdr_full_capacity | SIL=100/100 pure A10, FDR=24/24 deep A10")
+
+
+def test_dual_champion_scoring_and_model_soup() -> None:
+    sa0 = {"runs": 150, "win_rate_pct": 16.0, "act3_pct": 65.0, "act2_pct": 95.0, "avg_floor": 40.0}
+    sa10 = {"runs": 200, "win_rate_pct": 4.0, "act3_pct": 18.0, "act2_pct": 62.0, "avg_floor": 26.0}
+    tot_mix, a0_sc, a10_sc = score_eval_metrics(sa0, sa10, a10_mix=0.35, is_pure_a10=False)
+    assert abs(tot_mix - (a0_sc + 0.60 * a10_sc)) < 1e-6, f"Mixed weight mismatch: {tot_mix}"
+    tot_pure, _, a10_sc2 = score_eval_metrics(sa0, sa10, a10_mix=1.0, is_pure_a10=True)
+    assert abs(tot_pure - a10_sc2) < 1e-6, f"Pure A10 gating must equal a10_sc: {tot_pure} vs {a10_sc2}"
+
+    # Uniform Model Soup exact FP64 averaging across 3 checkpoints
+    torch.manual_seed(42)
+    meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
+    vocab = EntityVocab.from_metadata(meta)
+    m1 = Sts2UnifiedEntityAgentV7(vocab.sizes(), d_model=128, n_heads=4, n_layers=2, ff_dim=256).eval()
+    m2 = copy.deepcopy(m1)
+    m3 = copy.deepcopy(m1)
+    with torch.no_grad():
+        for p in m2.parameters():
+            p.add_(0.3)
+        for p in m3.parameters():
+            p.add_(0.6)
+    # Exact average of (m1, m1+0.3, m1+0.6) MUST be m1 + 0.3!
+    with tempfile.TemporaryDirectory() as td:
+        p1, p2, p3 = Path(td) / "c1.pt", Path(td) / "c2.pt", Path(td) / "c3.pt"
+        save_v7_checkpoint(p1, m1, vocab)
+        save_v7_checkpoint(p2, m2, vocab)
+        save_v7_checkpoint(p3, m3, vocab)
+        soup, _, smeta = average_v7_checkpoints([p1, p2, p3], torch.device("cpu"))
+        assert smeta["n_sources"] == 3
+        max_err = max(
+            float((ps - p2_ref).abs().max().item())
+            for ps, p2_ref in zip(soup.parameters(), m2.parameters())
+        )
+        assert max_err < 1e-5, f"Model Soup average error too large: {max_err}"
+        obs = encode_v4_obs(_make_combat_state(), meta, vocab)
+        with torch.no_grad():
+            logits, val, _ = soup(collate_v4_obs([obs], torch.device("cpu")))
+        assert torch.isfinite(logits).all() and torch.isfinite(val).all()
+    print(f"[PASS] test_dual_champion_scoring_and_model_soup | soup_max_err={max_err:.2e}")
+
+
 if __name__ == "__main__":
     test_combat_consequences_math()
     test_zero_shock_v8_surgery_and_trim_speed()
     test_muon_hybrid_ppo_and_nan_guard()
+    test_pure_a10_sil_and_fdr_full_capacity()
+    test_dual_champion_scoring_and_model_soup()
     print("ALL BRAIN V8 UPGRADE TESTS PASSED!")

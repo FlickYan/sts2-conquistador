@@ -117,15 +117,22 @@ class EliteSilBuffer:
 
         n_tot = int(merged["a"].shape[0])
         if n_tot > self.max_steps:
-            # v5.1 Stratified Victory SIL: always preserve rare A10 victory steps (g_num[:, 6] >= 0.5) first,
-            # then fill remaining capacity with the most recent A0 victory steps!
+            # v8.01 Stratified Victory SIL:
+            # - Pure A10 (len(a0_idx)==0): use 100% of max_steps for A10 wins!
+            # - Pure A0 (len(a10_idx)==0): use 100% of max_steps for A0 wins!
+            # - Mixed: reserve at least max_steps//2 for rare A10 wins (and expand if A0 doesn't fill its half).
             a10_idx = np.flatnonzero(merged["g_num"][:, 6] >= 0.5)
             a0_idx = np.flatnonzero(merged["g_num"][:, 6] < 0.5)
-            max_a10 = min(len(a10_idx), self.max_steps // 2)
-            keep_a10 = a10_idx[-max_a10:] if max_a10 > 0 else np.empty(0, dtype=np.int64)
-            rem_a0 = self.max_steps - len(keep_a10)
-            keep_a0 = a0_idx[-rem_a0:] if rem_a0 > 0 else np.empty(0, dtype=np.int64)
-            keep = np.sort(np.concatenate([keep_a10, keep_a0]).astype(np.int64))
+            if len(a0_idx) == 0:
+                keep = a10_idx[-self.max_steps :].astype(np.int64)
+            elif len(a10_idx) == 0:
+                keep = a0_idx[-self.max_steps :].astype(np.int64)
+            else:
+                max_a10 = min(len(a10_idx), max(self.max_steps // 2, self.max_steps - len(a0_idx)))
+                keep_a10 = a10_idx[-max_a10:] if max_a10 > 0 else np.empty(0, dtype=np.int64)
+                rem_a0 = self.max_steps - len(keep_a10)
+                keep_a0 = a0_idx[-rem_a0:] if rem_a0 > 0 else np.empty(0, dtype=np.int64)
+                keep = np.sort(np.concatenate([keep_a10, keep_a0]).astype(np.int64))
             merged = {k: merged[k][keep] for k in SIL_KEYS}
 
         self.data = merged

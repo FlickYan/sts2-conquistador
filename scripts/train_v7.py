@@ -30,6 +30,8 @@ def main() -> int:
     ap.add_argument("--distill-epochs", type=int, default=12)
     ap.add_argument("--eval-every", type=int, default=4)
     ap.add_argument("--eval-games", type=int, default=150)
+    ap.add_argument("--eval-a10-games", type=int, default=None, help="Held-out A10 eval runs (default: 200 in pure A10, else min(100, eval_games))")
+    ap.add_argument("--soup-top-k", type=int, default=5, help="Top-K EMA checkpoints kept for end-of-run Model Soup")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--envs-per-worker", type=int, default=3)
     ap.add_argument("--batch-size", type=int, default=512)
@@ -67,6 +69,8 @@ def main() -> int:
         distill_epochs=args.distill_epochs,
         eval_every=args.eval_every,
         eval_games=args.eval_games,
+        eval_a10_games=args.eval_a10_games,
+        soup_top_k=args.soup_top_k,
         num_workers=args.workers,
         envs_per_worker=args.envs_per_worker,
         batch_size=args.batch_size,
