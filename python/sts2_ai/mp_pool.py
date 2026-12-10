@@ -294,7 +294,11 @@ def _worker_main(
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
 
-                in_combat_now = (dec == "combat_play") or bool(sl.state.get("in_combat") or sl.state.get("hand"))
+                in_combat_now = (
+                    (dec == "combat_play")
+                    or (sl.in_combat_prev and dec == "card_select")
+                    or bool(sl.state.get("in_combat") or sl.state.get("hand"))
+                )
                 # v8.01 A10 Double-Boss Bridge Reward (FIXED for direct Boss #1 -> Boss #2 transition,
                 # strictly guarded by `was_act3 and cur_fl >= 14` so clearing Act-2 Boss -> Act-3 Floor 1 NEVER false-triggers!):
                 boss1_just_cleared = (
