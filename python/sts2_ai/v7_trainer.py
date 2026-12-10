@@ -693,8 +693,9 @@ def run_v7_training(
     soup_dir.mkdir(parents=True, exist_ok=True)
     device, use_bf16 = detect_device(device_req)
 
-    is_pure_a10 = (stage.lower() == "a10") or (a10_mix >= 0.99)
-    n_eval_a10 = int(eval_a10_games) if eval_a10_games is not None else (200 if is_pure_a10 else min(100, eval_games))
+    is_pure_a10 = a10_mix >= 0.99
+    gate_a10 = (stage.lower() == "a10") or is_pure_a10
+    n_eval_a10 = int(eval_a10_games) if eval_a10_games is not None else (200 if gate_a10 else min(100, eval_games))
 
     meta = GameMetadata(meta_path)
     vocab = EntityVocab.from_metadata(meta)
@@ -730,7 +731,7 @@ def run_v7_training(
         return _fn
 
     def _eval_score(sa0: dict[str, Any], sa10: dict[str, Any]) -> tuple[float, float, float]:
-        return score_eval_metrics(sa0, sa10, a10_mix=a10_mix, is_pure_a10=is_pure_a10)
+        return score_eval_metrics(sa0, sa10, a10_mix=a10_mix, is_pure_a10=gate_a10)
 
     def _load_fdr_saves(limit: int = 160) -> list[str]:
         out: list[str] = []
