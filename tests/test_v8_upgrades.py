@@ -570,6 +570,78 @@ def test_5tier_campfire_context_classification() -> None:
     print("[PASS] test_5tier_campfire_context_classification | forced_elite=1.0, opt_elite=0.6, gauntlet=0.75, safe=0.0, meat+skull=1.0, act3_boss_exc=0.0")
 
 
+def test_v804_a10_xray_shaping_and_pure_win_sil() -> None:
+    from sts2_ai.mp_pool import compute_a10_step_shaping
+    meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
+
+    # 1. Surgery A: Hallway Monster healthy HP potion burn penalized (-0.45), Elite/Boss 0.0, low HP (<45%) 0.0
+    st_mob = {
+        "context": {"act": 1, "floor": 3, "room_type": "Monster"},
+        "player": {"hp": 65, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
+    }
+    assert abs(compute_a10_step_shaping(st_mob, "combat_play", "use_potion", None, 10, meta) - (-0.45)) < 1e-6
+    st_mob_low = {
+        "context": {"act": 1, "floor": 3, "room_type": "Monster"},
+        "player": {"hp": 25, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
+    }
+    assert compute_a10_step_shaping(st_mob_low, "combat_play", "use_potion", None, 10, meta) == 0.0
+    st_boss = {
+        "context": {"act": 2, "floor": 16, "room_type": "Boss"},
+        "player": {"hp": 70, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
+    }
+    assert compute_a10_step_shaping(st_boss, "combat_play", "use_potion", None, 10, meta) == 0.0
+
+    # 2. Surgery B: Shop removal (+0.12) & buy_relic (+0.15) & bloated Act 2/3 common filler penalty (-0.045) vs Power (0.0)
+    big_deck = [{"id": "CARD.STRIKE_IRONCLAD"}] * 5 + [{"id": "CARD.DEFEND_IRONCLAD"}] * 4 + [{"id": "CARD.ANGER"}] * 15
+    st_shop = {"context": {"act": 2, "floor": 7, "room_type": "Shop"}, "player": {"hp": 60, "max_hp": 80, "deck": big_deck}}
+    assert abs(compute_a10_step_shaping(st_shop, "shop", "remove_card", None, 10, meta) - 0.12) < 1e-6
+    assert abs(compute_a10_step_shaping(st_shop, "shop", "buy_relic", None, 10, meta) - 0.15) < 1e-6
+
+    st_rew = {
+        "context": {"act": 2, "floor": 8, "room_type": "Monster"},
+        "player": {"hp": 60, "max_hp": 80, "deck": big_deck},
+        "cards": [
+            {"index": 0, "id": "CARD.ANGER"},
+            {"index": 1, "id": "CARD.INFLAME"},
+        ],
+    }
+    assert abs(compute_a10_step_shaping(st_rew, "card_reward", "select_card_reward", {"card_index": 0}, 10, meta) - (-0.045)) < 1e-6
+    assert compute_a10_step_shaping(st_rew, "card_reward", "select_card_reward", {"card_index": 1}, 10, meta) == 0.0
+
+    # 3. Surgery C: Pure Victory-Only SIL strictly rejects losing fl>=49 runs!
+    with tempfile.TemporaryDirectory() as td:
+        sil = EliteSilBuffer(Path(td) / "sil_pure.npz", max_steps=100)
+        dummy_loss = {
+            "g_num": np.full((10, 44), 0.5, dtype=np.float32),
+            "g_v5": np.zeros((10, 16), dtype=np.float32),
+            "card_ids": np.zeros((10, 128), dtype=np.int64),
+            "card_zones": np.zeros((10, 128), dtype=np.int64),
+            "card_feats": np.zeros((10, 128, 34), dtype=np.float32),
+            "enemy_ids": np.zeros((10, 5), dtype=np.int64),
+            "enemy_feats": np.zeros((10, 5, 12), dtype=np.float32),
+            "enemy_pw_ids": np.zeros((10, 5, 10), dtype=np.int64),
+            "enemy_pw_amts": np.zeros((10, 5, 10), dtype=np.float32),
+            "player_pw_ids": np.zeros((10, 16), dtype=np.int64),
+            "player_pw_amts": np.zeros((10, 16), dtype=np.float32),
+            "relic_ids": np.zeros((10, 32), dtype=np.int64),
+            "relic_feats": np.zeros((10, 32, 4), dtype=np.float32),
+            "potion_ids": np.zeros((10, 6), dtype=np.int64),
+            "potion_feats": np.zeros((10, 6, 8), dtype=np.float32),
+            "act_types": np.zeros((10, 48), dtype=np.int64),
+            "act_ent_kinds": np.zeros((10, 48), dtype=np.int64),
+            "act_ent_ids": np.zeros((10, 48), dtype=np.int64),
+            "act_tgt_ids": np.zeros((10, 48), dtype=np.int64),
+            "act_feats": np.zeros((10, 48, 16), dtype=np.float32),
+            "act_v5": np.zeros((10, 48, 12), dtype=np.float32),
+            "act_mask": np.ones((10, 48), dtype=np.bool_),
+            "a": np.zeros(10, dtype=np.int64),
+            "ret": np.ones(10, dtype=np.float32),
+            "y_aux": np.tile(np.array([[0.0, 1.0, 1.0, 0.0, 0.96]], dtype=np.float32), (10, 1)),
+        }
+        assert sil.ingest(dummy_loss) == 0 and sil.size == 0, "Pure Victory-Only SIL must reject losing fl>=49 runs!"
+    print("[PASS] test_v804_a10_xray_shaping_and_pure_win_sil | hallway_pot=-0.45, boss_pot=0.0, rem=+0.12, rel=+0.15, bloat=-0.045, pure_win_sil=0")
+
+
 if __name__ == "__main__":
     test_combat_consequences_math()
     test_zero_shock_v8_surgery_and_trim_speed()
@@ -579,4 +651,5 @@ if __name__ == "__main__":
     test_a10_boss1_bridge_credit_and_summary()
     test_a10_map_routing_features_and_shop_potions()
     test_5tier_campfire_context_classification()
+    test_v804_a10_xray_shaping_and_pure_win_sil()
     print("ALL BRAIN V8 UPGRADE TESTS PASSED!")

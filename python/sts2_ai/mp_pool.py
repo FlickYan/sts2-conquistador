@@ -99,6 +99,77 @@ def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def compute_a10_step_shaping(
+    state: dict[str, Any],
+    dec_now: str,
+    cmd: str,
+    act_args: dict[str, Any] | None,
+    ascension: int,
+    meta: GameMetadata,
+) -> float:
+    """Brain v8.04 X-Ray-driven A10 shaping:
+    (A) Stop wasting ~68% of potions on healthy normal hallway monsters (preserve for Elites & Bosses!).
+    (B) Cure 31-card deck bloat & shop waste (reward removals/relics, discourage filler commons in Act 2/3).
+    """
+    ctx = state.get("context") or {}
+    cur_act = int(ctx.get("act", state.get("act", 1)))
+    cur_room = str(ctx.get("room_type") or "Monster")
+    p = state.get("player") or {}
+    hp = int(p.get("hp", 50))
+    max_hp = max(1, int(p.get("max_hp", 80)))
+    hp_frac = hp / float(max_hp)
+    deck = p.get("deck") or state.get("deck") or []
+    deck_len = len(deck) if isinstance(deck, list) else 0
+
+    # Surgery A: Hallway Monster Potion-Burn Cure (0.0 penalty on Elites & Bosses!)
+    if dec_now == "combat_play" and cmd == "use_potion":
+        if cur_room == "Monster" and hp_frac > 0.45:
+            n_pots = len(p.get("potions") or [])
+            max_pots = max(1, int(p.get("max_potions", 2 if ascension >= 10 else 3)))
+            if n_pots >= max_pots:
+                return -0.18 if cur_act <= 2 else -0.12
+            return -0.45 if cur_act <= 2 else -0.30
+        return 0.0
+
+    if ascension < 10:
+        return 0.0
+
+    # Surgery B1: Shop Removal & Relic Priority + Anti-Bloat Card Filter
+    if dec_now == "shop":
+        if cmd == "remove_card":
+            basics_or_curses = 0
+            for c in deck:
+                cid = str(c.get("id") or "").upper()
+                cf = meta.get_card(cid)
+                if ("STRIKE" in cid and ("IRONCLAD" in cid or (cf and cf.rarity == "Basic"))) or (
+                    "DEFEND" in cid and ("IRONCLAD" in cid or (cf and cf.rarity == "Basic"))
+                ) or (cf and cf.card_type in ("Curse", "Status")):
+                    basics_or_curses += 1
+            return 0.12 if basics_or_curses >= 6 else 0.05
+        if cmd == "buy_relic":
+            return 0.15
+        if cmd == "buy_card" and deck_len >= 20 and act_args:
+            cidx = int(act_args.get("card_index", -1))
+            shop_cards = state.get("cards") or (state.get("shop") or {}).get("cards") or []
+            chosen = next((c for i, c in enumerate(shop_cards) if int(c.get("index", i)) == cidx), None)
+            if isinstance(chosen, dict):
+                cf = meta.get_card(str(chosen.get("id") or ""))
+                if cf and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
+                    return -0.06
+        return 0.0
+
+    # Surgery B2: Act 2/3 Card Reward Bloat Discipline (keeps Powers, Rares, and Draw cards 100% unpenalized!)
+    if dec_now == "card_reward" and cmd == "select_card_reward" and cur_act >= 2 and deck_len >= 22 and act_args:
+        cidx = int(act_args.get("card_index", -1))
+        reward_cards = state.get("cards") or []
+        chosen = next((c for i, c in enumerate(reward_cards) if int(c.get("index", i)) == cidx), None)
+        if isinstance(chosen, dict):
+            cf = meta.get_card(str(chosen.get("id") or ""))
+            if cf and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
+                return -0.045
+    return 0.0
+
+
 class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
@@ -393,6 +464,7 @@ def _worker_main(
             "shop_rem": 0, "shop_rel": 0, "shop_pot": 0, "shop_card": 0, "shop_leave": 0,
             "rest_smith": 0, "rest_heal": 0, "end_turns": 0, "wasted_et": 0, "last_gold": 0,
             "card_pick": 0, "card_skip": 0, "card_pick_a23": 0, "card_skip_a23": 0,
+            "pot_mob": 0, "pot_eb": 0,
         }
         try:
             # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
@@ -400,7 +472,8 @@ def _worker_main(
             cand_saves = f_saves_by_asc.get(asc) or []
             if allow_debug and pair_gid == 0 and cand_saves and rng.random() < fdr_p:
                 sv = rng.choice(cand_saves)
-                st = sl.env.send({"cmd": "load_save", "json": sv, "lang": "en"}, timeout_s=45.0)
+                sl.tmp_save.write_text(sv, encoding="utf-8")
+                st = sl.env.send({"cmd": "load_save", "path": str(sl.tmp_save), "lang": "en"}, timeout_s=45.0)
                 if st.get("type") == "error":
                     st = sl.env.start_run(character, asc, seed)
                 else:
@@ -647,6 +720,12 @@ def _worker_main(
                         sl.tel["end_turns"] += 1
                         if obs["act_feats"][aid][1] > 0.5:
                             sl.tel["wasted_et"] += 1
+                    elif dec_now == "combat_play" and cmd == "use_potion":
+                        rm_now = str((sl.state.get("context") or {}).get("room_type") or "Monster")
+                        if rm_now == "Monster":
+                            sl.tel["pot_mob"] += 1
+                        else:
+                            sl.tel["pot_eb"] += 1
                     if record_transitions:
                         r_step = 0.0
                         # v4.10 Wasted-End-Turn Cure: tiny factual penalty when ending turn with
@@ -655,6 +734,10 @@ def _worker_main(
                             p_rels = {str(r.get("id") or "").upper() for r in ((sl.state.get("player") or {}).get("relics") or [])}
                             if not any(("PAELS_EYE" in rid or "PAELS_TEARS" in rid) for rid in p_rels):
                                 r_step = -0.015
+                        # Brain v8.04 X-Ray-driven Hallway Potion-Burn + Shop/Bloat Discipline shaping
+                        r_step += compute_a10_step_shaping(
+                            sl.state, str(dec_now or ""), cmd, act_args, sl.ascension, meta
+                        )
                         rec = {k: obs[k] for k in OBS_TENSOR_KEYS}
                         rec["a"] = aid
                         rec["logp"] = logp
