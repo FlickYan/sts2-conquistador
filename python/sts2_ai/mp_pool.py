@@ -103,7 +103,7 @@ class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
-        "in_combat_prev", "combat_seq", "a10_boss1_rewarded", "last_saved_floor", "latest_save_json", "tmp_save",
+        "in_combat_prev", "combat_seq", "a10_boss1_rewarded", "last_saved_floor", "latest_save_json", "save_ring", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
         "tel",
     )
@@ -127,6 +127,7 @@ class _WorkerSlot:
         self.a10_boss1_rewarded = False
         self.last_saved_floor = -1
         self.latest_save_json: str | None = None
+        self.save_ring: list[str] = []
         self.tmp_save = Path(tempfile.gettempdir()) / f"sts2_mp_{os.getpid()}_w{worker_id}_s{slot_id}.json"
         self.pending_obs: dict[str, Any] | None = None
         self.repeat_key: tuple[int, str] = (-1, "")
@@ -258,18 +259,25 @@ def _worker_main(
                     sl.repeat_key = (-1, "")
                     sl.repeat_cnt = 0
 
-                # Deep-floor FDR snapshot (Act 1 Boss / Act 2 / Act 3)
-                if allow_debug and dec == "map_select" and cur_total_fl >= 15 and cur_total_fl != sl.last_saved_floor:
+                # Deep-floor FDR rolling 3-floor lookback (Act 1 Boss / Act 2 / Act 3):
+                # Keeping the last 3 map_select saves lets FDR reload 2-3 floors BEFORE death (at a routing fork
+                # or Pre-Boss campfire) instead of a hopeless 12-HP 1-floor-before-death dead-end!
+                if allow_debug and dec == "map_select" and cur_total_fl >= 14 and cur_total_fl != sl.last_saved_floor:
                     sl.last_saved_floor = cur_total_fl
                     sv = sl.env.send({"cmd": "write_continue_save", "path": str(sl.tmp_save)})
                     if sv.get("success") and sl.tmp_save.exists():
                         try:
-                            sl.latest_save_json = sl.tmp_save.read_text(encoding="utf-8")
+                            sv_txt = sl.tmp_save.read_text(encoding="utf-8")
+                            sl.latest_save_json = sv_txt
+                            sl.save_ring.append(sv_txt)
+                            if len(sl.save_ring) > 3:
+                                sl.save_ring.pop(0)
                         except Exception:
                             pass
 
-                # v4.7 Boss-Breaker Reward Rebalancing (Victory +14.0 / A10 +16.0 dwarfs partial floor shaping!):
-                # Forces PPO to draft scaling Powers/Draw, Smith key cards & crush Act 2/3 Bosses!
+                # v8.01 A10-Clean Boss-Breaker Rewards:
+                # On A10, REMOVE the artificial +0.06 Elite bribe! Elites already grant real relics/gold/rares;
+                # bribing Elites on A10 caused reckless Act 1/2 suicide into early Elites!
                 floor_advanced = False
                 if sl.prev_act == 0:
                     sl.prev_act = cur_act
@@ -277,7 +285,8 @@ def _worker_main(
                 elif cur_total_fl > sl.prev_total_fl or cur_act > sl.prev_act:
                     floor_advanced = cur_total_fl > sl.prev_total_fl
                     if sl.ep_steps:
-                        r_prog = 0.035 + (0.06 if sl.prev_room_type == "Elite" else 0.0)
+                        elite_bonus = 0.0 if sl.ascension >= 10 else (0.06 if sl.prev_room_type == "Elite" else 0.0)
+                        r_prog = 0.035 + elite_bonus
                         if cur_act > sl.prev_act:
                             r_prog += 0.80 if cur_act == 2 else 2.20
                         sl.ep_steps[-1]["r"] += r_prog
@@ -366,6 +375,7 @@ def _worker_main(
         sl.a10_boss1_rewarded = False
         sl.last_saved_floor = -1
         sl.latest_save_json = None
+        sl.save_ring = []
         sl.restarted_fdr = False
         sl.pending_obs = None
         sl.repeat_key = (-1, "")
@@ -544,8 +554,14 @@ def _worker_main(
                                 t["ep_ret"] = ep_ret_val
                         transitions.extend(sl.ep_steps)
 
-                    if not victory and sl.latest_save_json and total_fl >= 15:
-                        new_fdr_scored.append((sl.ascension, total_fl, sl.latest_save_json))
+                    if not victory and sl.save_ring and total_fl >= 15:
+                        # Boss death -> 2 floors back (before Pre-Boss campfire/prep);
+                        # Elite/Hard-Mob death -> 2-3 floors back (at the map routing fork so AI can reroute!)
+                        if sl.prev_room_type == "Boss" and len(sl.save_ring) >= 2:
+                            chosen_sv = sl.save_ring[-2]
+                        else:
+                            chosen_sv = sl.save_ring[0]
+                        new_fdr_scored.append((sl.ascension, total_fl, chosen_sv))
 
                     if not sl.restarted_fdr:
                         summaries.append({

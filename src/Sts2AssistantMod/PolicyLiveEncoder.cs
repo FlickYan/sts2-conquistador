@@ -860,6 +860,11 @@ public static class PolicyLiveEncoder
         float maxHp = Math.Max(1f, player.Creature?.MaxHp ?? 80);
         float hpRatio = hp / maxHp;
         int gold = player.Gold;
+        int curPots = player.Potions?.Count(p => p != null) ?? 0;
+        int maxPots = Math.Max(1, player.MaxPotionCount);
+        float potReady = Math.Min((float)curPots / maxPots, 1f);
+        float isA10 = runState.AscensionLevel >= 10 ? 1f : 0f;
+        float actNorm = (runState.CurrentActIndex + 1) / 3f;
 
         foreach (var pt in choices)
         {
@@ -868,6 +873,7 @@ public static class PolicyLiveEncoder
             if (nIdx < 0) nIdx = 0;
 
             var (elC, rsC, shC, trC) = CountMapBranch(pt);
+            var (minEl, minHm, maxRs, maxUk, distRs, distEl) = ComputeMapPathDp(pt);
             var f = new float[16];
             for (int i = 0; i < MapNodeTypes.Length; i++) f[i] = ntype == MapNodeTypes[i] ? 1f : 0f;
             f[7] = pt.coord.row / 17f;
@@ -879,6 +885,13 @@ public static class PolicyLiveEncoder
             f[13] = hpRatio;
             f[14] = Math.Min(gold, 500) / 500f;
 
+            int rowI = pt.coord.row;
+            float isHardMob = (ntype == "Monster" && rowI >= 4) ? 1f : 0f;
+            float isEarlyEl = (ntype == "Elite" && rowI <= 7) ? 1f : 0f;
+            float isSafeLate = (rowI >= 4 && (ntype == "Unknown" || ntype == "Event" || ntype == "RestSite" || ntype == "Shop" || ntype == "Treasure")) ? 1f : 0f;
+            float restBeforeEl = distRs < distEl ? 1f : 0f;
+            float hpDanger = ((ntype == "Elite" || isHardMob > 0.5f) && hpRatio < 0.55f) ? 1f : 0f;
+
             obs.Actions.Add(new V4ActionToken
             {
                 ActType = V4VocabConst.ActSelectMapNode,
@@ -886,6 +899,19 @@ public static class PolicyLiveEncoder
                 EntId = nIdx,
                 TgtId = 0,
                 Feats = f,
+                ActV5 = Pad12(
+                    isHardMob,
+                    isEarlyEl,
+                    isSafeLate,
+                    Math.Min(minEl, 4) / 4f,
+                    Math.Min(minHm, 6) / 6f,
+                    Math.Min(maxRs, 5) / 5f,
+                    Math.Min(maxUk, 6) / 6f,
+                    restBeforeEl,
+                    hpDanger,
+                    potReady,
+                    isA10,
+                    actNorm),
                 Label = $"({pt.coord.col},{pt.coord.row})",
                 Payload = pt,
             });
@@ -1468,6 +1494,62 @@ public static class PolicyLiveEncoder
             }
         }
         return (Math.Min(elites, 6) / 6f, Math.Min(rests, 6) / 6f, Math.Min(shops, 4) / 4f, Math.Min(treas, 2) / 2f);
+    }
+
+    private static (int MinElites, int MinHardMobs, int MaxRests, int MaxUnknowns, int DistRest, int DistElite) ComputeMapPathDp(MapPoint start)
+    {
+        var memo = new Dictionary<MapCoord, (int, int, int, int, int, int)>();
+        var visiting = new HashSet<MapCoord>();
+
+        (int, int, int, int, int, int) Dfs(MapPoint cur)
+        {
+            if (memo.TryGetValue(cur.coord, out var cached)) return cached;
+            if (!visiting.Add(cur.coord)) return (0, 0, 0, 0, 99, 99);
+
+            int isEl = cur.PointType == MapPointType.Elite ? 1 : 0;
+            int isHm = (cur.PointType == MapPointType.Monster && cur.coord.row >= 4) ? 1 : 0;
+            int isRs = cur.PointType == MapPointType.RestSite ? 1 : 0;
+            int isUk = cur.PointType == MapPointType.Unknown ? 1 : 0;
+
+            (int, int, int, int, int, int) res;
+            var children = cur.Children;
+            if (children == null || children.Count == 0)
+            {
+                res = (isEl, isHm, isRs, isUk, isRs > 0 ? 0 : 99, isEl > 0 ? 0 : 99);
+            }
+            else
+            {
+                int minEl = int.MaxValue, minHm = int.MaxValue, maxRs = 0, maxUk = 0, bestDRs = 99, bestDEl = 99;
+                bool any = false;
+                foreach (var ch in children)
+                {
+                    if (ch == null) continue;
+                    any = true;
+                    var cr = Dfs(ch);
+                    if (cr.Item1 < minEl) minEl = cr.Item1;
+                    if (cr.Item2 < minHm) minHm = cr.Item2;
+                    if (cr.Item3 > maxRs) maxRs = cr.Item3;
+                    if (cr.Item4 > maxUk) maxUk = cr.Item4;
+                    if (cr.Item5 < bestDRs) bestDRs = cr.Item5;
+                    if (cr.Item6 < bestDEl) bestDEl = cr.Item6;
+                }
+                if (!any)
+                {
+                    res = (isEl, isHm, isRs, isUk, isRs > 0 ? 0 : 99, isEl > 0 ? 0 : 99);
+                }
+                else
+                {
+                    int dRs = isRs > 0 ? 0 : Math.Min(99, 1 + bestDRs);
+                    int dEl = isEl > 0 ? 0 : Math.Min(99, 1 + bestDEl);
+                    res = (isEl + minEl, isHm + minHm, isRs + maxRs, isUk + maxUk, dRs, dEl);
+                }
+            }
+            visiting.Remove(cur.coord);
+            memo[cur.coord] = res;
+            return res;
+        }
+
+        return Dfs(start);
     }
 
     private static float[] Pad16(params float[] vals)

@@ -386,7 +386,10 @@ def v7_gpu_ppo_update(
                 )
                 if act_v5_b is not None:
                     is_pre_boss_rest = act_v5_b[:, :, 2] >= 0.5
-                    hp_ok_smith = torch.where(is_pre_boss_rest, act_v5_b[:, :, 3] >= 0.82, act_v5_b[:, :, 3] >= 0.72)
+                    is_a10_b = (g[:, 6] >= 0.5).unsqueeze(-1)
+                    pre_boss_thr = torch.where(is_a10_b, 0.90, 0.82)
+                    norm_thr = torch.where(is_a10_b, 0.80, 0.72)
+                    hp_ok_smith = torch.where(is_pre_boss_rest, act_v5_b[:, :, 3] >= pre_boss_thr, act_v5_b[:, :, 3] >= norm_thr)
                     smith_mask = smith_mask & hp_ok_smith & (act_v5_b[:, :, 1] > 0.01)
                 has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
                 smith_cnt = has_smith_hi.sum()

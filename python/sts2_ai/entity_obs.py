@@ -139,6 +139,65 @@ def _map_branch_counts(map_data: dict[str, Any], start_coord: tuple[int, int]) -
     return min(elites, 6) / 6.0, min(rests, 6) / 6.0, min(shops, 4) / 4.0, min(treas, 2) / 2.0
 
 
+def _map_path_dp(
+    map_data: dict[str, Any] | None,
+    start_coord: tuple[int, int],
+) -> tuple[int, int, int, int, int, int]:
+    """Exact visible-Act DAG DP from `start_coord` (100% strict No-SL).
+
+    Returns `(min_elites, min_hard_mobs, max_rests, max_unknowns, dist_to_rest, dist_to_elite)`
+    where Hard-Pool hallway monsters are `Monster` nodes with `row >= 4`.
+    """
+    if not map_data or not map_data.get("rows"):
+        return 0, 0, 0, 0, 99, 99
+    nodes: dict[tuple[int, int], dict[str, Any]] = {}
+    for row_nodes in map_data.get("rows") or []:
+        if isinstance(row_nodes, list):
+            for n in row_nodes:
+                nodes[(int(n["col"]), int(n["row"]))] = n
+    if start_coord not in nodes:
+        return 0, 0, 0, 0, 99, 99
+
+    memo: dict[tuple[int, int], tuple[int, int, int, int, int, int]] = {}
+    visiting: set[tuple[int, int]] = set()
+
+    def _dfs(c: tuple[int, int]) -> tuple[int, int, int, int, int, int]:
+        if c in memo:
+            return memo[c]
+        if c in visiting:
+            return 0, 0, 0, 0, 99, 99
+        visiting.add(c)
+        nd = nodes[c]
+        t = str(nd.get("type", ""))
+        row_i = int(nd.get("row", 0))
+        is_el = 1 if t == "Elite" else 0
+        is_hm = 1 if (t == "Monster" and row_i >= 4) else 0
+        is_rs = 1 if t == "RestSite" else 0
+        is_uk = 1 if t in ("Unknown", "Event") else 0
+
+        ch_coords = [
+            (int(ch["col"]), int(ch["row"]))
+            for ch in (nd.get("children") or [])
+            if (int(ch["col"]), int(ch["row"])) in nodes
+        ]
+        if not ch_coords:
+            res = (is_el, is_hm, is_rs, is_uk, 0 if is_rs else 99, 0 if is_el else 99)
+        else:
+            child_res = [_dfs(cc) for cc in ch_coords]
+            min_el = is_el + min(r[0] for r in child_res)
+            min_hm = is_hm + min(r[1] for r in child_res)
+            max_rs = is_rs + max(r[2] for r in child_res)
+            max_uk = is_uk + max(r[3] for r in child_res)
+            dist_rs = 0 if is_rs else min(99, 1 + min(r[4] for r in child_res))
+            dist_el = 0 if is_el else min(99, 1 + min(r[5] for r in child_res))
+            res = (min_el, min_hm, max_rs, max_uk, dist_rs, dist_el)
+        visiting.discard(c)
+        memo[c] = res
+        return res
+
+    return _dfs(start_coord)
+
+
 def _map_lookahead_from_coord(
     map_data: dict[str, Any] | None,
     cur_coord: tuple[int, int] | None,
@@ -359,6 +418,7 @@ def _build_act_v5_rows(
     meta: GameMetadata,
     act_payloads: list[tuple[str, dict[str, Any] | None]],
     v5_info: dict[str, Any],
+    cached_map: dict[str, Any] | None = None,
 ) -> list[list[float]]:
     """Build `[MAX_ACTIONS, ACT_V5_DIM]` zero-shock v5.1 action-level semantic context."""
     out = [[0.0] * ACT_V5_DIM for _ in range(MAX_ACTIONS)]
@@ -430,7 +490,7 @@ def _build_act_v5_rows(
         pots_by_idx = {int(pt["index"]): pt for pt in (state.get("potions") or [])}
         p_st = state.get("player") or {}
         cur_pots = len(p_st.get("potions") or [])
-        max_pots = max(2, int(p_st.get("max_potion_slots", 3)))
+        max_pots = max(1, int(p_st.get("max_potions", p_st.get("max_potion_slots", 2))))
         empty_pot_ratio = max(0.0, float(max_pots - cur_pots)) / float(max_pots)
         has_rem_elites = 1.0 if v5_info["rem_elites"] > 0.0 else 0.0
         deck_lacks_pd = 1.0 if (v5_info["n_powers"] < 2 or v5_info["n_draw"] < 2) else 0.0
@@ -518,6 +578,46 @@ def _build_act_v5_rows(
                 ]
             elif cmd == "leave_room":
                 out[ai] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, has_maw, 0.0, 0.0, 0.0, 1.0 if has_maw > 0.5 else 0.0, 0.0]
+
+    elif dec == "map_select":
+        # v8.01 Strategic A10/A0 Visible-Map Routing Features (100% strict No-SL, mirrored 1:1 in PolicyLiveEncoder.cs):
+        # Distinguishes Hard-Pool late hallways (row>=4), Early Elites (row<=7), safe back-half nodes (?/Rest/Shop),
+        # forced-Elite traps vs escape routes (min_elites_path), and Campfire-before-Elite insurance!
+        map_data = state.get("map") or cached_map or {}
+        ch_by_coord = {(int(ch["col"]), int(ch["row"])): str(ch.get("type", "Monster")) for ch in (state.get("choices") or [])}
+        p_st = state.get("player") or {}
+        cur_pots = len(p_st.get("potions") or [])
+        max_pots = max(1, int(p_st.get("max_potions", p_st.get("max_potion_slots", 2))))
+        pot_ready = min(float(cur_pots) / float(max_pots), 1.0)
+        asc_i = int(state.get("ascension", (state.get("context") or {}).get("ascension", 0)))
+        is_a10 = 1.0 if asc_i >= 10 else 0.0
+        act_norm = float(v5_info["act"]) / 3.0
+
+        for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
+            if cmd != "select_map_node" or not args:
+                continue
+            col_i, row_i = int(args.get("col", 0)), int(args.get("row", 0))
+            ntype = ch_by_coord.get((col_i, row_i), "Monster")
+            min_el, min_hm, max_rs, max_uk, dist_rs, dist_el = _map_path_dp(map_data, (col_i, row_i))
+            is_hard_mob = 1.0 if (ntype == "Monster" and row_i >= 4) else 0.0
+            is_early_el = 1.0 if (ntype == "Elite" and row_i <= 7) else 0.0
+            is_safe_late = 1.0 if (row_i >= 4 and ntype in ("Unknown", "Event", "RestSite", "Shop", "Treasure")) else 0.0
+            rest_before_el = 1.0 if dist_rs < dist_el else 0.0
+            hp_danger = 1.0 if ((ntype == "Elite" or is_hard_mob > 0.5) and hp_ratio < 0.55) else 0.0
+            out[ai] = [
+                is_hard_mob,
+                is_early_el,
+                is_safe_late,
+                min(min_el, 4) / 4.0,
+                min(min_hm, 6) / 6.0,
+                min(max_rs, 5) / 5.0,
+                min(max_uk, 6) / 6.0,
+                rest_before_el,
+                hp_danger,
+                pot_ready,
+                is_a10,
+                act_norm,
+            ]
 
     elif dec == "card_reward":
         cards = state.get("cards") or []
@@ -1562,7 +1662,7 @@ def encode_v4_obs(
     # Unified Candidate Actions + v5.1 Zero-Shock Macro & Action Context
     act_rows, act_payloads = build_candidate_actions(state, meta, vocab)
     g_v5, v5_info = _compute_v5_context(state, meta, cached_map=cached_map, cur_coord=cur_coord)
-    act_v5 = _build_act_v5_rows(state, meta, act_payloads, v5_info)
+    act_v5 = _build_act_v5_rows(state, meta, act_payloads, v5_info, cached_map=cached_map)
     act_types = [0] * MAX_ACTIONS
     act_ent_kinds = [0] * MAX_ACTIONS
     act_ent_ids = [PAD_ID] * MAX_ACTIONS

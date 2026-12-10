@@ -366,6 +366,99 @@ def test_a10_boss1_bridge_credit_and_summary() -> None:
     print(f"[PASS] test_a10_boss1_bridge_credit_and_summary | ret_boss1={res.returns[1]:.2f} | boss1_pct={sm['boss1_pct']}%")
 
 
+def test_a10_map_routing_features_and_shop_potions() -> None:
+    meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
+    vocab = EntityVocab.from_metadata(meta)
+
+    # Construct a realistic A10 Act-2 map fork at row 5:
+    #   Choice 0: (1,5) Monster (Hard-Pool!) -> (1,6) Elite (forced!) -> (1,7) Boss
+    #   Choice 1: (2,5) Unknown (?) (Safe late node!) -> (2,6) RestSite -> (2,7) Boss (escape route: 0 forced Elites!)
+    map_data = {
+        "rows": [
+            [
+                {"col": 1, "row": 5, "type": "Monster", "children": [{"col": 1, "row": 6}]},
+                {"col": 2, "row": 5, "type": "Unknown", "children": [{"col": 2, "row": 6}]},
+            ],
+            [
+                {"col": 1, "row": 6, "type": "Elite", "children": [{"col": 1, "row": 7}]},
+                {"col": 2, "row": 6, "type": "RestSite", "children": [{"col": 2, "row": 7}]},
+            ],
+            [
+                {"col": 1, "row": 7, "type": "Boss", "children": []},
+                {"col": 2, "row": 7, "type": "Boss", "children": []},
+            ],
+        ]
+    }
+    st_map = {
+        "decision": "map_select",
+        "in_combat": False,
+        "ascension": 10,
+        "context": {"act": 2, "floor": 5, "room_type": "Monster", "ascension": 10},
+        "player": {
+            "character": "Ironclad",
+            "hp": 36,
+            "max_hp": 80,
+            "gold": 120,
+            "deck": [],
+            "relics": [],
+            "potions": [{"index": 0, "id": "POTION.BLOCK_POTION"}],
+            "max_potions": 2,
+        },
+        "map": map_data,
+        "choices": [
+            {"col": 1, "row": 5, "type": "Monster"},
+            {"col": 2, "row": 5, "type": "Unknown"},
+        ],
+    }
+    obs = encode_v4_obs(st_map, meta, vocab)
+    v5 = obs["act_v5"]
+    # Choice 0: Hard-Pool Monster + forced Elite + HP danger (<55%) + no rest before elite
+    assert v5[0][0] == 1.0, f"Expected is_hard_mob=1.0, got {v5[0]}"
+    assert v5[0][2] == 0.0
+    assert abs(v5[0][3] - 0.25) < 1e-5, f"Expected min_elites=1/4, got {v5[0][3]}"
+    assert abs(v5[0][4] - 1.0 / 6.0) < 1e-5, f"Expected min_hard_mobs=1/6, got {v5[0][4]}"
+    assert v5[0][7] == 0.0, "No rest before elite on forced-elite branch"
+    assert v5[0][8] == 1.0, "HP 36/80=45% < 55% into Hard-Pool mob must flag hp_danger=1.0"
+    assert abs(v5[0][9] - 0.5) < 1e-5, f"1/2 potions on A10 must give pot_ready=0.5, got {v5[0][9]}"
+    assert v5[0][10] == 1.0, "is_a10_plus must be 1.0"
+
+    # Choice 1: Safe late Unknown (?) + RestSite + 0 forced Elites + rest_before_elite=1.0 + no HP danger
+    assert v5[1][0] == 0.0
+    assert v5[1][2] == 1.0, "Late Unknown (?) must flag is_safe_late=1.0"
+    assert v5[1][3] == 0.0, "Escape route has 0 forced Elites"
+    assert v5[1][4] == 0.0, "Escape route has 0 forced Hard-Pool mobs"
+    assert abs(v5[1][5] - 1.0 / 5.0) < 1e-5
+    assert abs(v5[1][6] - 1.0 / 6.0) < 1e-5
+    assert v5[1][7] == 1.0, "RestSite reached with no Elite ahead -> rest_before_elite=1.0"
+    assert v5[1][8] == 0.0
+
+    # Verify Shop empty_pot_ratio respects A10 max_potions=2 (1/2 potions -> 0.50 empty, NOT 2/3 from buggy fallback 3!)
+    st_shop = {
+        "decision": "shop",
+        "in_combat": False,
+        "ascension": 10,
+        "card_removal_cost": 75,
+        "context": {"act": 2, "floor": 6, "room_type": "Shop", "ascension": 10},
+        "player": {
+            "character": "Ironclad",
+            "hp": 60,
+            "max_hp": 80,
+            "gold": 200,
+            "deck": [],
+            "relics": [],
+            "potions": [{"index": 0, "id": "POTION.BLOCK_POTION"}],
+            "max_potions": 2,
+        },
+        "cards": [],
+        "relics": [],
+        "potions": [{"index": 0, "id": "POTION.STRENGTH_POTION", "cost": 50, "is_stocked": True}],
+    }
+    obs_s = encode_v4_obs(st_shop, meta, vocab)
+    idx_pot = next(i for i, (cmd, _) in enumerate(obs_s["act_payloads"]) if cmd == "buy_potion")
+    assert abs(obs_s["act_v5"][idx_pot][7] - 0.5) < 1e-5, f"A10 1/2 potion belt must have empty_pot_ratio=0.5, got {obs_s['act_v5'][idx_pot][7]}"
+    print("[PASS] test_a10_map_routing_features_and_shop_potions | hard_mob/escape_route/max_potions=2 verified")
+
+
 if __name__ == "__main__":
     test_combat_consequences_math()
     test_zero_shock_v8_surgery_and_trim_speed()
@@ -373,4 +466,5 @@ if __name__ == "__main__":
     test_pure_a10_sil_and_fdr_full_capacity()
     test_dual_champion_scoring_and_model_soup()
     test_a10_boss1_bridge_credit_and_summary()
+    test_a10_map_routing_features_and_shop_potions()
     print("ALL BRAIN V8 UPGRADE TESTS PASSED!")
