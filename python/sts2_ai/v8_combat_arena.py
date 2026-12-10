@@ -70,6 +70,7 @@ from .v7_combat_search import run_v7_combat_beam_search
 from .v7_trainer import average_v7_checkpoints, score_eval_metrics
 
 A10_ARENA_BUCKETS = (
+    "a10_act1_mob",
     "a10_act1_elite_boss",
     "a10_act2_hard_mob",
     "a10_act2_elite_boss",
@@ -78,11 +79,12 @@ A10_ARENA_BUCKETS = (
 )
 
 DEFAULT_A10_ARENA_WEIGHTS: dict[str, float] = {
+    "a10_act1_mob": 0.15,
     "a10_act1_elite_boss": 0.15,
-    "a10_act2_hard_mob": 0.15,
-    "a10_act2_elite_boss": 0.30,
+    "a10_act2_hard_mob": 0.20,
+    "a10_act2_elite_boss": 0.25,
     "a10_act3_combat": 0.15,
-    "a10_act3_boss": 0.25,
+    "a10_act3_boss": 0.10,
 }
 
 _FRESH_RNG_KEYS = (
@@ -113,8 +115,11 @@ def classify_a10_arena_bucket(act: int, row: int, room_type: str) -> str | None:
         if is_mon and row >= 4:
             return "a10_act2_hard_mob"
         return None
-    if act == 1 and (is_boss or is_elite):
-        return "a10_act1_elite_boss"
+    if act == 1:
+        if is_boss or is_elite:
+            return "a10_act1_elite_boss"
+        if is_mon:
+            return "a10_act1_mob"
     return None
 
 

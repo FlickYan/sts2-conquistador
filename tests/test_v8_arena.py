@@ -36,7 +36,8 @@ from sts2_ai.v8_combat_arena import (
 
 def test_arena_bank_and_rng_randomization() -> None:
     assert classify_a10_arena_bucket(1, 7, "Elite") == "a10_act1_elite_boss"
-    assert classify_a10_arena_bucket(1, 3, "Monster") is None
+    assert classify_a10_arena_bucket(1, 3, "Monster") == "a10_act1_mob"
+    assert classify_a10_arena_bucket(1, 3, "Rest") is None
     assert classify_a10_arena_bucket(2, 6, "Monster") == "a10_act2_hard_mob"
     assert classify_a10_arena_bucket(2, 2, "Monster") is None
     assert classify_a10_arena_bucket(2, 10, "Elite") == "a10_act2_elite_boss"
