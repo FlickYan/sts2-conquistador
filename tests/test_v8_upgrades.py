@@ -574,12 +574,12 @@ def test_v804_a10_xray_shaping_and_pure_win_sil() -> None:
     from sts2_ai.mp_pool import compute_a10_step_shaping
     meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
 
-    # 1. Surgery A: Hallway Monster healthy HP potion burn penalized (-0.45), Elite/Boss 0.0, low HP (<45%) 0.0
+    # 1. Surgery A (v8.05 balanced): Hallway Monster healthy HP potion burn (-0.12), Elite/Boss (+0.10), low HP (<55%) 0.0
     st_mob = {
         "context": {"act": 1, "floor": 3, "room_type": "Monster"},
         "player": {"hp": 65, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
     }
-    assert abs(compute_a10_step_shaping(st_mob, "combat_play", "use_potion", None, 10, meta) - (-0.45)) < 1e-6
+    assert abs(compute_a10_step_shaping(st_mob, "combat_play", "use_potion", None, 10, meta) - (-0.12)) < 1e-6
     st_mob_low = {
         "context": {"act": 1, "floor": 3, "room_type": "Monster"},
         "player": {"hp": 25, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
@@ -589,13 +589,13 @@ def test_v804_a10_xray_shaping_and_pure_win_sil() -> None:
         "context": {"act": 2, "floor": 16, "room_type": "Boss"},
         "player": {"hp": 70, "max_hp": 80, "potions": [{"id": "POTION.FIRE_POTION"}], "max_potions": 2, "deck": []},
     }
-    assert compute_a10_step_shaping(st_boss, "combat_play", "use_potion", None, 10, meta) == 0.0
+    assert abs(compute_a10_step_shaping(st_boss, "combat_play", "use_potion", None, 10, meta) - 0.10) < 1e-6
 
-    # 2. Surgery B: Shop removal (+0.12) & buy_relic (+0.15) & bloated Act 2/3 common filler penalty (-0.045) vs Power (0.0)
+    # 2. Surgery B (v8.05 smooth): Shop removal (+0.08) & buy_relic (+0.10) & bloated Act 2/3 common filler penalty (-0.03) vs Power (0.0)
     big_deck = [{"id": "CARD.STRIKE_IRONCLAD"}] * 5 + [{"id": "CARD.DEFEND_IRONCLAD"}] * 4 + [{"id": "CARD.ANGER"}] * 15
     st_shop = {"context": {"act": 2, "floor": 7, "room_type": "Shop"}, "player": {"hp": 60, "max_hp": 80, "deck": big_deck}}
-    assert abs(compute_a10_step_shaping(st_shop, "shop", "remove_card", None, 10, meta) - 0.12) < 1e-6
-    assert abs(compute_a10_step_shaping(st_shop, "shop", "buy_relic", None, 10, meta) - 0.15) < 1e-6
+    assert abs(compute_a10_step_shaping(st_shop, "shop", "remove_card", None, 10, meta) - 0.08) < 1e-6
+    assert abs(compute_a10_step_shaping(st_shop, "shop", "buy_relic", None, 10, meta) - 0.10) < 1e-6
 
     st_rew = {
         "context": {"act": 2, "floor": 8, "room_type": "Monster"},
@@ -605,7 +605,7 @@ def test_v804_a10_xray_shaping_and_pure_win_sil() -> None:
             {"index": 1, "id": "CARD.INFLAME"},
         ],
     }
-    assert abs(compute_a10_step_shaping(st_rew, "card_reward", "select_card_reward", {"card_index": 0}, 10, meta) - (-0.045)) < 1e-6
+    assert abs(compute_a10_step_shaping(st_rew, "card_reward", "select_card_reward", {"card_index": 0}, 10, meta) - (-0.03)) < 1e-6
     assert compute_a10_step_shaping(st_rew, "card_reward", "select_card_reward", {"card_index": 1}, 10, meta) == 0.0
 
     # 3. Surgery C: Pure Victory-Only SIL strictly rejects losing fl>=49 runs!

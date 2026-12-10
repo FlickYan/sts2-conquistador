@@ -121,20 +121,23 @@ def compute_a10_step_shaping(
     deck = p.get("deck") or state.get("deck") or []
     deck_len = len(deck) if isinstance(deck, list) else 0
 
-    # Surgery A: Hallway Monster Potion-Burn Cure (0.0 penalty on Elites & Bosses!)
+    # Surgery A (v8.05 balanced): Steer potions FROM healthy hallway mobs TO Elites & Bosses
+    # without making `buy_potion` negative-EV!
     if dec_now == "combat_play" and cmd == "use_potion":
-        if cur_room == "Monster" and hp_frac > 0.45:
+        if cur_room in ("Boss", "Elite"):
+            return 0.10
+        if cur_room == "Monster" and hp_frac > 0.55:
             n_pots = len(p.get("potions") or [])
             max_pots = max(1, int(p.get("max_potions", 2 if ascension >= 10 else 3)))
             if n_pots >= max_pots:
-                return -0.18 if cur_act <= 2 else -0.12
-            return -0.45 if cur_act <= 2 else -0.30
+                return -0.04 if cur_act <= 2 else -0.03
+            return -0.12 if cur_act <= 2 else -0.08
         return 0.0
 
     if ascension < 10:
         return 0.0
 
-    # Surgery B1: Shop Removal & Relic Priority + Anti-Bloat Card Filter
+    # Surgery B1 (v8.05 smooth): Shop Removal & Relic Priority + Anti-Bloat Card Filter
     if dec_now == "shop":
         if cmd == "remove_card":
             basics_or_curses = 0
@@ -145,9 +148,9 @@ def compute_a10_step_shaping(
                     "DEFEND" in cid and ("IRONCLAD" in cid or (cf and cf.rarity == "Basic"))
                 ) or (cf and cf.card_type in ("Curse", "Status")):
                     basics_or_curses += 1
-            return 0.12 if basics_or_curses >= 6 else 0.05
+            return 0.08 if basics_or_curses >= 6 else 0.03
         if cmd == "buy_relic":
-            return 0.15
+            return 0.10
         if cmd == "buy_card" and deck_len >= 20 and act_args:
             cidx = int(act_args.get("card_index", -1))
             shop_cards = state.get("cards") or (state.get("shop") or {}).get("cards") or []
@@ -155,10 +158,10 @@ def compute_a10_step_shaping(
             if isinstance(chosen, dict):
                 cf = meta.get_card(str(chosen.get("id") or ""))
                 if cf and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
-                    return -0.06
+                    return -0.04
         return 0.0
 
-    # Surgery B2: Act 2/3 Card Reward Bloat Discipline (keeps Powers, Rares, and Draw cards 100% unpenalized!)
+    # Surgery B2 (v8.05 smooth): Act 2/3 Card Reward Bloat Discipline (Powers, Rares, Draw 100% unpenalized!)
     if dec_now == "card_reward" and cmd == "select_card_reward" and cur_act >= 2 and deck_len >= 22 and act_args:
         cidx = int(act_args.get("card_index", -1))
         reward_cards = state.get("cards") or []
@@ -166,7 +169,7 @@ def compute_a10_step_shaping(
         if isinstance(chosen, dict):
             cf = meta.get_card(str(chosen.get("id") or ""))
             if cf and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
-                return -0.045
+                return -0.03
     return 0.0
 
 
