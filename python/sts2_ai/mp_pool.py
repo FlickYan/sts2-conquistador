@@ -268,38 +268,46 @@ def _worker_main(
                         except Exception:
                             pass
 
-                # v4.7 Boss-Breaker Reward Rebalancing (Victory +12.0 dwarfs partial floor shaping ~+4.5!):
+                # v4.7 Boss-Breaker Reward Rebalancing (Victory +14.0 / A10 +16.0 dwarfs partial floor shaping!):
                 # Forces PPO to draft scaling Powers/Draw, Smith key cards & crush Act 2/3 Bosses!
+                floor_advanced = False
                 if sl.prev_act == 0:
                     sl.prev_act = cur_act
                     sl.prev_total_fl = cur_total_fl
-                elif (cur_total_fl > sl.prev_total_fl or cur_act > sl.prev_act) and sl.ep_steps:
-                    r_prog = 0.035 + (0.06 if sl.prev_room_type == "Elite" else 0.0)
-                    if cur_act > sl.prev_act:
-                        r_prog += 0.80 if cur_act == 2 else 2.20
-                    sl.ep_steps[-1]["r"] += r_prog
+                elif cur_total_fl > sl.prev_total_fl or cur_act > sl.prev_act:
+                    floor_advanced = cur_total_fl > sl.prev_total_fl
+                    if sl.ep_steps:
+                        r_prog = 0.035 + (0.06 if sl.prev_room_type == "Elite" else 0.0)
+                        if cur_act > sl.prev_act:
+                            r_prog += 0.80 if cur_act == 2 else 2.20
+                        sl.ep_steps[-1]["r"] += r_prog
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
 
                 in_combat_now = (dec == "combat_play") or bool(sl.state.get("in_combat") or sl.state.get("hand"))
+                # v8.01 A10 Double-Boss Bridge Reward (FIXED for direct Boss #1 -> Boss #2 combat transition!):
+                # In STS2 A10 Act 3, defeating Boss #1 immediately enters SecondBossMapPoint (floor 49 -> 50)
+                # while staying `in_combat_now == True`. Detect BOTH floor-advance during Act-3 Boss and exiting Boss combat!
+                boss1_just_cleared = (
+                    sl.ascension >= 10
+                    and cur_act >= 3
+                    and sl.prev_room_type == "Boss"
+                    and not sl.a10_boss1_rewarded
+                    and dec != "game_over"
+                    and (floor_advanced or (sl.in_combat_prev and not in_combat_now))
+                )
+                if boss1_just_cleared:
+                    sl.a10_boss1_rewarded = True
+                    if sl.ep_steps:
+                        sl.ep_steps[-1]["r"] += 3.00
+                        sl.ep_steps[-1]["boss1_clear"] = True
+
                 if in_combat_now:
-                    if not sl.in_combat_prev:
+                    if (not sl.in_combat_prev) or boss1_just_cleared:
                         sl.combat_seq += 1
                     sl.in_combat_prev = True
                     sl.prev_room_type = cur_room
                 elif sl.in_combat_prev:
-                    # v8 A10 Double-Boss Bridge Reward (inspired by AlphaDefect):
-                    # Defeating A10 Act-3 Boss #1 and surviving to fight Boss #2 earns +2.5 milestone credit!
-                    if (
-                        sl.ascension >= 10
-                        and cur_act >= 3
-                        and sl.prev_room_type == "Boss"
-                        and not sl.a10_boss1_rewarded
-                        and dec != "game_over"
-                        and sl.ep_steps
-                    ):
-                        sl.ep_steps[-1]["r"] += 2.50
-                        sl.a10_boss1_rewarded = True
                     sl.in_combat_prev = False
 
                 if sl.state.get("map") and (sl.act_map is None or cur_act != sl.act_map_act):
@@ -442,7 +450,8 @@ def _worker_main(
                     total_fl = (act - 1) * 17 + floor
 
                     if record_transitions and sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 14.0 if victory else -0.50
+                        win_bonus = 16.0 if sl.ascension >= 10 else 14.0
+                        sl.ep_steps[-1]["r"] += win_bonus if victory else -0.50
                         # v6.01 Zero-Shock Value Scale Preservation:
                         # Keep gamma=0.999 and hp_pot_coef=0.0 so warm-started v5 Critic stays 100% calibrated
                         # from Iter 1 (avoiding -0.35*hp value-shift shock!); combat HP precision is learned
@@ -499,7 +508,9 @@ def _worker_main(
                             dones_list = [i == n_ep - 1 for i in range(n_ep)]
                             macro_r_list = [float(t["r"]) for t in sl.ep_steps]
                             combat_r_list = [
-                                float(t["r"]) if (in_c_list[i] and (i == n_ep - 1 or float(t["r"]) < 0.0)) else 0.0
+                                float(t["r"])
+                                if (in_c_list[i] and (i == n_ep - 1 or float(t["r"]) < 0.0 or t.get("boss1_clear")))
+                                else 0.0
                                 for i, t in enumerate(sl.ep_steps)
                             ]
                             v_mac_list = [0.0 if in_c_list[i] else float(t["v"]) for i, t in enumerate(sl.ep_steps)]
@@ -542,6 +553,7 @@ def _worker_main(
                             "ascension": sl.ascension,
                             "completed": completed,
                             "victory": victory,
+                            "a10_boss1_clear": bool(sl.a10_boss1_rewarded or (sl.ascension >= 10 and victory)),
                             "act": act,
                             "floor": floor,
                             "total_floor": total_fl,

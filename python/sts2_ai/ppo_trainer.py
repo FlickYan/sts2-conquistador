@@ -208,6 +208,10 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
         "avg_floor": round(avg_fl, 2),
         "max_floor": max_fl,
     }
+    if any(int(s.get("ascension", 0)) >= 10 for s in summaries):
+        b1 = sum(1 for s in summaries if s.get("a10_boss1_clear") or s["victory"] or s["total_floor"] >= 50)
+        out["boss1_clears"] = b1
+        out["boss1_pct"] = round(b1 / n * 100.0, 2)
     # Aggregate behavioral health telemetry so policy collapse (shop/campfire/combat) is caught on Eval 1!
     tels = [s["tel"] for s in summaries if isinstance(s.get("tel"), dict)]
     if tels:

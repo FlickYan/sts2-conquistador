@@ -27,7 +27,8 @@ from sts2_ai.entity_vocab import EntityVocab
 from sts2_ai.metadata import GameMetadata
 from sts2_ai.mp_pool import select_stratified_fdr
 from sts2_ai.muon import MuonOptimizer, select_muon_params
-from sts2_ai.ppo_trainer import EliteSilBuffer, SIL_KEYS
+from sts2_ai.ppo_trainer import EliteSilBuffer, SIL_KEYS, summarize_runs
+from sts2_ai.v7_gae import compute_decoupled_gae
 from sts2_ai.v7_trainer import average_v7_checkpoints, score_eval_metrics, v7_gpu_ppo_update
 
 
@@ -329,10 +330,47 @@ def test_dual_champion_scoring_and_model_soup() -> None:
     print(f"[PASS] test_dual_champion_scoring_and_model_soup | soup_max_err={max_err:.2e}")
 
 
+def test_a10_boss1_bridge_credit_and_summary() -> None:
+    # Simulate: Macro(step 0) -> Boss#1 combat(steps 1..2, +3.0 on kill) -> Boss#2 combat(steps 3..4, -0.5 on defeat)
+    in_c = [False, True, True, True, True]
+    dones = [False, False, False, False, True]
+    macro_r = [0.0, 0.0, 3.0, 0.0, -0.5]
+    combat_r = [0.0, 0.0, 3.0, 0.0, -0.5]
+    res = compute_decoupled_gae(
+        in_combat=in_c,
+        macro_rewards=macro_r,
+        combat_rewards=combat_r,
+        dones=dones,
+        v_macro=[0.0] * 5,
+        w_combat=[0.0] * 5,
+        gamma_macro=1.0,
+        lam_macro=0.96,
+        gamma_combat=0.996,
+        lam_combat=0.95,
+    )
+    # BOTH macro step 0 AND Boss#1 combat steps 1..2 must receive positive return from the +3.0 Boss#1 kill!
+    assert res.returns[0] > 2.0, f"Macro must get +2.5 net credit: {res.returns[0]}"
+    assert res.returns[1] > 2.0 and res.returns[2] > 2.0, f"Combat Boss#1 must get +2.5 credit: {res.returns[1:3]}"
+    assert res.returns[4] < 0.0, f"Boss#2 defeat step should stay negative: {res.returns[4]}"
+
+    sm = summarize_runs(
+        [
+            {"seed": "s1", "ascension": 10, "completed": True, "victory": False, "a10_boss1_clear": True, "act": 3, "floor": 16, "total_floor": 50},
+            {"seed": "s2", "ascension": 10, "completed": True, "victory": True, "a10_boss1_clear": True, "act": 3, "floor": 17, "total_floor": 51},
+            {"seed": "s3", "ascension": 10, "completed": True, "victory": False, "a10_boss1_clear": False, "act": 2, "floor": 5, "total_floor": 22},
+        ],
+        "TEST-A10",
+    )
+    assert sm["boss1_clears"] == 2 and abs(sm["boss1_pct"] - 66.67) < 0.02
+    assert sm["wins"] == 1 and abs(sm["win_rate_pct"] - 33.33) < 0.02
+    print(f"[PASS] test_a10_boss1_bridge_credit_and_summary | ret_boss1={res.returns[1]:.2f} | boss1_pct={sm['boss1_pct']}%")
+
+
 if __name__ == "__main__":
     test_combat_consequences_math()
     test_zero_shock_v8_surgery_and_trim_speed()
     test_muon_hybrid_ppo_and_nan_guard()
     test_pure_a10_sil_and_fdr_full_capacity()
     test_dual_champion_scoring_and_model_soup()
+    test_a10_boss1_bridge_credit_and_summary()
     print("ALL BRAIN V8 UPGRADE TESTS PASSED!")
