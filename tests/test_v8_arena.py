@@ -120,11 +120,11 @@ def test_real_engine_arena_harvest_rollout_and_frozen_macro() -> None:
         packed = roll["packed_transitions"]
         assert int(packed["g_num"].shape[0]) > 20, "Expected >20 combat transitions from Arena fights"
 
-    # 3. Verify Combat-Only PPO leaves macro_actor & macro_critic 100% BIT-EXACT UNCHANGED (0.000000 drift)!
+    # 3. Verify Combat-Only PPO leaves macro heads AND shared trunk 100% BIT-EXACT UNCHANGED (0.000000 drift)!
     macro_snap = {
         nm: p.detach().clone()
         for nm, p in model.named_parameters()
-        if nm.startswith("macro_actor.") or nm.startswith("macro_critic.")
+        if not (nm.startswith("combat_actor.") or nm.startswith("combat_critic.") or nm.startswith("aux_hp_head."))
     }
     combat_snap = {
         nm: p.detach().clone()

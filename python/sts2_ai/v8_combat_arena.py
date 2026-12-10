@@ -294,7 +294,7 @@ class _ArenaSlot:
         "entered_combat", "prev_total_fl", "prev_act", "prev_room_type", "boss1_cleared",
         "ep_steps", "pending_obs", "need_post_v_eval", "post_macro_obs", "post_v_macro",
         "act_map", "act_map_act", "cur_coord", "tmp_save", "last_map_save", "last_map_fl",
-        "harvested", "init_hp_frac", "repeat_key", "repeat_cnt",
+        "harvested", "init_hp_frac", "init_potions", "repeat_key", "repeat_cnt",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
@@ -323,6 +323,7 @@ class _ArenaSlot:
         self.last_map_fl = -1
         self.harvested: list[dict[str, Any]] = []
         self.init_hp_frac = 1.0
+        self.init_potions = 0
         self.repeat_key: tuple[int, str] = (-1, "")
         self.repeat_cnt = 0
 
@@ -559,6 +560,7 @@ def _arena_worker_main(
                     return
                 p_st = st.get("player") or {}
                 sl.init_hp_frac = float(p_st.get("hp", 50)) / max(1.0, float(p_st.get("max_hp", 80)))
+                sl.init_potions = len(p_st.get("potions") or [])
                 ctx = st.get("context") or {}
                 sl.prev_act = int(ctx.get("act", job.get("act", 1)))
                 sl.prev_total_fl = (sl.prev_act - 1) * 17 + int(ctx.get("floor", 0))
@@ -709,9 +711,12 @@ def _arena_worker_main(
                             v_boot = 0.0
                         else:
                             # Survived single combat! Bootstrap directly to frozen V_macro(post_combat)
-                            # + clear milestone credit + gentle HP preservation delta!
+                            # + clear milestone credit + HP preservation + non-Boss potion conservation penalty!
                             clear_bonus = 2.0 if is_boss else (1.0 if is_elite else 0.6)
-                            sl.ep_steps[-1]["r"] += clear_bonus - 1.5 * hp_lost_frac
+                            end_pots = len(p_end.get("potions") or [])
+                            pots_used = max(0, int(sl.init_potions) - end_pots)
+                            pot_pen = 0.0 if (is_boss and sl.prev_act >= 3) else (0.35 * pots_used)
+                            sl.ep_steps[-1]["r"] += clear_bonus - 1.5 * hp_lost_frac - pot_pen
                             v_boot = float(sl.post_v_macro if sl.post_v_macro is not None else 0.0)
 
                         # Standard bounded single-combat GAE (gamma=0.996, lam=0.95) with terminal bootstrap `v_boot`
@@ -1022,16 +1027,19 @@ class ArenaMultiProcPool:
         return {"summaries": summaries, "packed_transitions": packed, "diag": diag_agg}
 
 
-def freeze_macro_heads(model: Sts2UnifiedEntityAgentV7) -> tuple[list[nn.Parameter], list[nn.Parameter]]:
-    """Freeze `macro_actor` & `macro_critic` completely; split trainable params into `(combat_params, trunk_params)`."""
+def freeze_macro_heads(
+    model: Sts2UnifiedEntityAgentV7,
+    freeze_trunk: bool = True,
+) -> tuple[list[nn.Parameter], list[nn.Parameter]]:
+    """Freeze `macro_actor`, `macro_critic`, and (by default) the shared entity trunk so macro outputs are 100% bit-exact invariant!"""
     combat_params: list[nn.Parameter] = []
     trunk_params: list[nn.Parameter] = []
     for name, p in model.named_parameters():
-        if name.startswith("macro_actor.") or name.startswith("macro_critic."):
-            p.requires_grad_(False)
-        elif name.startswith("combat_actor.") or name.startswith("combat_critic."):
+        if name.startswith("combat_actor.") or name.startswith("combat_critic.") or name.startswith("aux_hp_head."):
             p.requires_grad_(True)
             combat_params.append(p)
+        elif freeze_trunk or name.startswith("macro_actor.") or name.startswith("macro_critic.") or name.startswith("aux_head."):
+            p.requires_grad_(False)
         else:
             p.requires_grad_(True)
             trunk_params.append(p)
@@ -1116,8 +1124,9 @@ def arena_gpu_ppo_update(
         muon_opt: MuonOptimizer | None = None
         muon_ids: set[int] = set()
         if optimizer_type == "muon":
-            # Apply Muon only to trainable 2D hidden weights (macro heads have requires_grad=False!)
-            muon_items = [(nm, p, k) for nm, p, k in select_muon_params(model) if p.requires_grad]
+            # Apply Muon strictly to combat-exclusive 2D hidden weights (NEVER overwrite shared trunk or macro heads!)
+            combat_ids = {id(p) for p in combat_params}
+            muon_items = [(nm, p, k) for nm, p, k in select_muon_params(model) if p.requires_grad and id(p) in combat_ids]
             if muon_items:
                 muon_opt = MuonOptimizer(muon_items, lr=lr, momentum=0.95, nesterov=True, ns_steps=5, rms=0.2, weight_decay=1e-4)
                 muon_ids = muon_opt.param_ids
