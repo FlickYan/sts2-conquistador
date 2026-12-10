@@ -279,6 +279,7 @@ def _worker_main(
                 # On A10, REMOVE the artificial +0.06 Elite bribe! Elites already grant real relics/gold/rares;
                 # bribing Elites on A10 caused reckless Act 1/2 suicide into early Elites!
                 floor_advanced = False
+                was_act3 = sl.prev_act >= 3
                 if sl.prev_act == 0:
                     sl.prev_act = cur_act
                     sl.prev_total_fl = cur_total_fl
@@ -294,12 +295,13 @@ def _worker_main(
                 sl.prev_act = max(sl.prev_act, cur_act)
 
                 in_combat_now = (dec == "combat_play") or bool(sl.state.get("in_combat") or sl.state.get("hand"))
-                # v8.01 A10 Double-Boss Bridge Reward (FIXED for direct Boss #1 -> Boss #2 combat transition!):
-                # In STS2 A10 Act 3, defeating Boss #1 immediately enters SecondBossMapPoint (floor 49 -> 50)
-                # while staying `in_combat_now == True`. Detect BOTH floor-advance during Act-3 Boss and exiting Boss combat!
+                # v8.01 A10 Double-Boss Bridge Reward (FIXED for direct Boss #1 -> Boss #2 transition,
+                # strictly guarded by `was_act3 and cur_fl >= 14` so clearing Act-2 Boss -> Act-3 Floor 1 NEVER false-triggers!):
                 boss1_just_cleared = (
                     sl.ascension >= 10
+                    and was_act3
                     and cur_act >= 3
+                    and cur_fl >= 14
                     and sl.prev_room_type == "Boss"
                     and not sl.a10_boss1_rewarded
                     and dec != "game_over"
