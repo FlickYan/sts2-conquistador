@@ -23,6 +23,7 @@ from __future__ import annotations
 import collections
 import concurrent.futures
 import copy
+import gc
 import json
 import multiprocessing as mp
 import random
@@ -239,15 +240,24 @@ def _pack_exit_transitions(trs: list[dict[str, Any]]) -> dict[str, Any]:
         return {}
     out: dict[str, Any] = {}
     for k in OBS_TENSOR_KEYS:
-        dtype = np.bool_ if k == "act_mask" else (np.float32 if k in FLOAT_KEYS else np.int64)
+        dtype = np.bool_ if k == "act_mask" else (np.float16 if k in FLOAT_KEYS else np.int32)
         out[k] = np.asarray([t[k] for t in trs], dtype=dtype)
-    out["a"] = np.asarray([t["a"] for t in trs], dtype=np.int64)
+    out["a"] = np.asarray([t["a"] for t in trs], dtype=np.int16)
     out["weight"] = np.asarray([t["weight"] for t in trs], dtype=np.float32)
     out["y_aux"] = np.asarray([t["y_aux"] for t in trs], dtype=np.float32)
     out["hp_post"] = np.asarray([t["hp_post"] for t in trs], dtype=np.float32)
     out["hp_mask"] = np.asarray([t["hp_mask"] for t in trs], dtype=np.float32)
     out["ret"] = np.asarray([t["ret"] for t in trs], dtype=np.float32)
     return out
+
+
+def _concat_packed(chunks: list[dict[str, Any]]) -> dict[str, Any]:
+    valid = [c for c in chunks if c and "g_num" in c and int(c["g_num"].shape[0]) > 0]
+    if not valid:
+        return {}
+    if len(valid) == 1:
+        return valid[0]
+    return {k: np.concatenate([c[k] for c in valid], axis=0) for k in valid[0]}
 
 
 class _ExpertSlot:
@@ -441,7 +451,7 @@ def _exit_worker_main(
             rng = random.Random(seed_rng)
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
-            transitions: list[dict[str, Any]] = []
+            packed_chunks: list[dict[str, Any]] = []
             interventions: dict[str, int] = {}
 
             init_t = []
@@ -522,9 +532,12 @@ def _exit_worker_main(
                             sl.ep_steps[ti]["weight"] = w_ep
                             sl.ep_steps[ti]["ret"] = ret_ep
 
-                        # Keep 100% of A10 Act2+/Win and A0 Win steps; subsample A10 Act1/A0 loss to keep dataset crisp!
+                        # Keep 100% of A10 Act2+/Win and A0 Win steps; subsample A10 Act1/A0 loss & pack immediately to save ~18x RAM!
                         if w_ep >= 1.0 or rng.random() < 0.35:
-                            transitions.extend(sl.ep_steps)
+                            packed_chunks.append(_pack_exit_transitions(sl.ep_steps))
+                            if len(packed_chunks) >= 24:
+                                packed_chunks = [_concat_packed(packed_chunks)]
+                        sl.ep_steps = []
 
                     jb = next(job_iter, None)
                     if jb is not None:
@@ -541,7 +554,7 @@ def _exit_worker_main(
                     continue
 
                 obs_list = [sl.pending_obs for sl in ready]  # type: ignore[misc]
-                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list)))
+                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list), len(summaries)))
                 _, logits_list, probs_list = conn.recv()
 
                 step_t = []
@@ -632,7 +645,7 @@ def _exit_worker_main(
 
                 list(io_pool.map(_step_one, step_t))
 
-            conn.send(("done_expert", worker_id, summaries, _pack_exit_transitions(transitions), interventions))
+            conn.send(("done_expert", worker_id, summaries, _concat_packed(packed_chunks), interventions))
     finally:
         for sl in slots:
             try:
@@ -712,9 +725,13 @@ class ExpertMultiProcPool:
             c.send(("run_expert", buckets[wid], character, seed_rng + wid * 1009, eps_explore))
 
         active = set(range(self.num_workers))
+        done_by_w: dict[int, int] = {w: 0 for w in range(self.num_workers)}
         summaries: list[dict[str, Any]] = []
         tr_chunks: list[dict[str, Any]] = []
         int_agg: dict[str, int] = {}
+        t_start = time.perf_counter()
+        last_log = t_start
+        total_jobs = len(jobs)
         while active:
             ready_conns = mp.connection.wait([self._conns[w] for w in active], timeout=0.05)
             pending_obs = []
@@ -722,8 +739,11 @@ class ExpertMultiProcPool:
                 msg = c.recv()
                 if msg[0] == "obs":
                     pending_obs.append((msg[1], msg[2], msg[3]))
+                    if len(msg) >= 5:
+                        done_by_w[msg[1]] = int(msg[4])
                 elif msg[0] == "done_expert":
                     active.discard(msg[1])
+                    done_by_w[msg[1]] = len(msg[2])
                     summaries.extend(msg[2])
                     if msg[3]:
                         tr_chunks.append(msg[3])
@@ -736,11 +756,16 @@ class ExpertMultiProcPool:
                 for wid, _, cnt in pending_obs:
                     self._conns[wid].send(("logits", logits_all[off : off + cnt], probs_all[off : off + cnt]))
                     off += cnt
+            now = time.perf_counter()
+            if now - last_log >= 25.0:
+                fin_n = sum(done_by_w.values())
+                print(
+                    f"  [exit-progress] {fin_n}/{total_jobs} finished workers={len(active)}/{self.num_workers} elapsed={now - t_start:.1f}s",
+                    flush=True,
+                )
+                last_log = now
 
-        packed: dict[str, Any] = {}
-        if tr_chunks:
-            for k in tr_chunks[0]:
-                packed[k] = np.concatenate([c[k] for c in tr_chunks], axis=0)
+        packed = _concat_packed(tr_chunks)
         return {"summaries": summaries, "packed_transitions": packed, "interventions": int_agg}
 
 
@@ -1075,13 +1100,13 @@ def run_v9_expert_iteration(
                 train_tr = cur_tr
             else:
                 train_tr = {k: np.concatenate([replay_bank[k], cur_tr[k]], axis=0) for k in cur_tr}
-            # Update elite replay bank with weight >= 2.0 (A10 Act3+, Boss#1, Wins) capped at 100k steps
+            # Update elite replay bank with weight >= 2.0 (A10 Act3+, Boss#1, Wins) capped at 60k steps (~450MB in fp16)
             w_all = train_tr["weight"]
             hi_idx = np.flatnonzero(w_all >= 2.0)
             if len(hi_idx) > 0:
-                if len(hi_idx) > 100000:
+                if len(hi_idx) > 60000:
                     # Keep highest-weight steps first, then most recent
-                    order = np.argsort(-w_all[hi_idx], kind="stable")[:100000]
+                    order = np.argsort(-w_all[hi_idx], kind="stable")[:60000]
                     hi_idx = np.sort(hi_idx[order])
                 replay_bank = {k: train_tr[k][hi_idx] for k in train_tr}
         else:
@@ -1102,6 +1127,10 @@ def run_v9_expert_iteration(
             ema_decay=ema_decay,
         )
         print(f"[EXIT R{rd} DISTILL] {json.dumps(d_stats)} | replay_elite_steps={int(replay_bank['a'].shape[0]) if replay_bank else 0}", flush=True)
+        del cur_tr, train_tr, roll
+        gc.collect()
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
 
         # Evaluate PURE NEURAL NETWORK (ZERO search, ZERO guards, 100% pure argmax Strict No-SL!)
         t_ev = time.perf_counter()
