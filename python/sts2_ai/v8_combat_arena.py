@@ -1219,11 +1219,11 @@ def arena_gpu_ppo_update(
                     else:
                         kl_pen = zero_t
 
-                    # Strict No-SL Search-to-Greedy KL Distillation on turns where Beam Search improved the line!
-                    s_cnt = bs_mask.sum()
+                    # Strict Lethal-Only No-SL Search-to-Greedy KL Distillation (normalized by batch size so 2 rare
+                    # search samples in a 512-step minibatch never get 256x amplified over PPO!)
                     if search_kl_coef > 0.0:
                         s_ce = -torch.where(batch["act_mask"], bs_probs * log_p_all, torch.zeros_like(bs_probs)).sum(dim=-1)
-                        search_loss = torch.where(s_cnt > 0.5, (s_ce * bs_mask).sum() / s_cnt.clamp(min=1.0), zero_t)
+                        search_loss = (s_ce * bs_mask).sum() / float(max(1, len(ba)))
                     else:
                         search_loss = zero_t
 

@@ -105,7 +105,22 @@ class EliteSilBuffer:
         chosen_act_type = packed_tr["act_types"][ar, a_arr]
         chosen_has_playable = packed_tr["act_feats"][ar, a_arr, 1]
         is_wasted_et = (chosen_act_type == 1) & (chosen_has_playable > 0.5)  # 1 == ACTION_TYPE_TO_IDX["end_turn"]
-        win_idx = np.flatnonzero((y_aux[:, 0] > 0.5) & (~is_wasted_et))
+        is_win = (y_aux[:, 0] > 0.5) & (~is_wasted_et)
+        # v8.03 A10 Boss-Reach Bootstrap SIL:
+        # While true A10 victories are still scarce (<6000 steps), also bootstrap from rare A10 Act-3 Boss /
+        # Boss-#1-clear trajectories (`total_fl >= 49`, `y_aux[:, 4] >= 0.93`). True victories ALWAYS take strict
+        # priority and evict non-victory bootstrap steps first once A10 wins start arriving!
+        cur_a10_wins = 0
+        if self.data and "y_aux" in self.data and "g_num" in self.data:
+            cur_a10_wins = int(((self.data["y_aux"][:, 0] > 0.5) & (self.data["g_num"][:, 6] >= 0.5)).sum())
+        is_a10_boss_boot = (
+            (packed_tr["g_num"][:, 6] >= 0.5)
+            & (y_aux[:, 4] >= 0.93)
+            & (~is_wasted_et)
+            if cur_a10_wins < 6000
+            else np.zeros(len(a_arr), dtype=bool)
+        )
+        win_idx = np.flatnonzero(is_win | is_a10_boss_boot)
         if len(win_idx) == 0:
             return 0
 
@@ -115,24 +130,38 @@ class EliteSilBuffer:
         else:
             merged = {k: np.concatenate([self.data[k], new_chunk[k]], axis=0) for k in SIL_KEYS}
 
+        # Once we have >=6000 real A10 victory steps, purge any leftover non-victory A10 bootstrap steps cleanly!
+        m_wins = merged["y_aux"][:, 0] > 0.5
+        m_a10_wins = m_wins & (merged["g_num"][:, 6] >= 0.5)
+        if int(m_a10_wins.sum()) >= 6000 and not bool(m_wins.all()):
+            w_only = np.flatnonzero(m_wins)
+            merged = {k: merged[k][w_only] for k in SIL_KEYS}
+            m_wins = merged["y_aux"][:, 0] > 0.5
+
         n_tot = int(merged["a"].shape[0])
         if n_tot > self.max_steps:
-            # v8.01 Stratified Victory SIL:
-            # - Pure A10 (len(a0_idx)==0): use 100% of max_steps for A10 wins!
-            # - Pure A0 (len(a10_idx)==0): use 100% of max_steps for A0 wins!
-            # - Mixed: reserve at least max_steps//2 for rare A10 wins (and expand if A0 doesn't fill its half).
-            a10_idx = np.flatnonzero(merged["g_num"][:, 6] >= 0.5)
-            a0_idx = np.flatnonzero(merged["g_num"][:, 6] < 0.5)
-            if len(a0_idx) == 0:
-                keep = a10_idx[-self.max_steps :].astype(np.int64)
-            elif len(a10_idx) == 0:
-                keep = a0_idx[-self.max_steps :].astype(np.int64)
+            # v8.03 Priority Stratified SIL:
+            # 1) Prioritize 100% of real Victories first (with A10/A0 stratification);
+            # 2) Only fill leftover capacity (up to max_steps // 2) with A10 Act-3 Boss bootstrap steps!
+            win_pos = np.flatnonzero(m_wins)
+            boot_pos = np.flatnonzero(~m_wins)
+            if len(win_pos) >= self.max_steps:
+                a10_w = win_pos[merged["g_num"][win_pos, 6] >= 0.5]
+                a0_w = win_pos[merged["g_num"][win_pos, 6] < 0.5]
+                if len(a0_w) == 0:
+                    keep = a10_w[-self.max_steps :].astype(np.int64)
+                elif len(a10_w) == 0:
+                    keep = a0_w[-self.max_steps :].astype(np.int64)
+                else:
+                    max_a10 = min(len(a10_w), max(self.max_steps // 2, self.max_steps - len(a0_w)))
+                    keep_a10 = a10_w[-max_a10:] if max_a10 > 0 else np.empty(0, dtype=np.int64)
+                    rem_a0 = self.max_steps - len(keep_a10)
+                    keep_a0 = a0_w[-rem_a0:] if rem_a0 > 0 else np.empty(0, dtype=np.int64)
+                    keep = np.sort(np.concatenate([keep_a10, keep_a0]).astype(np.int64))
             else:
-                max_a10 = min(len(a10_idx), max(self.max_steps // 2, self.max_steps - len(a0_idx)))
-                keep_a10 = a10_idx[-max_a10:] if max_a10 > 0 else np.empty(0, dtype=np.int64)
-                rem_a0 = self.max_steps - len(keep_a10)
-                keep_a0 = a0_idx[-rem_a0:] if rem_a0 > 0 else np.empty(0, dtype=np.int64)
-                keep = np.sort(np.concatenate([keep_a10, keep_a0]).astype(np.int64))
+                rem_boot = min(len(boot_pos), max(0, min(self.max_steps // 2, self.max_steps - len(win_pos))))
+                keep_boot = boot_pos[-rem_boot:] if rem_boot > 0 else np.empty(0, dtype=np.int64)
+                keep = np.sort(np.concatenate([win_pos, keep_boot]).astype(np.int64))
             merged = {k: merged[k][keep] for k in SIL_KEYS}
 
         self.data = merged
