@@ -27,6 +27,8 @@ ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "6")
 DISTILL_EPOCHS = os.environ.get("STS2_DISTILL_EPOCHS", "3")
 LR = os.environ.get("STS2_LR", "6.5e-5")
 KL_COEF = os.environ.get("STS2_KL_COEF", "0.12")
+EMA_DECAY = os.environ.get("STS2_EMA_DECAY", "0.990")
+POLICY_MODE = os.environ.get("STS2_POLICY_MODE", "rft")
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 
@@ -90,6 +92,8 @@ def main() -> None:
         "--distill-epochs", DISTILL_EPOCHS,
         "--lr", LR,
         "--kl-coef", KL_COEF,
+        "--ema-decay", EMA_DECAY,
+        "--policy-mode", POLICY_MODE,
         "--hf-repo", HF_REPO,
     ]
     run(cmd, cwd=REPO_DIR, env=env)

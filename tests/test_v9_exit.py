@@ -41,8 +41,19 @@ def test_v9_exit_end_to_end() -> None:
             _logits_fn,
             character="Ironclad",
             seed_rng=77,
+            policy_mode="expert",
+        )
+        roll_rft = pool.run_expert_batch(
+            [(f"rft_smoke_{i}", 10) for i in range(4)] + [(f"rft_a0_{i}", 0) for i in range(2)],
+            _logits_fn,
+            character="Ironclad",
+            seed_rng=88,
+            eps_explore=0.12,
+            policy_mode="rft",
         )
     assert len(roll["summaries"]) == 6, f"Expected 6 summaries, got {len(roll['summaries'])}"
+    assert len(roll_rft["summaries"]) == 6, f"Expected 6 RFT summaries, got {len(roll_rft['summaries'])}"
+    assert roll_rft["interventions"].get("top2_explore", 0) >= 1, f"Expected top2_explore > 0, got {roll_rft['interventions']}"
     packed = roll["packed_transitions"]
     assert packed and int(packed["g_num"].shape[0]) > 100, "Expected >100 Expert transitions"
     stats = exit_gpu_distill_update(
@@ -59,7 +70,7 @@ def test_v9_exit_end_to_end() -> None:
     nan_cnt = sum(int(torch.isnan(p).sum().item()) for p in model.parameters())
     assert nan_cnt == 0, f"Found {nan_cnt} NaNs!"
     assert stats["steps"] > 100 and stats["acc_pct"] > 50.0
-    print(f"[PASS] test_v9_exit_end_to_end | games=6 | interventions={roll['interventions']} | distill={stats}")
+    print(f"[PASS] test_v9_exit_end_to_end | games=6 | rft_int={roll_rft['interventions']} | distill={stats}")
 
 
 if __name__ == "__main__":

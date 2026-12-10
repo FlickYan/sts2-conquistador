@@ -447,7 +447,7 @@ def _exit_worker_main(
             if msg[0] != "run_expert":
                 continue
 
-            _, jobs, character, seed_rng, eps_explore = msg
+            _, jobs, character, seed_rng, eps_explore, policy_mode = msg
             rng = random.Random(seed_rng)
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
@@ -488,52 +488,70 @@ def _exit_worker_main(
                     })
 
                     if completed and sl.ep_steps:
-                        # Progress-weighted Expert Iteration trajectory weighting!
-                        if sl.ascension >= 10:
-                            if victory:
-                                w_ep = 12.0
-                            elif b1_ok:
-                                w_ep = 5.0
-                            elif act >= 3:
-                                w_ep = 2.5
-                            elif act >= 2:
-                                w_ep = 1.2
+                        # Trajectory weighting: strict elite-only rejection filtering in RFT mode!
+                        if policy_mode == "rft":
+                            if sl.ascension >= 10:
+                                if victory:
+                                    w_ep = 25.0
+                                elif b1_ok:
+                                    w_ep = 10.0
+                                elif act >= 3:
+                                    w_ep = 2.5 + 0.15 * max(0, total_fl - 34)
+                                elif total_fl >= 31:
+                                    w_ep = 0.8
+                                else:
+                                    w_ep = 0.0
                             else:
-                                w_ep = 0.4
+                                w_ep = 1.6 if victory else 0.0
+                            keep_ep = w_ep > 0.0
                         else:
-                            w_ep = 1.5 if victory else 0.25
-
-                        y_aux = [
-                            1.0 if victory else 0.0,
-                            1.0 if (act >= 2 or victory) else 0.0,
-                            1.0 if (act >= 3 or victory) else 0.0,
-                            1.0 if victory else 0.0,
-                            min(1.0, total_fl / 52.0),
-                        ]
-                        # Terminal normalized return proxy for critic calibration
-                        ret_ep = (16.0 if victory else (3.5 if b1_ok else (-0.5 + 0.08 * total_fl))) if sl.ascension >= 10 else (8.0 if victory else (-0.5 + 0.06 * total_fl))
-
-                        # Post-combat HP fraction backfill
-                        n_ep = len(sl.ep_steps)
-                        next_hp_after: float | None = None
-                        for ti in range(n_ep - 1, -1, -1):
-                            cid_i = sl.ep_steps[ti]["cid"]
-                            if cid_i == 0:
-                                sl.ep_steps[ti]["hp_post"] = 0.0
-                                sl.ep_steps[ti]["hp_mask"] = 0.0
+                            if sl.ascension >= 10:
+                                if victory:
+                                    w_ep = 12.0
+                                elif b1_ok:
+                                    w_ep = 5.0
+                                elif act >= 3:
+                                    w_ep = 2.5
+                                elif act >= 2:
+                                    w_ep = 1.2
+                                else:
+                                    w_ep = 0.4
                             else:
-                                if ti == n_ep - 1:
-                                    next_hp_after = sl.ep_steps[ti]["hp_frac"] if victory else 0.0
-                                elif sl.ep_steps[ti + 1]["cid"] != cid_i:
-                                    next_hp_after = sl.ep_steps[ti + 1]["hp_frac"]
-                                sl.ep_steps[ti]["hp_post"] = float(next_hp_after if next_hp_after is not None else 0.0)
-                                sl.ep_steps[ti]["hp_mask"] = 1.0
-                            sl.ep_steps[ti]["y_aux"] = y_aux
-                            sl.ep_steps[ti]["weight"] = w_ep
-                            sl.ep_steps[ti]["ret"] = ret_ep
+                                w_ep = 1.5 if victory else 0.25
+                            keep_ep = (w_ep >= 1.0) or (rng.random() < 0.35)
 
-                        # Keep 100% of A10 Act2+/Win and A0 Win steps; subsample A10 Act1/A0 loss & pack immediately to save ~18x RAM!
-                        if w_ep >= 1.0 or rng.random() < 0.35:
+                        if keep_ep:
+                            y_aux = [
+                                1.0 if victory else 0.0,
+                                1.0 if (act >= 2 or victory) else 0.0,
+                                1.0 if (act >= 3 or victory) else 0.0,
+                                1.0 if victory else 0.0,
+                                min(1.0, total_fl / 52.0),
+                            ]
+                            ret_ep = (
+                                (16.0 if victory else (3.5 if b1_ok else (-0.5 + 0.08 * total_fl)))
+                                if sl.ascension >= 10
+                                else (8.0 if victory else (-0.5 + 0.06 * total_fl))
+                            )
+
+                            n_ep = len(sl.ep_steps)
+                            next_hp_after: float | None = None
+                            for ti in range(n_ep - 1, -1, -1):
+                                cid_i = sl.ep_steps[ti]["cid"]
+                                if cid_i == 0:
+                                    sl.ep_steps[ti]["hp_post"] = 0.0
+                                    sl.ep_steps[ti]["hp_mask"] = 0.0
+                                else:
+                                    if ti == n_ep - 1:
+                                        next_hp_after = sl.ep_steps[ti]["hp_frac"] if victory else 0.0
+                                    elif sl.ep_steps[ti + 1]["cid"] != cid_i:
+                                        next_hp_after = sl.ep_steps[ti + 1]["hp_frac"]
+                                    sl.ep_steps[ti]["hp_post"] = float(next_hp_after if next_hp_after is not None else 0.0)
+                                    sl.ep_steps[ti]["hp_mask"] = 1.0
+                                sl.ep_steps[ti]["y_aux"] = y_aux
+                                sl.ep_steps[ti]["weight"] = w_ep
+                                sl.ep_steps[ti]["ret"] = ret_ep
+
                             packed_chunks.append(_pack_exit_transitions(sl.ep_steps))
                             if len(packed_chunks) >= 24:
                                 packed_chunks = [_concat_packed(packed_chunks)]
@@ -560,21 +578,44 @@ def _exit_worker_main(
                 step_t = []
                 for sl, obs, l_raw, pr_raw in zip(ready, obs_list, logits_list, probs_list):
                     assert obs is not None
-                    # Optional tiny exploration noise on non-fatal map/card turns to discover diverse winning lines
-                    if eps_explore > 0.0 and obs.get("decision") in ("map_select", "event_choice") and rng.random() < eps_explore:
-                        l_use = [float(x) + rng.gauss(0.0, 0.25) for x in l_raw]
+                    n_p = len(obs["act_payloads"])
+                    if policy_mode == "rft":
+                        # Pure-Engine Top-2 Plausible Exploration (ZERO hand-crafted heuristics!)
+                        if n_p <= 1:
+                            aid = 0
+                        else:
+                            l_act = l_raw[:n_p]
+                            p_act = pr_raw[:n_p]
+                            top1 = max(range(n_p), key=lambda i: l_act[i])
+                            top2 = max((i for i in range(n_p) if i != top1), key=lambda i: l_act[i])
+                            dec_rft = str(obs.get("decision") or "")
+                            e_prob = (0.45 * eps_explore) if dec_rft == "combat_play" else eps_explore
+                            if e_prob > 0.0 and float(p_act[top2]) >= 0.14 and rng.random() < e_prob:
+                                p1 = max(1e-6, float(p_act[top1]))
+                                p2 = max(1e-6, float(p_act[top2]))
+                                if rng.random() < (p2 / (p1 + p2)):
+                                    aid = top2
+                                    interventions["top2_explore"] = interventions.get("top2_explore", 0) + 1
+                                else:
+                                    aid = top1
+                            else:
+                                aid = top1
                     else:
-                        l_use = l_raw
-                    aid = apply_strict_nosl_expert_policy(
-                        state=sl.state,
-                        obs=obs,
-                        logits_raw=l_use,
-                        probs_raw=pr_raw,
-                        meta=meta,
-                        vocab=vocab,
-                        seed=rng.randint(1, 1 << 30),
-                        stats_out=interventions,
-                    )
+                        # Optional tiny exploration noise on non-fatal map/card turns to discover diverse winning lines
+                        if eps_explore > 0.0 and obs.get("decision") in ("map_select", "event_choice") and rng.random() < eps_explore:
+                            l_use = [float(x) + rng.gauss(0.0, 0.25) for x in l_raw]
+                        else:
+                            l_use = l_raw
+                        aid = apply_strict_nosl_expert_policy(
+                            state=sl.state,
+                            obs=obs,
+                            logits_raw=l_use,
+                            probs_raw=pr_raw,
+                            meta=meta,
+                            vocab=vocab,
+                            seed=rng.randint(1, 1 << 30),
+                            stats_out=interventions,
+                        )
                     cmd, act_args = obs["act_payloads"][aid]
 
                     # Telemetry
@@ -717,12 +758,13 @@ class ExpertMultiProcPool:
         character: str = "Ironclad",
         seed_rng: int = 404,
         eps_explore: float = 0.08,
+        policy_mode: str = "expert",
     ) -> dict[str, Any]:
         buckets: list[list[tuple[str, int]]] = [[] for _ in range(self.num_workers)]
         for i, jb in enumerate(jobs):
             buckets[i % self.num_workers].append(jb)
         for wid, c in enumerate(self._conns):
-            c.send(("run_expert", buckets[wid], character, seed_rng + wid * 1009, eps_explore))
+            c.send(("run_expert", buckets[wid], character, seed_rng + wid * 1009, eps_explore, policy_mode))
 
         active = set(range(self.num_workers))
         done_by_w: dict[int, int] = {w: 0 for w in range(self.num_workers)}
@@ -953,7 +995,8 @@ def run_v9_expert_iteration(
     kl_coef: float = 0.12,
     ema_decay: float = 0.992,
     soup_top_k: int = 4,
-    run_tag: str = "v9_00_exit",
+    policy_mode: str = "rft",
+    run_tag: str = "v9_01_rft",
     stage: str = "a10",
     hf_repo: str | None = None,
     hf_token: str | None = None,
@@ -1052,7 +1095,7 @@ def run_v9_expert_iteration(
         save_v7_checkpoint(latest_ckpt, model, vocab, extra=extra0)
         save_v7_checkpoint(best_ckpt, ema_model, vocab, extra=extra0)
         save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra=extra0)
-        state_p.write_text(json.dumps({"last_round": 0, "best_score": round(best_score, 3), "soup_entries": soup_entries}, indent=2), encoding="utf-8")
+        state_p.write_text(json.dumps({"last_round": 0, "last_iter": 0, "best_score": round(best_score, 3), "soup_entries": soup_entries}, indent=2), encoding="utf-8")
         with hist_p.open("a", encoding="utf-8") as hf:
             hf.write(json.dumps({"round": 0, "score": round(best_score, 3), "status": "exit_init", "a0": sa0_0, "a10": sa10_0}) + "\n")
         if hf_repo:
@@ -1071,16 +1114,17 @@ def run_v9_expert_iteration(
             [(f"{run_tag}_r{rd}_a10_{i:04d}", 10) for i in range(a10_games_per_round)]
             + [(f"{run_tag}_r{rd}_a0_{i:04d}", 0) for i in range(a0_games_per_round)]
         )
-        print(f"\n================ EXIT ROUND {rd}/{rounds} (Harvesting {len(jobs)} Strict No-SL Expert Games, lr={cur_lr:.6f}) ================", flush=True)
+        print(f"\n================ EXIT ROUND {rd}/{rounds} [mode={policy_mode}] (Harvesting {len(jobs)} Strict No-SL Games, lr={cur_lr:.6f}) ================", flush=True)
 
-        # Always harvest using the strongest current EMA policy wrapped inside the Strict No-SL Expert Teacher!
+        # Always harvest using the strongest current EMA policy!
         with ExpertMultiProcPool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path) as exp_pool:
             roll = exp_pool.run_expert_batch(
                 jobs,
                 _make_logits_fn(ema_model),
                 character=character,
                 seed_rng=41000 + rd * 97,
-                eps_explore=0.06 if rd <= 3 else 0.03,
+                eps_explore=(0.12 if rd <= 4 else 0.06) if policy_mode == "rft" else (0.06 if rd <= 3 else 0.03),
+                policy_mode=policy_mode,
             )
         exp_sums = roll["summaries"]
         ex_a0 = summarize_runs([s for s in exp_sums if s["ascension"] == 0], f"{run_tag.upper()} R{rd} EXPERT-TEACHER A0")
@@ -1181,7 +1225,7 @@ def run_v9_expert_iteration(
             vocab,
             extra={"ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}, "round": rd, "best_score": best_score},
         )
-        state_p.write_text(json.dumps({"last_round": rd, "best_score": round(best_score, 3), "soup_entries": soup_entries}, indent=2), encoding="utf-8")
+        state_p.write_text(json.dumps({"last_round": rd, "last_iter": rd, "best_score": round(best_score, 3), "soup_entries": soup_entries}, indent=2), encoding="utf-8")
         if hf_repo:
             sync_push_run_state(hf_repo, run_tag, stage, out_dir, token=hf_token)
 

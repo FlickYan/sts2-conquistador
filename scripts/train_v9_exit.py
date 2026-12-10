@@ -32,6 +32,7 @@ def main() -> int:
     ap.add_argument("--kl-coef", type=float, default=0.12)
     ap.add_argument("--ema-decay", type=float, default=0.992)
     ap.add_argument("--soup-top-k", type=int, default=4)
+    ap.add_argument("--policy-mode", choices=("rft", "expert"), default="rft")
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
@@ -61,6 +62,7 @@ def main() -> int:
         kl_coef=args.kl_coef,
         ema_decay=args.ema_decay,
         soup_top_k=args.soup_top_k,
+        policy_mode=args.policy_mode,
         run_tag=args.run_tag,
         stage=args.stage,
         hf_repo=args.hf_repo,
