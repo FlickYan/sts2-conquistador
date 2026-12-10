@@ -3900,6 +3900,23 @@ public class RunSimulator
             _rewardChoice = -1;
             _rewardWait?.Set();
         }
+
+        public void Reset()
+        {
+            var tcs = _pendingTcs;
+            PendingOptions = null;
+            PendingMinSelect = 0;
+            PendingMaxSelect = 0;
+            PendingPrompt = "";
+            _pendingTcs = null;
+            tcs?.TrySetResult(Array.Empty<CardModel>());
+
+            _rewardChoice = -1;
+            var rw = _rewardWait;
+            PendingRewardCards = null;
+            _rewardWait = null;
+            rw?.Set();
+        }
     }
 
     internal static class YieldPatches
@@ -4434,10 +4451,12 @@ public class RunSimulator
     {
         try
         {
+            _cardSelector.Reset();
             if (RunManager.Instance.IsInProgress)
                 RunManager.Instance.CleanUp(graceful: true);
             _testSelectorScope?.Dispose();
             _testSelectorScope = null;
+            _cardSelector.Reset();
             _runState = null;
             _combatTurnTimedOut = false;
             _pendingRewards = null;

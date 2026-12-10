@@ -468,11 +468,12 @@ def _arena_worker_main(
                 cur_total_fl = (cur_act - 1) * 17 + cur_fl
                 cur_room = str(ctx.get("room_type", sl.prev_room_type))
                 dec = str(sl.state.get("decision") or "other")
-                # In Sts2Headless, `card_select` triggered inside combat (Armaments / Headbutt / Burning Pact / True Grit+)
-                # omits `hand` and `in_combat`, so treat `card_select` while `sl.entered_combat` as STILL in combat!
+                # In Sts2Headless, `card_select` triggered inside combat (Armaments / Headbutt / Burning Pact / True Grit+
+                # OR Turn-1 Gambling Chip right after `select_map_node`) omits `hand` and `in_combat`, so treat
+                # `card_select` while `sl.entered_combat` OR right on room entry (`sl.steps == 1`) as STILL in combat!
                 in_combat_now = (
                     (dec == "combat_play")
-                    or (sl.entered_combat and dec == "card_select")
+                    or ((sl.entered_combat or sl.steps == 1) and dec == "card_select")
                     or bool(sl.state.get("in_combat") or sl.state.get("hand"))
                 )
 
