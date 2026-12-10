@@ -750,6 +750,25 @@ public static class PolicyLiveEncoder
 
         var (restElitePress, restConsecFights) = ComputeRestSiteMapContext(runState);
 
+        var ownedRelics = new HashSet<string>(
+            (player.Relics ?? Enumerable.Empty<RelicModel>())
+            .Where(r => r != null)
+            .Select(r => r.Id.Entry.ToUpperInvariant()));
+        bool hasMeat = ownedRelics.Any(r => r.Contains("MEAT_ON_THE_BONE"));
+        bool hasRedSkull = ownedRelics.Any(r => r.Contains("RED_SKULL"));
+        bool hasBloodVial = ownedRelics.Any(r => r.Contains("BLOOD_VIAL") && !r.Contains("FAKE"));
+        bool hasRedMask = ownedRelics.Any(r => r.Contains("RED_MASK"));
+        bool hasBurnOrBlack = ownedRelics.Any(r => r.Contains("BURNING_BLOOD") || r.Contains("BLACK_BLOOD"));
+        bool isAct3PreBoss = (runState.CurrentActIndex + 1 >= 3) && (v5.IsPreBoss > 0.5f);
+        bool healOverflowWaste = !isAct3PreBoss && (overflow > 1f || (v5.IsPreBoss > 0.5f && v5.HasPantograph > 0.5f && pantoHpRatio >= 0.80f));
+        bool halfHpCombo = !isAct3PreBoss && (
+            (hasMeat && hasRedSkull && hpRatio >= 0.35f && hpRatio <= 0.62f)
+            || (hasMeat && (hasBloodVial || hasRedMask || hasBurnOrBlack) && hpRatio >= 0.44f && hpRatio <= 0.62f)
+            || (hasBloodVial && hasRedMask && hpRatio >= 0.55f));
+        float smithHealWasteSig = (healOverflowWaste || halfHpCombo)
+            ? 1f
+            : ((v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 0.5f : 0f);
+
         // Option 0: HEAL, Option 1: SMITH
         obs.Actions.Add(new V4ActionToken
         {
@@ -768,7 +787,7 @@ public static class PolicyLiveEncoder
                 v5.HasMiniTent,
                 v5.SleepSyn / 4f,
                 v5.HasPantograph,
-                pantoHpRatio >= 0.85f ? 1f : 0f,
+                (healOverflowWaste || halfHpCombo || pantoHpRatio >= 0.85f) ? 1f : 0f,
                 restElitePress,
                 restConsecFights),
             Label = "睡觉回血",
@@ -791,7 +810,7 @@ public static class PolicyLiveEncoder
                 v5.HasMiniTent,
                 Math.Min(v5.NUnupDraw, 4) / 4f,
                 v5.HasPantograph,
-                (v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 1f : 0f,
+                smithHealWasteSig,
                 restElitePress,
                 restConsecFights),
             Label = "锻造升级",

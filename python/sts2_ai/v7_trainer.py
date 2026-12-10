@@ -408,7 +408,10 @@ def v7_gpu_ppo_update(
                     smith_thr = torch.where(elite_press >= 0.90, torch.maximum(smith_thr, thr_forced_el), smith_thr)
                     smith_thr = torch.where(is_pre_boss_rest, thr_boss, smith_thr)
 
-                    hp_ok_smith = act_v5_b[:, :, 3] >= smith_thr
+                    # Heal-overflow / Pantograph / Meat+RedSkull/BloodVial+RedMask combo (outside Act 3 Pre-Boss):
+                    # When resting wastes healing (`act_v5[9] >= 0.9`), immediately encourage Smith/non-Heal exploration!
+                    heal_waste_ok = act_v5_b[:, :, 9] >= 0.9
+                    hp_ok_smith = (act_v5_b[:, :, 3] >= smith_thr) | heal_waste_ok
                     smith_mask = smith_mask & hp_ok_smith & (act_v5_b[:, :, 1] > 0.01)
                 has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
                 smith_cnt = has_smith_hi.sum()

@@ -539,6 +539,29 @@ def _build_act_v5_rows(
         panto_hp_ratio = panto_hp / max_hp
         panto_overflow = max(0.0, (hp + 25.0 + raw_heal) - max_hp) / max_hp if (is_pre_boss > 0.5 and has_panto > 0.5) else (overflow / max_hp)
 
+        # Grandmaster Campfire Heal-Waste & Sustain Combo Signal (non-Act3-PreBoss!):
+        #   - Any heal overflow (hp + raw_heal > max_hp) outside Act 3 Pre-Boss wastes healing!
+        #   - Pantograph covering Boss HP (panto_hp >= 82% or panto+rest overflows) outside Act 3 Pre-Boss wastes healing!
+        #   - Sustain / Half-HP combos: Meat on the Bone (+12 HP <=50%), Red Skull (+3 Str <=50%),
+        #     Blood Vial (+2/fight), Red Mask (Turn-1 Weak all), Burning/Black Blood (+6/+12/fight)!
+        p_rels = {str(r.get("id") or "").upper() for r in ((state.get("player") or {}).get("relics") or [])}
+        has_meat = any("MEAT_ON_THE_BONE" in r for r in p_rels)
+        has_red_skull = any("RED_SKULL" in r for r in p_rels)
+        has_blood_vial = any("BLOOD_VIAL" in r and "FAKE" not in r for r in p_rels)
+        has_red_mask = any("RED_MASK" in r for r in p_rels)
+        has_burn_or_black = any(("BURNING_BLOOD" in r or "BLACK_BLOOD" in r) for r in p_rels)
+        is_act3_pre_boss = (v5_info["act"] >= 3.0) and (is_pre_boss > 0.5)
+        heal_overflow_waste = (not is_act3_pre_boss) and (overflow > 1.0 or (is_pre_boss > 0.5 and has_panto > 0.5 and panto_hp_ratio >= 0.80))
+        half_hp_combo = (not is_act3_pre_boss) and (
+            (has_meat and has_red_skull and 0.35 <= hp_ratio <= 0.62)
+            or (has_meat and (has_blood_vial or has_red_mask or has_burn_or_black) and 0.44 <= hp_ratio <= 0.62)
+            or (has_blood_vial and has_red_mask and hp_ratio >= 0.55)
+        )
+        smith_heal_waste_sig = (
+            1.0 if (heal_overflow_waste or half_hp_combo)
+            else (0.5 if (is_pre_boss < 0.5 and v5_info["rem_rests"] > 0.0) else 0.0)
+        )
+
         for ai, (cmd, args) in enumerate(act_payloads[:MAX_ACTIONS]):
             if cmd != "choose_option" or not args:
                 continue
@@ -557,7 +580,7 @@ def _build_act_v5_rows(
                     has_tent,
                     v5_info["sleep_syn"] / 4.0,
                     has_panto,
-                    1.0 if panto_hp_ratio >= 0.85 else 0.0,
+                    1.0 if (heal_overflow_waste or half_hp_combo or panto_hp_ratio >= 0.85) else 0.0,
                     v5_info["rest_elite_pressure"],
                     v5_info["rest_consec_fights"],
                 ]
@@ -572,7 +595,7 @@ def _build_act_v5_rows(
                     has_tent,
                     min(v5_info["n_unup_draw"], 4) / 4.0,
                     has_panto,
-                    1.0 if (is_pre_boss < 0.5 and v5_info["rem_rests"] > 0.0) else 0.0,
+                    smith_heal_waste_sig,
                     v5_info["rest_elite_pressure"],
                     v5_info["rest_consec_fights"],
                 ]

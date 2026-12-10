@@ -676,6 +676,51 @@ public static class InGameEvaluator
                  || o.GetType().Name.Contains(key, StringComparison.OrdinalIgnoreCase)));
 
         var specials = new List<string>();
+        int actNum = runState.CurrentActIndex + 1;
+        bool isPreBoss = floor >= 14;
+        bool isAct3PreBoss = actNum >= 3 && isPreBoss;
+        bool hasRegalPillow = EventAndRelicAdvisor.HasRelic(player, "REGAL_PILLOW");
+        bool hasPantograph = EventAndRelicAdvisor.HasRelic(player, "PANTOGRAPH");
+        bool hasMeat = EventAndRelicAdvisor.HasRelic(player, "MEAT_ON_THE_BONE");
+        bool hasRedSkull = EventAndRelicAdvisor.HasRelic(player, "RED_SKULL");
+        bool hasBloodVial = EventAndRelicAdvisor.HasRelic(player, "BLOOD_VIAL");
+        bool hasRedMask = EventAndRelicAdvisor.HasRelic(player, "RED_MASK");
+        bool hasBurnOrBlack = EventAndRelicAdvisor.HasRelic(player, "BURNING_BLOOD") || EventAndRelicAdvisor.HasRelic(player, "BLACK_BLOOD");
+
+        int rawHeal = (int)Math.Round(maxHp * 0.30) + (hasRegalPillow ? 15 : 0);
+        int overflowHp = Math.Max(0, (hp + rawHeal) - maxHp);
+        int pantoHp = (isPreBoss && hasPantograph) ? Math.Min(maxHp, hp + 25) : hp;
+        double pantoRatio = (double)pantoHp / maxHp;
+
+        if (!isAct3PreBoss)
+        {
+            if (isPreBoss && hasPantograph && pantoRatio >= 0.80)
+            {
+                preferRest = false;
+                specials.Add($"📏 缩放仪进Boss自动+25血(等效{pantoHp}/{maxHp}) → 无需睡觉,优先锻造/其他!");
+            }
+            else if (overflowHp > 0)
+            {
+                preferRest = false;
+                specials.Add($"💧 睡觉将溢出{overflowHp}血(浪费治疗) → 非三层Boss前优先锻造/其他!");
+            }
+
+            if (hasMeat && hasRedSkull && hpRatio >= 0.35 && hpRatio <= 0.62)
+            {
+                preferRest = false;
+                specials.Add("🍖💀 带骨肉+红头骨联动(半血+3力量且战后+12血) → 切忌睡觉破联动!");
+            }
+            else if (hasMeat && (hasBloodVial || hasRedMask || hasBurnOrBlack) && hpRatio >= 0.44 && hpRatio <= 0.62)
+            {
+                preferRest = false;
+                specials.Add("🍖🩸 带骨肉+续命/红面具控血体系 → 尽量别睡觉,优先锻造/其他!");
+            }
+            else if (hasBloodVial && hasRedMask && hpRatio >= 0.55)
+            {
+                specials.Add("🩸🎭 小血瓶+红面具首回合虚弱兜底 → 血线安全可大胆敲牌!");
+            }
+        }
+
         bool hasTent = EventAndRelicAdvisor.HasRelic(player, "MINIATURE_TENT");
         if (hasTent)
             specials.Add("⛺ 微型帐篷生效：本火堆全部选项可依次点完!");

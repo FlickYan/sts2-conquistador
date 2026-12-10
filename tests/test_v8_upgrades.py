@@ -519,7 +519,55 @@ def test_5tier_campfire_context_classification() -> None:
         (0, 5),
     )
     assert v_safe[10] == 0.0 and v_safe[11] == 0.0, f"Safe normal campfire must be (0.0, 0.0), got ({v_safe[10]}, {v_safe[11]})"
-    print("[PASS] test_5tier_campfire_context_classification | forced_elite=1.0, opt_elite=0.6, gauntlet=0.75, safe=0.0")
+
+    # 4. Non-Act3 Heal Overflow (60/80 + 24 = 84 > 80) AND Meat+RedSkull/BloodVial+RedMask combo -> smith_heal_waste_sig=1.0!
+    st_combo = {
+        "decision": "rest_site",
+        "in_combat": False,
+        "ascension": 10,
+        "context": {"act": 2, "floor": 6, "room_type": "RestSite", "ascension": 10},
+        "player": {
+            "character": "Ironclad",
+            "hp": 40,
+            "max_hp": 80,
+            "gold": 100,
+            "deck": [{"id": "CARD.BASH", "upgraded": False}],
+            "relics": [{"id": "RELIC.MEAT_ON_THE_BONE"}, {"id": "RELIC.RED_SKULL"}, {"id": "RELIC.RED_MASK"}],
+            "potions": [],
+            "max_potions": 2,
+        },
+        "options": [
+            {"index": 0, "option_id": "HEAL", "is_enabled": True},
+            {"index": 1, "option_id": "SMITH", "is_enabled": True},
+        ],
+    }
+    obs_combo = encode_v4_obs(st_combo, meta, vocab)
+    assert obs_combo["act_v5"][1][9] == 1.0, f"Meat+RedSkull half-HP combo must set smith_heal_waste_sig=1.0, got {obs_combo['act_v5'][1][9]}"
+
+    # Act 3 Pre-Boss exception: even with slight overflow (60/80 + 24 = 84), Act 3 Pre-Boss MUST NOT force heal_waste=1.0!
+    st_a3_boss = {
+        "decision": "rest_site",
+        "in_combat": False,
+        "ascension": 10,
+        "context": {"act": 3, "floor": 16, "room_type": "RestSite", "ascension": 10},
+        "player": {
+            "character": "Ironclad",
+            "hp": 60,
+            "max_hp": 80,
+            "gold": 100,
+            "deck": [{"id": "CARD.BASH", "upgraded": False}],
+            "relics": [],
+            "potions": [],
+            "max_potions": 2,
+        },
+        "options": [
+            {"index": 0, "option_id": "HEAL", "is_enabled": True},
+            {"index": 1, "option_id": "SMITH", "is_enabled": True},
+        ],
+    }
+    obs_a3 = encode_v4_obs(st_a3_boss, meta, vocab)
+    assert obs_a3["act_v5"][1][9] == 0.0, f"Act 3 Pre-Boss must allow topping off (sig=0.0), got {obs_a3['act_v5'][1][9]}"
+    print("[PASS] test_5tier_campfire_context_classification | forced_elite=1.0, opt_elite=0.6, gauntlet=0.75, safe=0.0, meat+skull=1.0, act3_boss_exc=0.0")
 
 
 if __name__ == "__main__":
