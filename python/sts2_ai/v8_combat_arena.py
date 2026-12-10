@@ -519,7 +519,7 @@ def _arena_worker_main(
         except Exception:
             _respawn(sl)
 
-    def _start_slot(sl: _ArenaSlot, mode: str, job: dict[str, Any]) -> None:
+    def _start_slot(sl: _ArenaSlot, mode: str, job: dict[str, Any], diag: dict[str, Any] | None = None) -> None:
         sl.mode = mode
         sl.job = job
         sl.steps = 0
@@ -544,8 +544,14 @@ def _arena_worker_main(
                 _advance_harvest(sl)
             else:
                 sv_json = randomize_save_combat_rng(job["save_json"], int(job["rng_seed"]))
-                st = sl.env.send({"cmd": "load_save", "json": sv_json, "lang": "en"}, timeout_s=45.0)
+                # Write save to RAM tmpfs file and pass `path` (avoids 64KB Linux stdin pipe stalls on Act 2/3 saves!)
+                sl.tmp_save.write_text(sv_json, encoding="utf-8")
+                st = sl.env.send({"cmd": "load_save", "path": str(sl.tmp_save), "lang": "en"}, timeout_s=45.0)
                 if st.get("type") == "error":
+                    if diag is not None:
+                        diag["load_err"] = diag.get("load_err", 0) + 1
+                        if "sample_err" not in diag:
+                            diag["sample_err"] = f"load_err: {str(st.get('message'))[:140]}"
                     sl.state = {"decision": "game_over", "victory": False}
                     sl.active = True
                     sl.pending_obs = None
@@ -557,11 +563,26 @@ def _arena_worker_main(
                 sl.prev_total_fl = (sl.prev_act - 1) * 17 + int(ctx.get("floor", 0))
                 sl.prev_room_type = str(job.get("room_type", "Monster"))
                 sl.cur_coord = (int(job["col"]), int(job["row"]))
-                sl.state = sl.env.step("select_map_node", {"col": int(job["col"]), "row": int(job["row"])})
+                sl.state = sl.env.send(
+                    {"cmd": "action", "action": "select_map_node", "args": {"col": int(job["col"]), "row": int(job["row"])}},
+                    timeout_s=30.0,
+                )
+                if sl.state.get("type") == "error" and diag is not None:
+                    diag["select_err"] = diag.get("select_err", 0) + 1
+                    if "sample_err" not in diag:
+                        diag["sample_err"] = f"select_err({job.get('bucket')}): {str(sl.state.get('message'))[:140]}"
                 sl.steps += 1
                 sl.active = True
                 _advance_arena(sl)
-        except Exception:
+                if not sl.entered_combat and diag is not None and sl.state.get("type") != "error":
+                    diag["not_combat"] = diag.get("not_combat", 0) + 1
+                    if "sample_err" not in diag:
+                        diag["sample_err"] = f"not_combat({job.get('bucket')}): dec={sl.state.get('decision')}"
+        except Exception as exc:
+            if diag is not None:
+                diag["exc_respawn"] = diag.get("exc_respawn", 0) + 1
+                if "sample_err" not in diag:
+                    diag["sample_err"] = f"exc({type(exc).__name__}): {str(exc)[:140]}"
             _respawn(sl)
             sl.active = True
 
@@ -639,6 +660,7 @@ def _arena_worker_main(
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
+            diag: dict[str, Any] = {"jobs": len(jobs), "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
 
             init_t = []
             for sl in slots:
@@ -648,7 +670,7 @@ def _arena_worker_main(
                 else:
                     sl.active = False
             if init_t:
-                list(io_pool.map(lambda t: _start_slot(t[0], "arena", t[1]), init_t))
+                list(io_pool.map(lambda t: _start_slot(t[0], "arena", t[1], diag), init_t))
 
             while True:
                 # 1. Batch-evaluate frozen V_macro(post_combat) for any slot that just survived a fight!
@@ -731,7 +753,7 @@ def _arena_worker_main(
                         sl.active = False
 
                 if refills:
-                    list(io_pool.map(lambda t: _start_slot(t[0], "arena", t[1]), refills))
+                    list(io_pool.map(lambda t: _start_slot(t[0], "arena", t[1], diag), refills))
 
                 ready = [sl for sl in slots if sl.active and sl.pending_obs is not None]
                 if not ready:
@@ -753,7 +775,9 @@ def _arena_worker_main(
                         if not any(("PAELS_EYE" in rid or "PAELS_TEARS" in rid) for rid in p_rels):
                             r_step = -0.015
 
-                    # Optional Strict No-SL 1-Turn Combat Beam Search Distillation Teacher (parallel on CPU workers!)
+                    # Strict Lethal-Only No-SL Combat Beam Search Distillation Teacher (parallel on CPU workers!):
+                    # ONLY distill 100% mathematically verified missed exact lethals so shallow 1-turn heuristics
+                    # NEVER overwrite multi-turn scaling / Demon Form / Barricade / Exhaust / Boss-2 lines!
                     s_probs = [0.0] * MAX_ACTIONS
                     s_mask = False
                     if (
@@ -774,8 +798,13 @@ def _arena_worker_main(
                                 seed=rng.randint(0, 1 << 30),
                                 obs=obs,
                             )
-                            if sres.nodes_expanded > 0 and (sres.found_lethal or sres.best_action_idx != aid):
-                                s_probs = sres.improved_probs
+                            if sres.nodes_expanded > 0 and sres.found_lethal and sres.best_action_idx != aid:
+                                n_leg = len(obs["act_payloads"])
+                                eps_m = 0.05 / max(1, n_leg)
+                                for li in range(min(n_leg, MAX_ACTIONS)):
+                                    s_probs[li] = eps_m
+                                if 0 <= sres.best_action_idx < MAX_ACTIONS:
+                                    s_probs[sres.best_action_idx] += 0.95
                                 s_mask = True
                         except Exception:
                             pass
@@ -801,7 +830,7 @@ def _arena_worker_main(
 
                 list(io_pool.map(_sa, step_t))
 
-            conn.send(("done_arena", worker_id, summaries, _pack_arena_transitions(transitions)))
+            conn.send(("done_arena", worker_id, summaries, _pack_arena_transitions(transitions), diag))
     finally:
         for sl in slots:
             try:
@@ -923,6 +952,7 @@ class ArenaMultiProcPool:
         active = set(range(self.num_workers))
         summaries: list[dict[str, Any]] = []
         tr_chunks: list[dict[str, Any]] = []
+        diag_agg: dict[str, Any] = {"jobs": 0, "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
         while active:
             ready_conns = mp.connection.wait([self._conns[w] for w in active], timeout=0.05)
             pending_obs = []
@@ -938,6 +968,12 @@ class ArenaMultiProcPool:
                     summaries.extend(msg[2])
                     if msg[3]:
                         tr_chunks.append(msg[3])
+                    if len(msg) >= 5 and isinstance(msg[4], dict):
+                        wd = msg[4]
+                        for dk in ("jobs", "load_err", "select_err", "not_combat", "exc_respawn"):
+                            diag_agg[dk] += int(wd.get(dk, 0))
+                        if "sample_err" in wd and "sample_err" not in diag_agg:
+                            diag_agg["sample_err"] = wd["sample_err"]
             if pending_vm:
                 merged_v = {k: np.concatenate([p[1][k] for p in pending_vm], axis=0) for k in OBS_TENSOR_KEYS}
                 v_all = gpu_vmacro_fn(merged_v)
@@ -982,7 +1018,7 @@ class ArenaMultiProcPool:
                             adv[i] = 0.70 * adv[i] + 0.30 * (float(erets[i]) - gid_mean[g])
                     packed["adv"] = adv
 
-        return {"summaries": summaries, "packed_transitions": packed}
+        return {"summaries": summaries, "packed_transitions": packed, "diag": diag_agg}
 
 
 def freeze_macro_heads(model: Sts2UnifiedEntityAgentV7) -> tuple[list[nn.Parameter], list[nn.Parameter]]:
@@ -1012,15 +1048,15 @@ def arena_gpu_ppo_update(
     device: Any,
     use_bf16: bool = True,
     lr: float = 2.0e-5,
-    trunk_lr_scale: float = 0.25,
+    trunk_lr_scale: float = 0.10,
     epochs: int = 2,
     batch_size: int = 512,
     clip_eps: float = 0.16,
     target_kl: float = 0.025,
-    combat_target_ent: float = 0.32,
-    combat_ent_weight: float = 0.025,
-    kl_coef: float = 0.035,
-    search_kl_coef: float = 0.35,
+    combat_target_ent: float = 0.35,
+    combat_ent_weight: float = 0.04,
+    kl_coef: float = 0.05,
+    search_kl_coef: float = 0.10,
     ema_model: Sts2UnifiedEntityAgentV7 | None = None,
     ema_decay: float = 0.996,
     optimizer_type: str = "muon",
@@ -1262,7 +1298,7 @@ def run_v8_combat_arena(
     envs_per_worker: int = 6,
     batch_size: int = 512,
     search_prob: float = 0.20,
-    search_kl_coef: float = 0.35,
+    search_kl_coef: float = 0.10,
     ppo_epochs: int = 2,
     ema_decay: float = 0.996,
     optimizer_type: str = "muon",
@@ -1410,7 +1446,8 @@ def run_v8_combat_arena(
     arena_pool.__enter__()
     try:
         for it in range(start_iter, iters + 1):
-            cur_lr = 2.0e-5 if it <= 12 else (1.5e-5 if it <= 24 else 1.0e-5)
+            frac = float(it) / max(1.0, float(iters))
+            cur_lr = 1.6e-5 if frac <= 0.50 else (1.2e-5 if frac <= 0.80 else 0.8e-5)
             rng = random.Random(91000 + it * 997)
             n_pairs = max(1, fights_per_iter // 2)
             jobs: list[dict[str, Any]] = []
@@ -1466,8 +1503,8 @@ def run_v8_combat_arena(
                 optimizer_type=optimizer_type,
             )
             print(
-                f"[ARENA ITER {it:02d}/{iters}] fights={len(sums)} ({time.perf_counter() - t_r:.1f}s) "
-                f"surv={surv_pct:.1f}% | buckets={b_stats} | ppo={json.dumps(ppo_stats)}",
+                f"[ARENA ITER {it:02d}/{iters}] fights={len(sums)}/{len(jobs)} ({time.perf_counter() - t_r:.1f}s) "
+                f"surv={surv_pct:.1f}% | buckets={b_stats} | diag={roll.get('diag')} | ppo={json.dumps(ppo_stats)}",
                 flush=True,
             )
 
@@ -1505,7 +1542,7 @@ def run_v8_combat_arena(
 
                 print(f"[ARENA Gating Iter {it}] A10_Score={sc:.2f} (best={best_score:.2f} -> {status}) | {time.perf_counter() - t_ev:.1f}s", flush=True)
                 with hist_p.open("a", encoding="utf-8") as hf:
-                    hf.write(json.dumps({"iter": it, "score": round(sc, 3), "status": status, "a0": sa0, "a10": sa10, "ppo": ppo_stats}) + "\n")
+                    hf.write(json.dumps({"iter": it, "score": round(sc, 3), "status": status, "fights": len(sums), "diag": roll.get("diag"), "a0": sa0, "a10": sa10, "ppo": ppo_stats}) + "\n")
                 if it < iters:
                     arena_pool = ArenaMultiProcPool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path)
                     arena_pool.__enter__()

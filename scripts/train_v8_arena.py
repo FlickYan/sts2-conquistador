@@ -29,7 +29,7 @@ def main() -> int:
     ap.add_argument("--envs-per-worker", type=int, default=6)
     ap.add_argument("--batch-size", type=int, default=512)
     ap.add_argument("--search-prob", type=float, default=0.20)
-    ap.add_argument("--search-kl-coef", type=float, default=0.35)
+    ap.add_argument("--search-kl-coef", type=float, default=0.10)
     ap.add_argument("--ppo-epochs", type=int, default=2)
     ap.add_argument("--ema-decay", type=float, default=0.996)
     ap.add_argument("--optimizer", choices=("muon", "adamw"), default="muon")
