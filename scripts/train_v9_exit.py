@@ -33,6 +33,8 @@ def main() -> int:
     ap.add_argument("--ema-decay", type=float, default=0.992)
     ap.add_argument("--soup-top-k", type=int, default=4)
     ap.add_argument("--policy-mode", choices=("rft", "expert"), default="rft")
+    ap.add_argument("--eval-a0-prefix", default="heldout_a0_")
+    ap.add_argument("--eval-a10-prefix", default="heldout_a10_")
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
@@ -63,6 +65,8 @@ def main() -> int:
         ema_decay=args.ema_decay,
         soup_top_k=args.soup_top_k,
         policy_mode=args.policy_mode,
+        eval_a0_prefix=args.eval_a0_prefix,
+        eval_a10_prefix=args.eval_a10_prefix,
         run_tag=args.run_tag,
         stage=args.stage,
         hf_repo=args.hf_repo,

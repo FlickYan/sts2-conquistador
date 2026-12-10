@@ -29,6 +29,8 @@ LR = os.environ.get("STS2_LR", "6.5e-5")
 KL_COEF = os.environ.get("STS2_KL_COEF", "0.12")
 EMA_DECAY = os.environ.get("STS2_EMA_DECAY", "0.990")
 POLICY_MODE = os.environ.get("STS2_POLICY_MODE", "rft")
+EVAL_A0_PREFIX = os.environ.get("STS2_EVAL_A0_PREFIX", "heldout_a0_")
+EVAL_A10_PREFIX = os.environ.get("STS2_EVAL_A10_PREFIX", "heldout_a10_")
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 
@@ -94,6 +96,8 @@ def main() -> None:
         "--kl-coef", KL_COEF,
         "--ema-decay", EMA_DECAY,
         "--policy-mode", POLICY_MODE,
+        "--eval-a0-prefix", EVAL_A0_PREFIX,
+        "--eval-a10-prefix", EVAL_A10_PREFIX,
         "--hf-repo", HF_REPO,
     ]
     run(cmd, cwd=REPO_DIR, env=env)

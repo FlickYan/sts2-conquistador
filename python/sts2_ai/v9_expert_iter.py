@@ -67,12 +67,6 @@ SCALING_POWER_TOKENS = (
     "DARK_EMBRACE",
     "METALLICIZE",
     "JUGGERNAUT",
-    "RUPTURE",
-    "COMBUST",
-    "BERSERK",
-    "BRUTALITY",
-    "EVOLVE",
-    "FIRE_BREATHING",
     "SPOT_WEAKNESS",
     "LIMIT_BREAK",
 )
@@ -177,9 +171,11 @@ def apply_strict_nosl_expert_policy(
                     if not any(tok in cid for tok in SCALING_POWER_TOKENS) and cf and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
                         logits_list[i] -= 2.5
             elif c_i == "buy_relic":
-                logits_list[i] += 0.8
+                logits_list[i] += 0.75
             elif c_i == "remove_card":
-                logits_list[i] += 0.65
+                logits_list[i] += 0.55
+            elif c_i == "buy_potion" and n_pots < max_pots:
+                logits_list[i] += 0.55
         if _argmax(logits_list) != orig_top and stats_out is not None:
             stats_out["shop_guard"] = stats_out.get("shop_guard", 0) + 1
 
@@ -940,7 +936,7 @@ def exit_gpu_distill_update(
                 else:
                     kl_pen = torch.tensor(0.0, device=device)
 
-                loss = ce_loss + 0.15 * v_loss + 0.20 * aux_loss + 0.10 * hp_loss + kl_coef * kl_pen
+                loss = ce_loss + 0.05 * v_loss + 0.02 * aux_loss + 0.05 * hp_loss + kl_coef * kl_pen
 
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -996,6 +992,8 @@ def run_v9_expert_iteration(
     ema_decay: float = 0.992,
     soup_top_k: int = 4,
     policy_mode: str = "rft",
+    eval_a0_prefix: str = "heldout_a0_",
+    eval_a10_prefix: str = "heldout_a10_",
     run_tag: str = "v9_01_rft",
     stage: str = "a10",
     hf_repo: str | None = None,
@@ -1042,8 +1040,8 @@ def run_v9_expert_iteration(
         return _fn
 
     eval_jobs = (
-        [(f"heldout_a0_{i + 1:04d}", 0) for i in range(max(0, eval_games))]
-        + [(f"heldout_a10_{i + 1:04d}", 10) for i in range(max(0, eval_a10_games))]
+        [(f"{eval_a0_prefix}{i + 1:04d}", 0) for i in range(max(0, eval_games))]
+        + [(f"{eval_a10_prefix}{i + 1:04d}", 10) for i in range(max(0, eval_a10_games))]
     )
 
     start_round = 1
