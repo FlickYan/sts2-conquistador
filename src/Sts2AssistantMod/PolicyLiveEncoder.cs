@@ -748,6 +748,8 @@ public static class PolicyLiveEncoder
             ? Math.Max(0f, (hp + 25f + rawHeal) - maxHp) / maxHp
             : (overflow / maxHp);
 
+        var (restElitePress, restConsecFights) = ComputeRestSiteMapContext(runState);
+
         // Option 0: HEAL, Option 1: SMITH
         obs.Actions.Add(new V4ActionToken
         {
@@ -766,7 +768,9 @@ public static class PolicyLiveEncoder
                 v5.HasMiniTent,
                 v5.SleepSyn / 4f,
                 v5.HasPantograph,
-                pantoHpRatio >= 0.85f ? 1f : 0f),
+                pantoHpRatio >= 0.85f ? 1f : 0f,
+                restElitePress,
+                restConsecFights),
             Label = "睡觉回血",
             SubTag = "HEAL",
         });
@@ -787,7 +791,9 @@ public static class PolicyLiveEncoder
                 v5.HasMiniTent,
                 Math.Min(v5.NUnupDraw, 4) / 4f,
                 v5.HasPantograph,
-                (v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 1f : 0f),
+                (v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 1f : 0f,
+                restElitePress,
+                restConsecFights),
             Label = "锻造升级",
             SubTag = "SMITH",
         });
@@ -1550,6 +1556,60 @@ public static class PolicyLiveEncoder
         }
 
         return Dfs(start);
+    }
+
+    private static (float ElitePressure, float ConsecFightsNorm) ComputeRestSiteMapContext(RunState runState)
+    {
+        var map = runState.Map;
+        if (map == null || !runState.CurrentMapCoord.HasValue) return (0f, 0f);
+        var cur = map.GetPoint(runState.CurrentMapCoord.Value);
+        if (cur?.Children == null) return (0f, 0f);
+        var children = cur.Children.Where(ch => ch != null).ToList();
+        if (children.Count == 0) return (0f, 0f);
+
+        var memoFe = new Dictionary<MapCoord, bool>();
+        var visFe = new HashSet<MapCoord>();
+        bool MustEliteBeforeRest(MapPoint pt)
+        {
+            if (memoFe.TryGetValue(pt.coord, out var c)) return c;
+            if (!visFe.Add(pt.coord)) return false;
+            bool res;
+            if (pt.PointType == MapPointType.RestSite) res = false;
+            else if (pt.PointType == MapPointType.Elite) res = true;
+            else
+            {
+                var chs = pt.Children?.Where(x => x != null).ToList();
+                res = chs != null && chs.Count > 0 && chs.All(MustEliteBeforeRest);
+            }
+            visFe.Remove(pt.coord);
+            memoFe[pt.coord] = res;
+            return res;
+        }
+
+        bool isLastBeforeForcedElite = children.All(MustEliteBeforeRest);
+        bool anyNextElite = children.Any(ch => ch.PointType == MapPointType.Elite);
+        float elitePress = isLastBeforeForcedElite ? 1f : (anyNextElite ? 0.6f : 0f);
+
+        var memoCf = new Dictionary<MapCoord, int>();
+        var visCf = new HashSet<MapCoord>();
+        int MinConsecFights(MapPoint pt)
+        {
+            if (memoCf.TryGetValue(pt.coord, out var c)) return c;
+            if (!visCf.Add(pt.coord)) return 0;
+            int res = 0;
+            if (pt.PointType == MapPointType.Monster || pt.PointType == MapPointType.Elite)
+            {
+                var chs = pt.Children?.Where(x => x != null).ToList();
+                int sub = (chs != null && chs.Count > 0) ? chs.Min(MinConsecFights) : 0;
+                res = 1 + sub;
+            }
+            visCf.Remove(pt.coord);
+            memoCf[pt.coord] = res;
+            return res;
+        }
+
+        int minCf = children.Min(MinConsecFights);
+        return (elitePress, Math.Min(minCf, 4) / 4f);
     }
 
     private static float[] Pad16(params float[] vals)

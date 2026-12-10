@@ -385,11 +385,30 @@ def v7_gpu_ppo_update(
                     & batch["act_mask"]
                 )
                 if act_v5_b is not None:
+                    # 5-Tier Campfire Context-Aware Smith Exploration Floor (A0 vs A10):
+                    #   1. Pre-Boss campfire (panto-adjusted HP):   A0 >= 0.78 | A10 >= 0.82
+                    #   2. Last campfire before a FORCED Elite:     A0 >= 0.75 | A10 >= 0.78
+                    #   3. Optional pre-Elite campfire:             A0 >= 0.72 | A10 >= 0.75
+                    #   4. Consecutive gauntlet (>=2 fights ahead): A0 >= 0.68 | A10 >= 0.72
+                    #   5. Safe normal campfire:                    A0 >= 0.58 | A10 >= 0.62
                     is_pre_boss_rest = act_v5_b[:, :, 2] >= 0.5
+                    elite_press = act_v5_b[:, :, 10]
+                    consec_f = act_v5_b[:, :, 11]
                     is_a10_b = (g[:, 6] >= 0.5).unsqueeze(-1)
-                    pre_boss_thr = torch.where(is_a10_b, 0.90, 0.82)
-                    norm_thr = torch.where(is_a10_b, 0.80, 0.72)
-                    hp_ok_smith = torch.where(is_pre_boss_rest, act_v5_b[:, :, 3] >= pre_boss_thr, act_v5_b[:, :, 3] >= norm_thr)
+
+                    thr_norm = torch.where(is_a10_b, 0.62, 0.58)
+                    thr_gauntlet = torch.where(is_a10_b, 0.72, 0.68)
+                    thr_opt_el = torch.where(is_a10_b, 0.75, 0.72)
+                    thr_forced_el = torch.where(is_a10_b, 0.78, 0.75)
+                    thr_boss = torch.where(is_a10_b, 0.82, 0.78)
+
+                    smith_thr = thr_norm
+                    smith_thr = torch.where(consec_f >= 0.49, torch.maximum(smith_thr, thr_gauntlet), smith_thr)
+                    smith_thr = torch.where(elite_press >= 0.40, torch.maximum(smith_thr, thr_opt_el), smith_thr)
+                    smith_thr = torch.where(elite_press >= 0.90, torch.maximum(smith_thr, thr_forced_el), smith_thr)
+                    smith_thr = torch.where(is_pre_boss_rest, thr_boss, smith_thr)
+
+                    hp_ok_smith = act_v5_b[:, :, 3] >= smith_thr
                     smith_mask = smith_mask & hp_ok_smith & (act_v5_b[:, :, 1] > 0.01)
                 has_smith_hi = smith_mask.any(dim=-1).float() * is_rest * has_choice
                 smith_cnt = has_smith_hi.sum()

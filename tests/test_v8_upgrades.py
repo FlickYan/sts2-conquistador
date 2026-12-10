@@ -459,6 +459,69 @@ def test_a10_map_routing_features_and_shop_potions() -> None:
     print("[PASS] test_a10_map_routing_features_and_shop_potions | hard_mob/escape_route/max_potions=2 verified")
 
 
+def test_5tier_campfire_context_classification() -> None:
+    meta = GameMetadata(REPO_ROOT / "data/meta/latest.json")
+    vocab = EntityVocab.from_metadata(meta)
+
+    def _encode_rest(rows: list, cur_xy: tuple[int, int]) -> list[float]:
+        st = {
+            "decision": "rest_site",
+            "in_combat": False,
+            "ascension": 10,
+            "context": {"act": 2, "floor": cur_xy[1], "room_type": "RestSite", "ascension": 10},
+            "player": {"character": "Ironclad", "hp": 52, "max_hp": 80, "gold": 100, "deck": [{"id": "CARD.BASH", "upgraded": False}], "relics": [], "potions": [], "max_potions": 2},
+            "options": [
+                {"index": 0, "option_id": "HEAL", "is_enabled": True},
+                {"index": 1, "option_id": "SMITH", "is_enabled": True},
+            ],
+        }
+        obs = encode_v4_obs(st, meta, vocab, cached_map={"rows": rows}, cur_coord=cur_xy)
+        return obs["act_v5"][1]  # SMITH row
+
+    # 1. Last campfire before FORCED Elite + 3 consecutive fights (Monster -> Monster -> Elite -> Boss)
+    v_forced = _encode_rest(
+        [
+            [{"col": 0, "row": 5, "type": "RestSite", "children": [{"col": 0, "row": 6}]}],
+            [{"col": 0, "row": 6, "type": "Monster", "children": [{"col": 0, "row": 7}]}],
+            [{"col": 0, "row": 7, "type": "Monster", "children": [{"col": 0, "row": 8}]}],
+            [{"col": 0, "row": 8, "type": "Elite", "children": [{"col": 0, "row": 9}]}],
+            [{"col": 0, "row": 9, "type": "Boss", "children": []}],
+        ],
+        (0, 5),
+    )
+    assert v_forced[10] == 1.0, f"Forced Elite before any RestSite must give elite_pressure=1.0, got {v_forced[10]}"
+    assert abs(v_forced[11] - 0.75) < 1e-5, f"3 consecutive fights must give 0.75, got {v_forced[11]}"
+
+    # 2. Optional pre-Elite campfire (can pick Elite OR Unknown) -> elite_pressure=0.6, consec=0.0
+    v_opt = _encode_rest(
+        [
+            [{"col": 0, "row": 5, "type": "RestSite", "children": [{"col": 0, "row": 6}, {"col": 1, "row": 6}]}],
+            [
+                {"col": 0, "row": 6, "type": "Elite", "children": [{"col": 0, "row": 7}]},
+                {"col": 1, "row": 6, "type": "Unknown", "children": [{"col": 0, "row": 7}]},
+            ],
+            [{"col": 0, "row": 7, "type": "Boss", "children": []}],
+        ],
+        (0, 5),
+    )
+    assert abs(v_opt[10] - 0.6) < 1e-5, f"Optional next-room Elite must give 0.6, got {v_opt[10]}"
+    assert v_opt[11] == 0.0, f"Unknown branch gives 0 min consecutive fights, got {v_opt[11]}"
+
+    # 3. Safe normal campfire (Unknown -> RestSite -> Elite) -> another RestSite before Elite => 0.0, 0.0!
+    v_safe = _encode_rest(
+        [
+            [{"col": 0, "row": 5, "type": "RestSite", "children": [{"col": 0, "row": 6}]}],
+            [{"col": 0, "row": 6, "type": "Unknown", "children": [{"col": 0, "row": 7}]}],
+            [{"col": 0, "row": 7, "type": "RestSite", "children": [{"col": 0, "row": 8}]}],
+            [{"col": 0, "row": 8, "type": "Elite", "children": [{"col": 0, "row": 9}]}],
+            [{"col": 0, "row": 9, "type": "Boss", "children": []}],
+        ],
+        (0, 5),
+    )
+    assert v_safe[10] == 0.0 and v_safe[11] == 0.0, f"Safe normal campfire must be (0.0, 0.0), got ({v_safe[10]}, {v_safe[11]})"
+    print("[PASS] test_5tier_campfire_context_classification | forced_elite=1.0, opt_elite=0.6, gauntlet=0.75, safe=0.0")
+
+
 if __name__ == "__main__":
     test_combat_consequences_math()
     test_zero_shock_v8_surgery_and_trim_speed()
@@ -467,4 +530,5 @@ if __name__ == "__main__":
     test_dual_champion_scoring_and_model_soup()
     test_a10_boss1_bridge_credit_and_summary()
     test_a10_map_routing_features_and_shop_potions()
+    test_5tier_campfire_context_classification()
     print("ALL BRAIN V8 UPGRADE TESTS PASSED!")

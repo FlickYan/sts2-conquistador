@@ -275,6 +275,100 @@ def _map_lookahead_from_coord(
     return is_pre, floors_to_boss, min(elites, 8) / 8.0, min(rests, 6) / 6.0, min(shops, 4) / 4.0
 
 
+def _rest_site_map_context(
+    map_data: dict[str, Any] | None,
+    cur_coord: tuple[int, int] | None,
+) -> tuple[float, float]:
+    """Classify the exact Campfire tactical context from the visible Act map DAG (100% strict No-SL).
+
+    Returns `(elite_pressure, consec_fights_norm)`:
+      - `elite_pressure`:
+          `1.0` = last campfire before a FORCED Elite (every branch hits an Elite before any other RestSite!)
+          `0.6` = immediate next room offers an Elite (optional pre-Elite campfire)
+          `0.0` = no immediate/forced pre-Elite pressure
+      - `consec_fights_norm`:
+          `min(min_consec_fights, 4) / 4.0`, where `min_consec_fights` is the minimum number of
+          consecutive combat rooms (Monster/Elite) unavoidable right after leaving this campfire
+          before reaching a non-combat breather (RestSite/Shop/Unknown/Treasure/Boss).
+    """
+    if not map_data or not map_data.get("rows") or cur_coord is None:
+        return 0.0, 0.0
+    nodes: dict[tuple[int, int], dict[str, Any]] = {}
+    for row_nodes in map_data.get("rows") or []:
+        if isinstance(row_nodes, list):
+            for n in row_nodes:
+                nodes[(int(n["col"]), int(n["row"]))] = n
+    cur_nd = nodes.get(cur_coord)
+    if not cur_nd:
+        return 0.0, 0.0
+    children = [
+        (int(ch["col"]), int(ch["row"]))
+        for ch in (cur_nd.get("children") or [])
+        if (int(ch["col"]), int(ch["row"])) in nodes
+    ]
+    if not children:
+        return 0.0, 0.0
+
+    # 1. Forced-Elite-before-any-other-RestSite check (exact DAG DP)
+    memo_fe: dict[tuple[int, int], bool] = {}
+    vis_fe: set[tuple[int, int]] = set()
+
+    def _must_elite_before_rest(c: tuple[int, int]) -> bool:
+        if c in memo_fe:
+            return memo_fe[c]
+        if c in vis_fe:
+            return False
+        vis_fe.add(c)
+        nd = nodes[c]
+        t = str(nd.get("type", ""))
+        if t == "RestSite":
+            res = False
+        elif t == "Elite":
+            res = True
+        else:
+            chs = [
+                (int(ch["col"]), int(ch["row"]))
+                for ch in (nd.get("children") or [])
+                if (int(ch["col"]), int(ch["row"])) in nodes
+            ]
+            res = bool(chs) and all(_must_elite_before_rest(cc) for cc in chs)
+        vis_fe.discard(c)
+        memo_fe[c] = res
+        return res
+
+    is_last_before_forced_elite = all(_must_elite_before_rest(cc) for cc in children)
+    any_next_elite = any(str(nodes[cc].get("type", "")) == "Elite" for cc in children)
+    elite_pressure = 1.0 if is_last_before_forced_elite else (0.6 if any_next_elite else 0.0)
+
+    # 2. Minimum consecutive combat rooms immediately after leaving this campfire
+    memo_cf: dict[tuple[int, int], int] = {}
+    vis_cf: set[tuple[int, int]] = set()
+
+    def _min_consec_fights(c: tuple[int, int]) -> int:
+        if c in memo_cf:
+            return memo_cf[c]
+        if c in vis_cf:
+            return 0
+        vis_cf.add(c)
+        nd = nodes[c]
+        t = str(nd.get("type", ""))
+        if t in ("Monster", "Elite"):
+            chs = [
+                (int(ch["col"]), int(ch["row"]))
+                for ch in (nd.get("children") or [])
+                if (int(ch["col"]), int(ch["row"])) in nodes
+            ]
+            res = 1 + (min(_min_consec_fights(cc) for cc in chs) if chs else 0)
+        else:
+            res = 0
+        vis_cf.discard(c)
+        memo_cf[c] = res
+        return res
+
+    min_cf = min(_min_consec_fights(cc) for cc in children)
+    return elite_pressure, min(min_cf, 4) / 4.0
+
+
 def _compute_v5_context(
     state: dict[str, Any],
     meta: GameMetadata,
@@ -382,6 +476,9 @@ def _compute_v5_context(
     ]
     assert len(g_v5) == G_V5_DIM
 
+    map_src = state.get("map") or cached_map
+    rest_elite_pressure, rest_consec_fights = _rest_site_map_context(map_src, cur_coord)
+
     info = {
         "act": float(ctx.get("act", state.get("act", 1))),
         "deck_len": len(deck),
@@ -401,6 +498,8 @@ def _compute_v5_context(
         "is_pre_boss": is_pre_boss,
         "rem_elites": rem_el,
         "rem_rests": rem_rs,
+        "rest_elite_pressure": rest_elite_pressure,
+        "rest_consec_fights": rest_consec_fights,
         "has_pantograph": has_pantograph,
         "has_mini_tent": has_mini_tent,
         "has_active_maw_bank": has_active_maw_bank,
@@ -459,8 +558,8 @@ def _build_act_v5_rows(
                     v5_info["sleep_syn"] / 4.0,
                     has_panto,
                     1.0 if panto_hp_ratio >= 0.85 else 0.0,
-                    0.0,
-                    0.0,
+                    v5_info["rest_elite_pressure"],
+                    v5_info["rest_consec_fights"],
                 ]
             elif oid == "SMITH":
                 out[ai] = [
@@ -474,8 +573,8 @@ def _build_act_v5_rows(
                     min(v5_info["n_unup_draw"], 4) / 4.0,
                     has_panto,
                     1.0 if (is_pre_boss < 0.5 and v5_info["rem_rests"] > 0.0) else 0.0,
-                    0.0,
-                    0.0,
+                    v5_info["rest_elite_pressure"],
+                    v5_info["rest_consec_fights"],
                 ]
             else:
                 vec = [1.0 if s in oid else 0.0 for s in SPECIAL_REST_IDS]
