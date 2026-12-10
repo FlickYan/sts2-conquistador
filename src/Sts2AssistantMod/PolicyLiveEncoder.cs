@@ -757,14 +757,13 @@ public static class PolicyLiveEncoder
         bool hasMeat = ownedRelics.Any(r => r.Contains("MEAT_ON_THE_BONE"));
         bool hasRedSkull = ownedRelics.Any(r => r.Contains("RED_SKULL"));
         bool hasBloodVial = ownedRelics.Any(r => r.Contains("BLOOD_VIAL") && !r.Contains("FAKE"));
-        bool hasRedMask = ownedRelics.Any(r => r.Contains("RED_MASK"));
         bool hasBurnOrBlack = ownedRelics.Any(r => r.Contains("BURNING_BLOOD") || r.Contains("BLACK_BLOOD"));
         bool isAct3PreBoss = (runState.CurrentActIndex + 1 >= 3) && (v5.IsPreBoss > 0.5f);
         bool healOverflowWaste = !isAct3PreBoss && (overflow > 1f || (v5.IsPreBoss > 0.5f && v5.HasPantograph > 0.5f && pantoHpRatio >= 0.80f));
         bool halfHpCombo = !isAct3PreBoss && (
             (hasMeat && hasRedSkull && hpRatio >= 0.35f && hpRatio <= 0.62f)
-            || (hasMeat && (hasBloodVial || hasRedMask || hasBurnOrBlack) && hpRatio >= 0.44f && hpRatio <= 0.62f)
-            || (hasBloodVial && hasRedMask && hpRatio >= 0.55f));
+            || (hasRedSkull && (hasBloodVial || hasBurnOrBlack) && hpRatio >= 0.40f && hpRatio <= 0.58f)
+            || (hasMeat && (hasBloodVial || hasBurnOrBlack) && hpRatio >= 0.44f && hpRatio <= 0.60f));
         float smithHealWasteSig = (healOverflowWaste || halfHpCombo)
             ? 1f
             : ((v5.IsPreBoss < 0.5f && v5.RemRests > 0f) ? 0.5f : 0f);

@@ -541,21 +541,20 @@ def _build_act_v5_rows(
 
         # Grandmaster Campfire Heal-Waste & Sustain Combo Signal (non-Act3-PreBoss!):
         #   - Any heal overflow (hp + raw_heal > max_hp) outside Act 3 Pre-Boss wastes healing!
-        #   - Pantograph covering Boss HP (panto_hp >= 82% or panto+rest overflows) outside Act 3 Pre-Boss wastes healing!
-        #   - Sustain / Half-HP combos: Meat on the Bone (+12 HP <=50%), Red Skull (+3 Str <=50%),
-        #     Blood Vial (+2/fight), Red Mask (Turn-1 Weak all), Burning/Black Blood (+6/+12/fight)!
+        #   - Pantograph covering Boss HP (panto_hp >= 80%) outside Act 3 Pre-Boss wastes healing!
+        #   - Half-HP / Sustain combos: Meat on the Bone (+12 HP <=50%) + Red Skull (+3 Str <=50%)
+        #     + Blood Vial (+2/fight) / Burning or Black Blood (+6/+12/fight)!
         p_rels = {str(r.get("id") or "").upper() for r in ((state.get("player") or {}).get("relics") or [])}
         has_meat = any("MEAT_ON_THE_BONE" in r for r in p_rels)
         has_red_skull = any("RED_SKULL" in r for r in p_rels)
         has_blood_vial = any("BLOOD_VIAL" in r and "FAKE" not in r for r in p_rels)
-        has_red_mask = any("RED_MASK" in r for r in p_rels)
         has_burn_or_black = any(("BURNING_BLOOD" in r or "BLACK_BLOOD" in r) for r in p_rels)
         is_act3_pre_boss = (v5_info["act"] >= 3.0) and (is_pre_boss > 0.5)
         heal_overflow_waste = (not is_act3_pre_boss) and (overflow > 1.0 or (is_pre_boss > 0.5 and has_panto > 0.5 and panto_hp_ratio >= 0.80))
         half_hp_combo = (not is_act3_pre_boss) and (
             (has_meat and has_red_skull and 0.35 <= hp_ratio <= 0.62)
-            or (has_meat and (has_blood_vial or has_red_mask or has_burn_or_black) and 0.44 <= hp_ratio <= 0.62)
-            or (has_blood_vial and has_red_mask and hp_ratio >= 0.55)
+            or (has_red_skull and (has_blood_vial or has_burn_or_black) and 0.40 <= hp_ratio <= 0.58)
+            or (has_meat and (has_blood_vial or has_burn_or_black) and 0.44 <= hp_ratio <= 0.60)
         )
         smith_heal_waste_sig = (
             1.0 if (heal_overflow_waste or half_hp_combo)

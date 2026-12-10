@@ -684,7 +684,6 @@ public static class InGameEvaluator
         bool hasMeat = EventAndRelicAdvisor.HasRelic(player, "MEAT_ON_THE_BONE");
         bool hasRedSkull = EventAndRelicAdvisor.HasRelic(player, "RED_SKULL");
         bool hasBloodVial = EventAndRelicAdvisor.HasRelic(player, "BLOOD_VIAL");
-        bool hasRedMask = EventAndRelicAdvisor.HasRelic(player, "RED_MASK");
         bool hasBurnOrBlack = EventAndRelicAdvisor.HasRelic(player, "BURNING_BLOOD") || EventAndRelicAdvisor.HasRelic(player, "BLACK_BLOOD");
 
         int rawHeal = (int)Math.Round(maxHp * 0.30) + (hasRegalPillow ? 15 : 0);
@@ -710,14 +709,15 @@ public static class InGameEvaluator
                 preferRest = false;
                 specials.Add("🍖💀 带骨肉+红头骨联动(半血+3力量且战后+12血) → 切忌睡觉破联动!");
             }
-            else if (hasMeat && (hasBloodVial || hasRedMask || hasBurnOrBlack) && hpRatio >= 0.44 && hpRatio <= 0.62)
+            else if (hasRedSkull && (hasBloodVial || hasBurnOrBlack) && hpRatio >= 0.40 && hpRatio <= 0.58)
             {
                 preferRest = false;
-                specials.Add("🍖🩸 带骨肉+续命/红面具控血体系 → 尽量别睡觉,优先锻造/其他!");
+                specials.Add("💀🩸 红头骨+小血瓶/燃烧之血控血(半血+3力量) → 尽量别睡觉破buff!");
             }
-            else if (hasBloodVial && hasRedMask && hpRatio >= 0.55)
+            else if (hasMeat && (hasBloodVial || hasBurnOrBlack) && hpRatio >= 0.44 && hpRatio <= 0.60)
             {
-                specials.Add("🩸🎭 小血瓶+红面具首回合虚弱兜底 → 血线安全可大胆敲牌!");
+                preferRest = false;
+                specials.Add("🍖🩸 带骨肉+小血瓶/燃烧之血续命体系 → 优先锻造/其他!");
             }
         }
 

@@ -532,7 +532,7 @@ def test_5tier_campfire_context_classification() -> None:
             "max_hp": 80,
             "gold": 100,
             "deck": [{"id": "CARD.BASH", "upgraded": False}],
-            "relics": [{"id": "RELIC.MEAT_ON_THE_BONE"}, {"id": "RELIC.RED_SKULL"}, {"id": "RELIC.RED_MASK"}],
+            "relics": [{"id": "RELIC.MEAT_ON_THE_BONE"}, {"id": "RELIC.RED_SKULL"}, {"id": "RELIC.BLOOD_VIAL"}],
             "potions": [],
             "max_potions": 2,
         },
