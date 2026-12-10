@@ -133,7 +133,8 @@ public sealed record PlannedRouteBranch(
     double TotalScore,
     string StanceTag,
     string RoutePreview,
-    string Reason
+    string Reason,
+    List<MapCoord> BestPath
 );
 
 /// <summary>
@@ -658,12 +659,19 @@ public static class ActStrategyPlanner
                         return 1.65 + bonus;
                     case MapPointType.Unknown:
                     {
-                        double v = lowHp ? 1.05 : 0.75;
+                        double v = lowHp ? 1.15 : (asc >= 5 && pt.coord.row >= 4 ? 1.05 : 0.75);
                         if (owned.Contains("DOWSING_ROD")) v += 0.95;
                         return v + bonus;
                     }
                     case MapPointType.Monster:
-                        return (lowHp ? 0.25 : (needTech ? 1.15 : 0.75)) + bonus;
+                    {
+                        // A10 Back-Half Hard-Pool Monster awareness (row >= 4 switches from easy to hard pool!)
+                        bool isHardPool = asc >= 5 && pt.coord.row >= 4;
+                        double v = isHardPool
+                            ? (lowHp ? -0.95 : (needTech ? 0.35 : -0.35))
+                            : (lowHp ? 0.25 : (needTech ? 1.15 : 0.75));
+                        return v + bonus;
+                    }
                     default:
                         return bonus;
                 }
@@ -686,8 +694,8 @@ public static class ActStrategyPlanner
                     if (ch != null && visited.Add((ch.coord.col, ch.coord.row))) q.Enqueue(ch);
             }
 
-            // DP stores (bestTotalScore, elitesOnBestPath, campsOnBestPath, shopsOnBestPath, unknownsOnBestPath, hitsSpoils)
-            var dp = new Dictionary<(int col, int row), (double Score, int El, int Ca, int Sh, int Un, bool Spoils)>();
+            // DP stores (bestTotalScore, elites, camps, shops, unknowns, hitsSpoils, bestChildCoord)
+            var dp = new Dictionary<(int col, int row), (double Score, int El, int Ca, int Sh, int Un, bool Spoils, MapCoord? BestChild)>();
             foreach (var pt in allNodes.OrderByDescending(x => x.coord.row))
             {
                 double selfVal = NodeVal(pt);
@@ -698,7 +706,8 @@ public static class ActStrategyPlanner
                 bool sSp = spoilsCoord.HasValue && pt.coord.col == spoilsCoord.Value.col && pt.coord.row == spoilsCoord.Value.row;
 
                 bool hasChild = false;
-                (double Score, int El, int Ca, int Sh, int Un, bool Spoils) best = (-1e9, 0, 0, 0, 0, false);
+                (double Score, int El, int Ca, int Sh, int Un, bool Spoils, MapCoord? BestChild) best = (-1e9, 0, 0, 0, 0, false, null);
+                MapCoord? bestChCoord = null;
                 if (pt.Children != null)
                 {
                     foreach (var ch in pt.Children)
@@ -708,6 +717,7 @@ public static class ActStrategyPlanner
                             if (!hasChild || cv.Score > best.Score)
                             {
                                 best = cv;
+                                bestChCoord = ch.coord;
                                 hasChild = true;
                             }
                         }
@@ -715,9 +725,24 @@ public static class ActStrategyPlanner
                 }
                 // Slight discount (0.94) so immediate needs slightly outweigh distant row 14 nodes
                 if (hasChild)
-                    dp[(pt.coord.col, pt.coord.row)] = (selfVal + 0.94 * best.Score, sEl + best.El, sCa + best.Ca, sSh + best.Sh, sUn + best.Un, sSp || best.Spoils);
+                    dp[(pt.coord.col, pt.coord.row)] = (selfVal + 0.94 * best.Score, sEl + best.El, sCa + best.Ca, sSh + best.Sh, sUn + best.Un, sSp || best.Spoils, bestChCoord);
                 else
-                    dp[(pt.coord.col, pt.coord.row)] = (selfVal, sEl, sCa, sSh, sUn, sSp);
+                    dp[(pt.coord.col, pt.coord.row)] = (selfVal, sEl, sCa, sSh, sUn, sSp, null);
+            }
+
+            List<MapCoord> ReconstructPath(MapCoord startCoord)
+            {
+                var path = new List<MapCoord> { startCoord };
+                var seen = new HashSet<(int col, int row)> { (startCoord.col, startCoord.row) };
+                var cur = startCoord;
+                while (dp.TryGetValue((cur.col, cur.row), out var step) && step.BestChild.HasValue)
+                {
+                    var nxt = step.BestChild.Value;
+                    if (!seen.Add((nxt.col, nxt.row))) break;
+                    path.Add(nxt);
+                    cur = nxt;
+                }
+                return path;
             }
 
             // Blend V4 map_select policy probabilities when PolicyEngine is active
@@ -740,7 +765,7 @@ public static class ActStrategyPlanner
             foreach (var pt in nextPoints)
             {
                 if (!dp.TryGetValue((pt.coord.col, pt.coord.row), out var info))
-                    info = (NodeVal(pt), 0, 0, 0, 0, false);
+                    info = (NodeVal(pt), 0, 0, 0, 0, false, null);
                 double totalScore = info.Score;
                 string aiPart = "";
                 if (v4MapProbs.TryGetValue((pt.coord.col, pt.coord.row), out double mProb))
@@ -774,6 +799,7 @@ public static class ActStrategyPlanner
                     MapPointType.Shop when bossReport.BossId == "THE_INSATIABLE_BOSS" => $"进店找抽牌药/爆发({gold}G)",
                     MapPointType.Shop => gold >= 160 ? $"金币充足({gold}G)补强" : $"金币偏少({gold}G)",
                     MapPointType.Unknown when owned.Contains("DOWSING_ROD") => "踩?房推进寻龙尺",
+                    MapPointType.Monster when asc >= 5 && pt.coord.row >= 4 => "A10后半强化小怪池,注意保血",
                     _ => info.Spoils && !owned.Contains("ECTOPLASM") ? "★路线直达600G藏宝图格!" : preview,
                 };
 
@@ -783,7 +809,8 @@ public static class ActStrategyPlanner
                     totalScore,
                     stance,
                     preview,
-                    reason));
+                    reason,
+                    ReconstructPath(pt.coord)));
             }
 
             return (transitionBanner, branches.OrderByDescending(b => b.TotalScore).Take(4).ToList());

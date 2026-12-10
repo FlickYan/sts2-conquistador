@@ -171,6 +171,8 @@ public static class AssistantModEntry
         _lastLoggedEventKey = "";
         ActStrategyPlanner.ResetRunTracking();
         RunDecisionTracker.Reset();
+        MapRouteDrawer.ResetSignature();
+        LastBestMapPath = null;
         _runReviewLines.Clear();
         _runReviewLines.Add($"# 杀戮尖塔2 对局复盘日志 ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
         string brainName = InGameEvaluator.PolicyEngine?.ModelTag
@@ -328,10 +330,14 @@ public static class AssistantModEntry
             if (planned.Count > 0)
             {
                 RunDecisionTracker.SetPendingMapBranches(planned);
+                LastBestMapPath = planned[0].BestPath;
                 ActiveHud.ShowPlannedMapRecommendations(eval, bossRep, headerNote, planned);
+                if (Settings.AutoDrawMapRoute && planned[0].BestPath.Count > 0)
+                    MapRouteDrawer.DrawRouteDeferred(runState, planned[0].BestPath, forceRedraw: false);
             }
             else
             {
+                LastBestMapPath = null;
                 var fallback = InGameEvaluator.RateMapBranches(runState, player);
                 if (fallback.Count > 0) ActiveHud.ShowMapRecommendations(eval, fallback);
             }
@@ -339,6 +345,32 @@ public static class AssistantModEntry
         catch (Exception ex)
         {
             Log.Warn($"[STS2-AI-Assistant] ShowLiveMapPlan error: {ex.Message}");
+        }
+    }
+
+    internal static List<MegaCrit.Sts2.Core.Map.MapCoord>? LastBestMapPath;
+
+    internal static void DrawRecommendedRouteNow()
+    {
+        try
+        {
+            var runState = GetLiveRunState();
+            var player = runState?.Players?.FirstOrDefault();
+            if (runState == null || player == null) return;
+            if (LastBestMapPath == null || LastBestMapPath.Count == 0)
+            {
+                var deck = player.Deck?.Cards?.Where(c => c != null).ToList() ?? new();
+                var eval = InGameEvaluator.EvaluateDeck(runState, player, deck);
+                var bossRep = ActStrategyPlanner.AnalyzeBossStrategy(runState, player, eval);
+                var (_, planned) = ActStrategyPlanner.PlanActRoutes(runState, player, eval, bossRep);
+                if (planned.Count > 0) LastBestMapPath = planned[0].BestPath;
+            }
+            if (LastBestMapPath != null && LastBestMapPath.Count > 0)
+                MapRouteDrawer.DrawRouteDeferred(runState, LastBestMapPath, forceRedraw: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[STS2-AI-Assistant] DrawRecommendedRouteNow error: {ex.Message}");
         }
     }
 

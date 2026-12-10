@@ -4,6 +4,7 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -29,6 +30,10 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private readonly Label _modeValLabel;
     private readonly Button _dimsBtn;
     private readonly Button _logBtn;
+    private readonly HBoxContainer _mapDrawRow;
+    private readonly Button _drawRouteBtn;
+    private readonly Button _autoDrawBtn;
+    private readonly Button _clearRouteBtn;
     private readonly Label _headerLabel;
     private readonly RichTextLabel _contentLabel;
     private readonly CenterContainer _radarWrap;
@@ -241,6 +246,53 @@ public sealed class AssistantOverlayHud : CanvasLayer
         btnRow.AddChild(_logBtn);
         _body.AddChild(btnRow);
 
+        // --- Contextual Map Route Drawing Bar (shown ONLY while NMapScreen is open!) ---
+        _mapDrawRow = new HBoxContainer
+        {
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        };
+        _mapDrawRow.AddThemeConstantOverride("separation", 5);
+
+        _drawRouteBtn = new Button
+        {
+            Text = "✏ 画推荐线",
+            CustomMinimumSize = new Vector2(96, 25),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "调用游戏自带画线功能，按当前状态重新规划并画出直达Boss的最优路线",
+        };
+        StyleActionButton(_drawRouteBtn, isPrimary: true);
+        _drawRouteBtn.Pressed += () => AssistantModEntry.DrawRecommendedRouteNow();
+
+        _autoDrawBtn = new Button
+        {
+            CustomMinimumSize = new Vector2(92, 25),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "开关打开地图时自动按最新血量/牌组重画推荐路线",
+        };
+        StyleActionButton(_autoDrawBtn, isPrimary: false);
+        _autoDrawBtn.Pressed += ToggleAutoDrawMap;
+
+        _clearRouteBtn = new Button
+        {
+            Text = "清线",
+            CustomMinimumSize = new Vector2(54, 25),
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "清除当前地图上已画的路线",
+        };
+        StyleActionButton(_clearRouteBtn, isPrimary: false);
+        _clearRouteBtn.Pressed += () => MapRouteDrawer.ClearNativeDrawings();
+
+        _mapDrawRow.AddChild(_drawRouteBtn);
+        _mapDrawRow.AddChild(_autoDrawBtn);
+        _mapDrawRow.AddChild(_clearRouteBtn);
+        _body.AddChild(_mapDrawRow);
+
         // --- Advice Content ---
         _contentLabel = new RichTextLabel
         {
@@ -399,6 +451,15 @@ public sealed class AssistantOverlayHud : CanvasLayer
         RefreshButtons();
     }
 
+    private void ToggleAutoDrawMap()
+    {
+        AssistantModEntry.Settings.AutoDrawMapRoute = !AssistantModEntry.Settings.AutoDrawMapRoute;
+        AssistantModEntry.SaveSettings();
+        RefreshButtons();
+        if (AssistantModEntry.Settings.AutoDrawMapRoute)
+            AssistantModEntry.DrawRecommendedRouteNow();
+    }
+
     private void RefreshButtons()
     {
         var isNoSl = AssistantModEntry.Settings.AssistMode == AssistMode.NoSL;
@@ -412,6 +473,10 @@ public sealed class AssistantOverlayHud : CanvasLayer
         bool logOn = AssistantModEntry.Settings.AutoExportReviewLog;
         _logBtn.Text = logOn ? "复盘: 开" : "复盘: 关";
         _logBtn.AddThemeColorOverride("font_color", logOn ? new Color("#A5D6A7") : ColTextLight);
+
+        bool autoDraw = AssistantModEntry.Settings.AutoDrawMapRoute;
+        _autoDrawBtn.Text = autoDraw ? "自动画线:开" : "自动画线:关";
+        _autoDrawBtn.AddThemeColorOverride("font_color", autoDraw ? new Color("#36D7F7") : ColTextLight);
     }
 
     public void ShowSelectionAdvice(
@@ -831,6 +896,9 @@ public sealed class AssistantOverlayHud : CanvasLayer
     private void RefreshDisplay()
     {
         _contentLabel.Text = _lastSectionText;
+        bool mapOpen = false;
+        try { mapOpen = NMapScreen.Instance?.IsOpen == true; } catch { }
+        _mapDrawRow.Visible = mapOpen;
         bool showRadar = AssistantModEntry.Settings.ShowDimensionBreakdown && _lastEval != null;
         _radarWrap.Visible = showRadar;
         if (showRadar && _lastEval != null)

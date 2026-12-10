@@ -26,6 +26,9 @@ public sealed class ModSettings
     [JsonPropertyName("auto_export_review_log")]
     public bool AutoExportReviewLog { get; set; } = true;
 
+    [JsonPropertyName("auto_draw_map_route")]
+    public bool AutoDrawMapRoute { get; set; } = true;
+
     [JsonPropertyName("enable_autoplay")]
     public bool EnableAutoplay { get; set; } = false;
 
