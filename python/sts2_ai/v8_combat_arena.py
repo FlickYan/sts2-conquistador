@@ -68,6 +68,7 @@ from .ppo_trainer import (
 )
 from .v7_combat_search import run_v7_combat_beam_search
 from .v7_trainer import average_v7_checkpoints, score_eval_metrics
+from .v9_archetype_synth import synthesize_archetype_boss_save
 
 A10_ARENA_BUCKETS = (
     "a10_act1_mob",
@@ -302,11 +303,23 @@ def _pack_arena_transitions(trs: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _pack_macro_cal(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    if not rows:
+        return {}
+    out: dict[str, Any] = {}
+    for k in OBS_TENSOR_KEYS:
+        dtype = np.bool_ if k == "act_mask" else (np.float32 if k in FLOAT_KEYS else np.int64)
+        out[k] = np.asarray([r[k] for r in rows], dtype=dtype)
+    out["y_win"] = np.asarray([r["y_win"] for r in rows], dtype=np.float32)
+    out["ret_m"] = np.asarray([r["ret_m"] for r in rows], dtype=np.float32)
+    return out
+
+
 class _ArenaSlot:
     __slots__ = (
         "env", "active", "mode", "job", "state", "steps", "errors",
         "entered_combat", "prev_total_fl", "prev_act", "prev_room_type", "boss1_cleared",
-        "ep_steps", "pending_obs", "need_post_v_eval", "post_macro_obs", "post_v_macro",
+        "ep_steps", "pending_obs", "need_post_v_eval", "post_macro_obs", "post_v_macro", "pre_macro_obs",
         "act_map", "act_map_act", "cur_coord", "tmp_save", "last_map_save", "last_map_fl",
         "harvested", "init_hp_frac", "init_potions", "repeat_key", "repeat_cnt",
     )
@@ -329,6 +342,7 @@ class _ArenaSlot:
         self.need_post_v_eval = False
         self.post_macro_obs: dict[str, Any] | None = None
         self.post_v_macro: float | None = None
+        self.pre_macro_obs: dict[str, Any] | None = None
         self.act_map: dict[str, Any] | None = None
         self.act_map_act = 0
         self.cur_coord: tuple[int, int] | None = None
@@ -509,7 +523,11 @@ def _arena_worker_main(
                 ):
                     sl.boss1_cleared = True
                     if sl.ep_steps:
-                        sl.ep_steps[-1]["r"] += 3.00
+                        # Boss #1 HP damage-control + counter-potion budgeting for Boss #2!
+                        p_b1 = sl.state.get("player") or {}
+                        hp_b1 = float(p_b1.get("hp", 0)) / max(1.0, float(p_b1.get("max_hp", 80)))
+                        pots_b1 = len(p_b1.get("potions") or [])
+                        sl.ep_steps[-1]["r"] += 4.0 + 4.0 * hp_b1 + 1.5 * min(pots_b1, 3)
 
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
@@ -547,6 +565,7 @@ def _arena_worker_main(
         sl.need_post_v_eval = False
         sl.post_macro_obs = None
         sl.post_v_macro = None
+        sl.pre_macro_obs = None
         sl.act_map = None
         sl.act_map_act = 0
         sl.cur_coord = None
@@ -580,6 +599,11 @@ def _arena_worker_main(
                 sl.prev_total_fl = (sl.prev_act - 1) * 17 + int(ctx.get("floor", 0))
                 sl.prev_room_type = str(job.get("room_type", "Monster"))
                 sl.cur_coord = (int(job["col"]), int(job["row"]))
+                if job.get("bucket") == "a10_act3_boss":
+                    try:
+                        sl.pre_macro_obs = encode_v4_obs(st, meta, vocab, cached_map=st.get("map"), cur_coord=sl.cur_coord)
+                    except Exception:
+                        sl.pre_macro_obs = None
                 sl.state = sl.env.send(
                     {"cmd": "action", "action": "select_map_node", "args": {"col": int(job["col"]), "row": int(job["row"])}},
                     timeout_s=30.0,
@@ -677,6 +701,7 @@ def _arena_worker_main(
             job_iter = iter(jobs)
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
+            macro_cal_rows: list[dict[str, Any]] = []
             diag: dict[str, Any] = {"jobs": len(jobs), "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
 
             init_t = []
@@ -722,8 +747,8 @@ def _arena_worker_main(
                             v_boot = 0.0
                         elif died:
                             if sl.boss1_cleared:
-                                # Conquered Act 3 Boss #1 and entered Boss #2! Strong stepping-stone credit toward Double-Boss clear!
-                                sl.ep_steps[-1]["r"] += 4.0
+                                # Already rewarded on Boss #1 exit for HP + saved potions; small Boss #2 death penalty pushes toward +20 Win!
+                                sl.ep_steps[-1]["r"] += -1.0
                             else:
                                 sl.ep_steps[-1]["r"] += -2.0 if is_boss else -1.5
                             v_boot = 0.0
@@ -760,8 +785,15 @@ def _arena_worker_main(
                             t["ep_ret"] = ep_ret_total
                         transitions.extend(sl.ep_steps)
 
+                        if sl.pre_macro_obs is not None and sl.job.get("bucket") == "a10_act3_boss":
+                            mrec = {k: sl.pre_macro_obs[k] for k in OBS_TENSOR_KEYS}
+                            mrec["y_win"] = 1.0 if victory_run else (0.25 if sl.boss1_cleared else 0.0)
+                            mrec["ret_m"] = 12.0 if victory_run else (3.0 if sl.boss1_cleared else -2.0)
+                            macro_cal_rows.append(mrec)
+
                         summaries.append({
                             "bucket": sl.job.get("bucket", "other"),
+                            "is_synth": bool(sl.job.get("is_synth", False)),
                             "survived": survived,
                             "victory_run": victory_run,
                             "boss1_cleared": sl.boss1_cleared,
@@ -854,7 +886,7 @@ def _arena_worker_main(
 
                 list(io_pool.map(_sa, step_t))
 
-            conn.send(("done_arena", worker_id, summaries, _pack_arena_transitions(transitions), diag))
+            conn.send(("done_arena", worker_id, summaries, _pack_arena_transitions(transitions), diag, _pack_macro_cal(macro_cal_rows)))
     finally:
         for sl in slots:
             try:
@@ -976,6 +1008,7 @@ class ArenaMultiProcPool:
         active = set(range(self.num_workers))
         summaries: list[dict[str, Any]] = []
         tr_chunks: list[dict[str, Any]] = []
+        mcal_chunks: list[dict[str, Any]] = []
         diag_agg: dict[str, Any] = {"jobs": 0, "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
         while active:
             ready_conns = mp.connection.wait([self._conns[w] for w in active], timeout=0.05)
@@ -998,6 +1031,8 @@ class ArenaMultiProcPool:
                             diag_agg[dk] += int(wd.get(dk, 0))
                         if "sample_err" in wd and "sample_err" not in diag_agg:
                             diag_agg["sample_err"] = wd["sample_err"]
+                    if len(msg) >= 6 and msg[5]:
+                        mcal_chunks.append(msg[5])
             if pending_vm:
                 merged_v = {k: np.concatenate([p[1][k] for p in pending_vm], axis=0) for k in OBS_TENSOR_KEYS}
                 v_all = gpu_vmacro_fn(merged_v)
@@ -1042,7 +1077,11 @@ class ArenaMultiProcPool:
                             adv[i] = 0.70 * adv[i] + 0.30 * (float(erets[i]) - gid_mean[g])
                     packed["adv"] = adv
 
-        return {"summaries": summaries, "packed_transitions": packed, "diag": diag_agg}
+        packed_mcal: dict[str, Any] = {}
+        if mcal_chunks:
+            for k in mcal_chunks[0]:
+                packed_mcal[k] = np.concatenate([c[k] for c in mcal_chunks], axis=0)
+        return {"summaries": summaries, "packed_transitions": packed, "packed_macro_cal": packed_mcal, "diag": diag_agg}
 
 
 def freeze_macro_heads(
@@ -1310,6 +1349,75 @@ def arena_gpu_ppo_update(
         unfreeze_all_params(model)
 
 
+def calibrate_vmacro_preboss(
+    model: Sts2UnifiedEntityAgentV7,
+    packed_mcal: dict[str, Any],
+    device: Any,
+    use_bf16: bool = True,
+    lr: float = 8.0e-5,
+    epochs: int = 3,
+    batch_size: int = 128,
+    ema_model: Sts2UnifiedEntityAgentV7 | None = None,
+    ema_decay: float = 0.96,
+) -> dict[str, Any]:
+    """Calibrate ONLY `macro_critic` & `aux_head` on pre-Boss (deck/relic/potion) -> Double-Boss outcomes.
+
+    Strictly freezes `state_encoder` (shared trunk), `macro_actor`, and `combat_actor` (0.0e+00 drift!).
+    """
+    if not packed_mcal or "g_num" not in packed_mcal or int(packed_mcal["g_num"].shape[0]) == 0:
+        return {"mcal_n": 0}
+    m_params: list[nn.Parameter] = []
+    for name, p in model.named_parameters():
+        is_mc = name.startswith("macro_critic.") or name.startswith("aux_head.")
+        p.requires_grad_(is_mc)
+        if is_mc:
+            m_params.append(p)
+    try:
+        data = {k: torch.from_numpy(v) for k, v in packed_mcal.items()}
+        n = int(data["g_num"].shape[0])
+        opt = torch.optim.AdamW(m_params, lr=lr, weight_decay=1e-4)
+        bce = nn.BCEWithLogitsLoss()
+        huber = nn.SmoothL1Loss()
+        model.eval()
+        model.macro_critic.train()
+        model.aux_head.train()
+        ema_mc = [p for nm, p in (ema_model.named_parameters() if ema_model is not None else []) if nm.startswith("macro_critic.") or nm.startswith("aux_head.")]
+        v_acc = w_acc = 0.0
+        nb = 0
+        for _ in range(epochs):
+            perm = torch.randperm(n)
+            for i in range(0, n, batch_size):
+                idx = perm[i : i + batch_size]
+                b: dict[str, Any] = {}
+                for k in FLOAT_KEYS:
+                    b[k] = data[k][idx].to(device, dtype=torch.float32)
+                for k in LONG_KEYS:
+                    b[k] = data[k][idx].to(device, dtype=torch.long)
+                b["act_mask"] = data["act_mask"][idx].to(device, dtype=torch.bool)
+                byw = data["y_win"][idx].to(device, dtype=torch.float32)
+                brm = data["ret_m"][idx].to(device, dtype=torch.float32)
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                    out: V7ForwardOut = model(b, return_v7=True)
+                    vl = huber(out.v_macro.float(), brm)
+                    wl = bce(out.aux_logits.float()[:, 0], byw)
+                    loss = vl + 1.5 * wl
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                gn = nn.utils.clip_grad_norm_(m_params, 1.0)
+                if bool(torch.isfinite(gn).item()):
+                    opt.step()
+                    if ema_mc:
+                        with torch.no_grad():
+                            torch._foreach_lerp_(ema_mc, m_params, 1.0 - ema_decay)
+                v_acc += float(vl.detach().item())
+                w_acc += float(wl.detach().item())
+                nb += 1
+        model.eval()
+        return {"mcal_n": n, "mcal_v": round(v_acc / max(1, nb), 4), "mcal_win_bce": round(w_acc / max(1, nb), 4)}
+    finally:
+        unfreeze_all_params(model)
+
+
 def run_v8_combat_arena(
     meta_path: Path,
     out_dir: Path,
@@ -1332,6 +1440,8 @@ def run_v8_combat_arena(
     optimizer_type: str = "muon",
     soup_top_k: int = 5,
     boss_focus: bool = False,
+    synth_boss_ratio: float = 0.0,
+    calibrate_vmacro: bool = False,
     eval_a0_prefix: str = "heldout_a0_",
     eval_a10_prefix: str = "heldout_a10_",
     run_tag: str = "v8_02_arena",
@@ -1492,6 +1602,11 @@ def run_v8_combat_arena(
                 if sample is None:
                     break
                 sm, sv = sample
+                is_synth = False
+                if sm.bucket == "a10_act3_boss" and synth_boss_ratio > 0.0 and rng.random() < synth_boss_ratio:
+                    tier = "full" if rng.random() < 0.58 else "mid"
+                    sv, _ = synthesize_archetype_boss_save(sv, rng, tier=tier)
+                    is_synth = True
                 fresh_seed = rng.randint(1, 1 << 30)
                 base_j = {
                     "save_json": sv,
@@ -1501,6 +1616,7 @@ def run_v8_combat_arena(
                     "ascension": sm.ascension,
                     "room_type": sm.room_type,
                     "bucket": sm.bucket,
+                    "is_synth": is_synth,
                     "rng_seed": fresh_seed,
                     "pair_gid": k + 1,
                 }
@@ -1524,9 +1640,16 @@ def run_v8_combat_arena(
                 bs = [s for s in sums if s["bucket"] == b]
                 if bs:
                     if b == "a10_act3_boss":
-                        w_pct = sum(1 for x in bs if x.get("victory_run")) / len(bs) * 100.0
-                        b1_pct = sum(1 for x in bs if x.get("boss1_cleared") or x.get("victory_run")) / len(bs) * 100.0
-                        b_stats[b] = f"{w_pct:.1f}%win/{b1_pct:.1f}%b1({len(bs)})"
+                        bs_real = [x for x in bs if not x.get("is_synth")]
+                        bs_syn = [x for x in bs if x.get("is_synth")]
+                        if bs_real:
+                            w_r = sum(1 for x in bs_real if x.get("victory_run")) / len(bs_real) * 100.0
+                            b1_r = sum(1 for x in bs_real if x.get("boss1_cleared") or x.get("victory_run")) / len(bs_real) * 100.0
+                            b_stats["a10_act3_boss_real"] = f"{w_r:.1f}%win/{b1_r:.1f}%b1({len(bs_real)})"
+                        if bs_syn:
+                            w_s = sum(1 for x in bs_syn if x.get("victory_run")) / len(bs_syn) * 100.0
+                            b1_s = sum(1 for x in bs_syn if x.get("boss1_cleared") or x.get("victory_run")) / len(bs_syn) * 100.0
+                            b_stats["a10_act3_boss_synth"] = f"{w_s:.1f}%win/{b1_s:.1f}%b1({len(bs_syn)})"
                     else:
                         b_stats[b] = f"{sum(1 for x in bs if x['survived'])/len(bs)*100:.1f}%({len(bs)})"
 
@@ -1543,6 +1666,15 @@ def run_v8_combat_arena(
                 ema_decay=ema_decay,
                 optimizer_type=optimizer_type,
             )
+            if calibrate_vmacro and roll.get("packed_macro_cal"):
+                mc_stats = calibrate_vmacro_preboss(
+                    model=model,
+                    packed_mcal=roll["packed_macro_cal"],
+                    device=device,
+                    use_bf16=use_bf16,
+                    ema_model=ema_model,
+                )
+                ppo_stats.update(mc_stats)
             print(
                 f"[ARENA ITER {it:02d}/{iters}] fights={len(sums)}/{len(jobs)} ({time.perf_counter() - t_r:.1f}s) "
                 f"surv={surv_pct:.1f}% | buckets={b_stats} | diag={roll.get('diag')} | ppo={json.dumps(ppo_stats)}",

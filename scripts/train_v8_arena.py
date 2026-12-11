@@ -35,6 +35,8 @@ def main() -> int:
     ap.add_argument("--optimizer", choices=("muon", "adamw"), default="muon")
     ap.add_argument("--soup-top-k", type=int, default=5)
     ap.add_argument("--boss-focus", action="store_true")
+    ap.add_argument("--synth-boss-ratio", type=float, default=0.0)
+    ap.add_argument("--calibrate-vmacro", action="store_true")
     ap.add_argument("--eval-a0-prefix", default="heldout_a0_")
     ap.add_argument("--eval-a10-prefix", default="heldout_a10_")
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
@@ -69,6 +71,8 @@ def main() -> int:
         optimizer_type=args.optimizer,
         soup_top_k=args.soup_top_k,
         boss_focus=args.boss_focus,
+        synth_boss_ratio=args.synth_boss_ratio,
+        calibrate_vmacro=args.calibrate_vmacro,
         eval_a0_prefix=args.eval_a0_prefix,
         eval_a10_prefix=args.eval_a10_prefix,
         run_tag=args.run_tag,
