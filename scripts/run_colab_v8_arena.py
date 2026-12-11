@@ -30,6 +30,7 @@ ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "6")
 OPTIMIZER = os.environ.get("STS2_OPTIMIZER", "muon")
 BOSS_FOCUS = os.environ.get("STS2_BOSS_FOCUS", "0").strip() in ("1", "true", "True", "yes")
 SYNTH_BOSS_RATIO = os.environ.get("STS2_SYNTH_BOSS_RATIO", "0.0").strip()
+BOSS_EXPLORER_RATIO = os.environ.get("STS2_BOSS_EXPLORER_RATIO", "0.0").strip()
 CALIBRATE_VMACRO = os.environ.get("STS2_CALIBRATE_VMACRO", "0").strip() in ("1", "true", "True", "yes")
 EVAL_A0_PREFIX = os.environ.get("STS2_EVAL_A0_PREFIX", "heldout_a0_")
 EVAL_A10_PREFIX = os.environ.get("STS2_EVAL_A10_PREFIX", "heldout_a10_")
@@ -100,6 +101,7 @@ def main() -> None:
         "--eval-a0-prefix", EVAL_A0_PREFIX,
         "--eval-a10-prefix", EVAL_A10_PREFIX,
         "--synth-boss-ratio", SYNTH_BOSS_RATIO,
+        "--boss-explorer-ratio", BOSS_EXPLORER_RATIO,
         "--hf-repo", HF_REPO,
     ]
     if BOSS_FOCUS:

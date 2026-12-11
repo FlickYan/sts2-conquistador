@@ -262,6 +262,41 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
             if wasted_pct > 3.5:
                 alerts.append(f"HIGH_WASTED_ET({wasted_pct}%)")
         print(f"[{label}] {json.dumps(out, ensure_ascii=False)}", flush=True)
+        # Per-Card First-Pick (首抓率) & Repeat-Pick (次抓率) Telemetry (zero overhead, rarity-agnostic)
+        cd_agg: dict[str, list[int]] = {}
+        for s in summaries:
+            cd = s.get("card_draft")
+            if isinstance(cd, dict):
+                for cid, vals in cd.items():
+                    if len(vals) == 4:
+                        cur = cd_agg.setdefault(cid, [0, 0, 0, 0])
+                        cur[0] += int(vals[0])
+                        cur[1] += int(vals[1])
+                        cur[2] += int(vals[2])
+                        cur[3] += int(vals[3])
+        if cd_agg and len(summaries) >= 20:
+            key_cids = (
+                "CARD.BARRICADE", "CARD.BODY_SLAM", "CARD.UNMOVABLE", "CARD.PYRE",
+                "CARD.DEMON_FORM", "CARD.CORRUPTION", "CARD.FEEL_NO_PAIN", "CARD.DARK_EMBRACE",
+                "CARD.JUGGERNAUT", "CARD.IMPERVIOUS", "CARD.OFFERING", "CARD.FLAME_BARRIER",
+                "CARD.SHRUG_IT_OFF", "CARD.BATTLE_TRANCE", "CARD.INFLAME", "CARD.TRUE_GRIT",
+            )
+            key_parts = []
+            for cid in key_cids:
+                v = cd_agg.get(cid)
+                if v and (v[0] + v[2]) >= 3:
+                    f1 = f"{v[1]*100/v[0]:.0f}%({v[1]}/{v[0]})" if v[0] > 0 else "-"
+                    f2 = f"{v[3]*100/v[2]:.0f}%({v[3]}/{v[2]})" if v[2] > 0 else "-"
+                    key_parts.append(f"{cid.replace('CARD.','')}:1st={f1}/2nd={f2}")
+            top_first = sorted(
+                [(v[1] / v[0], v[1], v[0], cid.replace("CARD.", "")) for cid, v in cd_agg.items() if v[0] >= 12],
+                reverse=True,
+            )[:8]
+            top_str = ", ".join(f"{nm}:{r*100:.0f}%({p}/{o})" for r, p, o, nm in top_first)
+            if key_parts:
+                print(f"[DRAFT-ENGINE {label}] {' | '.join(key_parts)}", flush=True)
+            if top_str:
+                print(f"[DRAFT-TOP1ST {label}] {top_str}", flush=True)
         if alerts:
             print(f"[BEHAVIOR-ALERT {label}] {' | '.join(alerts)}", flush=True)
     else:

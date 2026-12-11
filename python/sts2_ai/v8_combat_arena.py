@@ -68,7 +68,11 @@ from .ppo_trainer import (
 )
 from .v7_combat_search import run_v7_combat_beam_search
 from .v7_trainer import average_v7_checkpoints, score_eval_metrics
-from .v9_archetype_synth import synthesize_archetype_boss_save
+from .v9_archetype_synth import (
+    CORE_ENGINE_POWERS,
+    compute_boss_explorer_bias,
+    synthesize_archetype_boss_save,
+)
 
 A10_ARENA_BUCKETS = (
     "a10_act1_mob",
@@ -315,10 +319,22 @@ def _pack_macro_cal(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _pack_rft_wins(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    if not rows:
+        return {}
+    out: dict[str, Any] = {}
+    for k in OBS_TENSOR_KEYS:
+        dtype = np.bool_ if k == "act_mask" else (np.float32 if k in FLOAT_KEYS else np.int64)
+        out[k] = np.asarray([r[k] for r in rows], dtype=dtype)
+    out["a"] = np.asarray([r["a"] for r in rows], dtype=np.int64)
+    out["w"] = np.asarray([r["w"] for r in rows], dtype=np.float32)
+    return out
+
+
 class _ArenaSlot:
     __slots__ = (
         "env", "active", "mode", "job", "state", "steps", "errors",
-        "entered_combat", "prev_total_fl", "prev_act", "prev_room_type", "boss1_cleared",
+        "entered_combat", "prev_total_fl", "prev_act", "prev_room_type", "boss1_cleared", "pots_used_b1",
         "ep_steps", "pending_obs", "need_post_v_eval", "post_macro_obs", "post_v_macro", "pre_macro_obs",
         "act_map", "act_map_act", "cur_coord", "tmp_save", "last_map_save", "last_map_fl",
         "harvested", "init_hp_frac", "init_potions", "repeat_key", "repeat_cnt",
@@ -337,6 +353,7 @@ class _ArenaSlot:
         self.prev_act = 1
         self.prev_room_type = "Monster"
         self.boss1_cleared = False
+        self.pots_used_b1 = 0
         self.ep_steps: list[dict[str, Any]] = []
         self.pending_obs: dict[str, Any] | None = None
         self.need_post_v_eval = False
@@ -560,6 +577,7 @@ def _arena_worker_main(
         sl.errors = 0
         sl.entered_combat = False
         sl.boss1_cleared = False
+        sl.pots_used_b1 = 0
         sl.ep_steps = []
         sl.pending_obs = None
         sl.need_post_v_eval = False
@@ -702,6 +720,7 @@ def _arena_worker_main(
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
             macro_cal_rows: list[dict[str, Any]] = []
+            rft_win_rows: list[dict[str, Any]] = []
             diag: dict[str, Any] = {"jobs": len(jobs), "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
 
             init_t = []
@@ -783,7 +802,29 @@ def _arena_worker_main(
                             t["hp_mask"] = 1.0
                             t["pair_gid"] = pgid
                             t["ep_ret"] = ep_ret_total
-                        transitions.extend(sl.ep_steps)
+                        is_exp_job = bool(sl.job.get("is_explorer", False))
+                        if not is_exp_job:
+                            transitions.extend(sl.ep_steps)
+
+                        # Positive-Outcome Winning-Boss RFT Buffer (from BOTH Explorer & On-Policy!):
+                        # ONLY verified engine victories (Double-Boss WIN or healthy Boss #1 clear with >=1 potion)
+                        # teach combat_actor to play high-cost scaling Powers & budget potions!
+                        end_pots_cnt = len(p_end.get("potions") or [])
+                        if sl.job.get("bucket") == "a10_act3_boss" and (
+                            victory_run or (sl.boss1_cleared and end_hp_frac >= 0.45 and end_pots_cnt >= 1)
+                        ):
+                            for st_r in sl.ep_steps:
+                                if float(st_r["g_num"][22]) < 0.5:
+                                    continue
+                                tag_r = st_r.get("rft_tag", "")
+                                if victory_run:
+                                    w_r = 3.5 if tag_r == "power" else (2.5 if tag_r == "bodyslam" else (2.0 if tag_r == "pot_b2" else 1.5))
+                                else:
+                                    w_r = 1.5 if tag_r == "power" else 0.5
+                                rrec = {k: st_r[k] for k in OBS_TENSOR_KEYS}
+                                rrec["a"] = st_r["a"]
+                                rrec["w"] = w_r
+                                rft_win_rows.append(rrec)
 
                         if sl.pre_macro_obs is not None and sl.job.get("bucket") == "a10_act3_boss":
                             mrec = {k: sl.pre_macro_obs[k] for k in OBS_TENSOR_KEYS}
@@ -794,6 +835,7 @@ def _arena_worker_main(
                         summaries.append({
                             "bucket": sl.job.get("bucket", "other"),
                             "is_synth": bool(sl.job.get("is_synth", False)),
+                            "is_explorer": is_exp_job,
                             "survived": survived,
                             "victory_run": victory_run,
                             "boss1_cleared": sl.boss1_cleared,
@@ -818,13 +860,35 @@ def _arena_worker_main(
                     continue
 
                 obs_list = [sl.pending_obs for sl in ready]  # type: ignore[misc]
-                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list)))
+                exp_biases = np.zeros((len(ready), MAX_ACTIONS), dtype=np.float32)
+                for ri, (sl, obs) in enumerate(zip(ready, obs_list)):
+                    if sl.job.get("is_explorer") and obs is not None:
+                        exp_biases[ri] = compute_boss_explorer_bias(
+                            sl.state, obs["act_payloads"], sl.boss1_cleared, sl.pots_used_b1, max_actions=MAX_ACTIONS
+                        )
+                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list), exp_biases))
                 _, aids, logps, vals, probs_list = conn.recv()
 
                 step_t = []
                 for sl, obs, aid, logp, val, pi_probs in zip(ready, obs_list, aids, logps, vals, probs_list):
                     assert obs is not None
                     cmd, act_args = obs["act_payloads"][aid]
+                    rft_tag = ""
+                    if obs.get("decision") == "combat_play":
+                        if cmd == "use_potion":
+                            if not sl.boss1_cleared:
+                                sl.pots_used_b1 += 1
+                            else:
+                                rft_tag = "pot_b2"
+                        elif cmd == "play_card":
+                            hand_now = sl.state.get("hand") or []
+                            ci_now = int((act_args or {}).get("card_index", -1))
+                            if 0 <= ci_now < len(hand_now):
+                                cid_now = str(hand_now[ci_now].get("id", ""))
+                                if cid_now in CORE_ENGINE_POWERS or cid_now == "CARD.CORRUPTION":
+                                    rft_tag = "power"
+                                elif cid_now == "CARD.BODY_SLAM":
+                                    rft_tag = "bodyslam"
                     r_step = 0.0
                     if cmd == "end_turn" and obs["act_feats"][aid][1] > 0.5:
                         p_rels = {str(r.get("id") or "").upper() for r in ((sl.state.get("player") or {}).get("relics") or [])}
@@ -870,6 +934,7 @@ def _arena_worker_main(
                     rec["logp"] = logp
                     rec["v"] = val
                     rec["r"] = r_step
+                    rec["rft_tag"] = rft_tag
                     rec["search_probs"] = s_probs
                     rec["search_mask"] = s_mask
                     sl.ep_steps.append(rec)
@@ -886,7 +951,15 @@ def _arena_worker_main(
 
                 list(io_pool.map(_sa, step_t))
 
-            conn.send(("done_arena", worker_id, summaries, _pack_arena_transitions(transitions), diag, _pack_macro_cal(macro_cal_rows)))
+            conn.send((
+                "done_arena",
+                worker_id,
+                summaries,
+                _pack_arena_transitions(transitions),
+                diag,
+                _pack_macro_cal(macro_cal_rows),
+                _pack_rft_wins(rft_win_rows),
+            ))
     finally:
         for sl in slots:
             try:
@@ -1009,6 +1082,7 @@ class ArenaMultiProcPool:
         summaries: list[dict[str, Any]] = []
         tr_chunks: list[dict[str, Any]] = []
         mcal_chunks: list[dict[str, Any]] = []
+        rft_chunks: list[dict[str, Any]] = []
         diag_agg: dict[str, Any] = {"jobs": 0, "load_err": 0, "select_err": 0, "not_combat": 0, "exc_respawn": 0}
         while active:
             ready_conns = mp.connection.wait([self._conns[w] for w in active], timeout=0.05)
@@ -1017,7 +1091,8 @@ class ArenaMultiProcPool:
             for c in ready_conns:
                 msg = c.recv()
                 if msg[0] == "obs":
-                    pending_obs.append((msg[1], msg[2], msg[3]))
+                    eb = msg[4] if len(msg) >= 5 else None
+                    pending_obs.append((msg[1], msg[2], msg[3], eb))
                 elif msg[0] == "v_macro":
                     pending_vm.append((msg[1], msg[2], msg[3]))
                 elif msg[0] == "done_arena":
@@ -1033,6 +1108,8 @@ class ArenaMultiProcPool:
                             diag_agg["sample_err"] = wd["sample_err"]
                     if len(msg) >= 6 and msg[5]:
                         mcal_chunks.append(msg[5])
+                    if len(msg) >= 7 and msg[6]:
+                        rft_chunks.append(msg[6])
             if pending_vm:
                 merged_v = {k: np.concatenate([p[1][k] for p in pending_vm], axis=0) for k in OBS_TENSOR_KEYS}
                 v_all = gpu_vmacro_fn(merged_v)
@@ -1042,9 +1119,14 @@ class ArenaMultiProcPool:
                     off += cnt
             if pending_obs:
                 merged = {k: np.concatenate([p[1][k] for p in pending_obs], axis=0) for k in OBS_TENSOR_KEYS}
+                if any(p[3] is not None for p in pending_obs):
+                    merged["exp_bias"] = np.concatenate(
+                        [p[3] if p[3] is not None else np.zeros((p[2], MAX_ACTIONS), dtype=np.float32) for p in pending_obs],
+                        axis=0,
+                    )
                 aids, logps, vals, probs = gpu_act_fn(merged)
                 off = 0
-                for wid, _, cnt in pending_obs:
+                for wid, _, cnt, _ in pending_obs:
                     self._conns[wid].send(
                         ("act", aids[off : off + cnt], logps[off : off + cnt], vals[off : off + cnt], probs[off : off + cnt])
                     )
@@ -1081,7 +1163,17 @@ class ArenaMultiProcPool:
         if mcal_chunks:
             for k in mcal_chunks[0]:
                 packed_mcal[k] = np.concatenate([c[k] for c in mcal_chunks], axis=0)
-        return {"summaries": summaries, "packed_transitions": packed, "packed_macro_cal": packed_mcal, "diag": diag_agg}
+        packed_rft: dict[str, Any] = {}
+        if rft_chunks:
+            for k in rft_chunks[0]:
+                packed_rft[k] = np.concatenate([c[k] for c in rft_chunks], axis=0)
+        return {
+            "summaries": summaries,
+            "packed_transitions": packed,
+            "packed_macro_cal": packed_mcal,
+            "packed_rft": packed_rft,
+            "diag": diag_agg,
+        }
 
 
 def freeze_macro_heads(
@@ -1401,6 +1493,8 @@ def calibrate_vmacro_preboss(
                     vl = huber(out.v_macro.float(), brm)
                     wl = bce(out.aux_logits.float()[:, 0], byw)
                     loss = vl + 1.5 * wl
+                if not loss.requires_grad:
+                    continue
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 gn = nn.utils.clip_grad_norm_(m_params, 1.0)
@@ -1414,6 +1508,92 @@ def calibrate_vmacro_preboss(
                 nb += 1
         model.eval()
         return {"mcal_n": n, "mcal_v": round(v_acc / max(1, nb), 4), "mcal_win_bce": round(w_acc / max(1, nb), 4)}
+    finally:
+        unfreeze_all_params(model)
+
+
+def rft_boss_wins_update(
+    model: Sts2UnifiedEntityAgentV7,
+    packed_rft: dict[str, Any],
+    device: Any,
+    ref_model: Sts2UnifiedEntityAgentV7 | None = None,
+    use_bf16: bool = True,
+    lr: float = 2.0e-5,
+    epochs: int = 2,
+    batch_size: int = 256,
+    kl_coef: float = 0.08,
+    ema_model: Sts2UnifiedEntityAgentV7 | None = None,
+    ema_decay: float = 0.992,
+) -> dict[str, Any]:
+    """Positive-Outcome Winning-Boss RFT on ONLY `combat_actor` (0.0e+00 drift on trunk & macro heads!).
+
+    Distills verified engine Double-Boss victories (e.g. Barricade+BodySlam, Unmovable, Demon Form,
+    Pyre, Feel No Pain, Dark Embrace, Corruption + Boss#2 potion saves) into pure-NN `combat_actor`
+    with KL anchoring to `ref_model` so normal Act 1-3 play stays rock-solid.
+    """
+    if not packed_rft or "g_num" not in packed_rft or int(packed_rft["g_num"].shape[0]) == 0:
+        return {"rft_n": 0}
+    c_params: list[nn.Parameter] = []
+    for name, p in model.named_parameters():
+        is_ca = name.startswith("combat_actor.")
+        p.requires_grad_(is_ca)
+        if is_ca:
+            c_params.append(p)
+    try:
+        data = {k: torch.from_numpy(v) for k, v in packed_rft.items()}
+        n = int(data["g_num"].shape[0])
+        opt = torch.optim.AdamW(c_params, lr=lr, weight_decay=1e-4)
+        model.eval()
+        model.combat_actor.train()
+        ema_ca = [p for nm, p in (ema_model.named_parameters() if ema_model is not None else []) if nm.startswith("combat_actor.")]
+        ce_acc = kl_acc = 0.0
+        nb = 0
+        for _ in range(epochs):
+            perm = torch.randperm(n)
+            for i in range(0, n, batch_size):
+                idx = perm[i : i + batch_size]
+                b: dict[str, Any] = {}
+                for k in FLOAT_KEYS:
+                    b[k] = data[k][idx].to(device, dtype=torch.float32)
+                for k in LONG_KEYS:
+                    b[k] = data[k][idx].to(device, dtype=torch.long)
+                b["act_mask"] = data["act_mask"][idx].to(device, dtype=torch.bool)
+                ba = data["a"][idx].to(device, dtype=torch.long)
+                bw = data["w"][idx].to(device, dtype=torch.float32)
+
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                    out: V7ForwardOut = model(b, return_v7=True)
+                    logits_f = out.logits.float()
+                    log_p = torch.log_softmax(logits_f, dim=-1)
+                    nll = -log_p.gather(-1, ba.unsqueeze(-1)).squeeze(-1)
+                    ce_loss = (nll * bw).sum() / bw.sum().clamp(min=1.0)
+                    if ref_model is not None and kl_coef > 0.0:
+                        with torch.no_grad():
+                            ref_out: V7ForwardOut = ref_model(b, return_v7=True)
+                            ref_f = ref_out.logits.float()
+                            ref_p = torch.softmax(ref_f, dim=-1)
+                            ref_lp = torch.log_softmax(ref_f, dim=-1)
+                        kl_terms = torch.where(b["act_mask"], ref_p * (ref_lp - log_p), torch.zeros_like(ref_p))
+                        kl_loss = kl_terms.sum(dim=-1).mean()
+                    else:
+                        kl_loss = torch.zeros((), dtype=torch.float32, device=device)
+                    loss = ce_loss + kl_coef * kl_loss
+
+                if not loss.requires_grad:
+                    continue
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                gn = nn.utils.clip_grad_norm_(c_params, 1.0)
+                if bool(torch.isfinite(gn).item()):
+                    opt.step()
+                    if ema_ca:
+                        with torch.no_grad():
+                            torch._foreach_lerp_(ema_ca, c_params, 1.0 - ema_decay)
+                ce_acc += float(ce_loss.detach().item())
+                kl_acc += float(kl_loss.detach().item())
+                nb += 1
+        model.eval()
+        return {"rft_n": n, "rft_ce": round(ce_acc / max(1, nb), 4), "rft_kl": round(kl_acc / max(1, nb), 4)}
     finally:
         unfreeze_all_params(model)
 
@@ -1441,6 +1621,7 @@ def run_v8_combat_arena(
     soup_top_k: int = 5,
     boss_focus: bool = False,
     synth_boss_ratio: float = 0.0,
+    boss_explorer_ratio: float = 0.0,
     calibrate_vmacro: bool = False,
     eval_a0_prefix: str = "heldout_a0_",
     eval_a10_prefix: str = "heldout_a10_",
@@ -1473,6 +1654,7 @@ def run_v8_combat_arena(
     def _make_act_fn(net: Any, deterministic: bool):
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float], list[list[float]]]:
             with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                exp_bias_np = packed_obs.get("exp_bias")
                 batch = packed_np_to_torch_obs(packed_obs, device)
                 logits, vals, _ = net(batch)
                 logits_f = logits.float()
@@ -1480,7 +1662,12 @@ def run_v8_combat_arena(
                 if deterministic:
                     aids_t = logits_f.argmax(dim=-1)
                 else:
-                    aids_t = Categorical(probs=probs_t).sample()
+                    if exp_bias_np is not None:
+                        eb_t = torch.from_numpy(exp_bias_np).to(device, dtype=torch.float32)
+                        sample_logits = torch.where(batch["act_mask"], logits_f + eb_t, logits_f)
+                        aids_t = Categorical(logits=sample_logits).sample()
+                    else:
+                        aids_t = Categorical(probs=probs_t).sample()
                 logps_t = Categorical(logits=logits_f).log_prob(aids_t)
                 packed_out = torch.stack([aids_t.float(), logps_t, vals.float()], dim=0).cpu().tolist()
                 probs_list = probs_t.cpu().tolist()
@@ -1603,10 +1790,14 @@ def run_v8_combat_arena(
                     break
                 sm, sv = sample
                 is_synth = False
-                if sm.bucket == "a10_act3_boss" and synth_boss_ratio > 0.0 and rng.random() < synth_boss_ratio:
-                    tier = "full" if rng.random() < 0.58 else "mid"
-                    sv, _ = synthesize_archetype_boss_save(sv, rng, tier=tier)
-                    is_synth = True
+                is_explorer = False
+                if sm.bucket == "a10_act3_boss":
+                    if synth_boss_ratio > 0.0 and rng.random() < synth_boss_ratio:
+                        tier = "full" if rng.random() < 0.65 else "mid"
+                        sv, _ = synthesize_archetype_boss_save(sv, rng, tier=tier)
+                        is_synth = True
+                    if boss_explorer_ratio > 0.0 and rng.random() < boss_explorer_ratio:
+                        is_explorer = True
                 fresh_seed = rng.randint(1, 1 << 30)
                 base_j = {
                     "save_json": sv,
@@ -1617,6 +1808,7 @@ def run_v8_combat_arena(
                     "room_type": sm.room_type,
                     "bucket": sm.bucket,
                     "is_synth": is_synth,
+                    "is_explorer": is_explorer,
                     "rng_seed": fresh_seed,
                     "pair_gid": k + 1,
                 }
@@ -1640,8 +1832,9 @@ def run_v8_combat_arena(
                 bs = [s for s in sums if s["bucket"] == b]
                 if bs:
                     if b == "a10_act3_boss":
-                        bs_real = [x for x in bs if not x.get("is_synth")]
-                        bs_syn = [x for x in bs if x.get("is_synth")]
+                        bs_real = [x for x in bs if (not x.get("is_synth")) and (not x.get("is_explorer"))]
+                        bs_syn = [x for x in bs if x.get("is_synth") and (not x.get("is_explorer"))]
+                        bs_exp = [x for x in bs if x.get("is_explorer")]
                         if bs_real:
                             w_r = sum(1 for x in bs_real if x.get("victory_run")) / len(bs_real) * 100.0
                             b1_r = sum(1 for x in bs_real if x.get("boss1_cleared") or x.get("victory_run")) / len(bs_real) * 100.0
@@ -1650,6 +1843,10 @@ def run_v8_combat_arena(
                             w_s = sum(1 for x in bs_syn if x.get("victory_run")) / len(bs_syn) * 100.0
                             b1_s = sum(1 for x in bs_syn if x.get("boss1_cleared") or x.get("victory_run")) / len(bs_syn) * 100.0
                             b_stats["a10_act3_boss_synth"] = f"{w_s:.1f}%win/{b1_s:.1f}%b1({len(bs_syn)})"
+                        if bs_exp:
+                            w_e = sum(1 for x in bs_exp if x.get("victory_run")) / len(bs_exp) * 100.0
+                            b1_e = sum(1 for x in bs_exp if x.get("boss1_cleared") or x.get("victory_run")) / len(bs_exp) * 100.0
+                            b_stats["a10_act3_boss_exp"] = f"{w_e:.1f}%win/{b1_e:.1f}%b1({len(bs_exp)})"
                     else:
                         b_stats[b] = f"{sum(1 for x in bs if x['survived'])/len(bs)*100:.1f}%({len(bs)})"
 
@@ -1666,6 +1863,18 @@ def run_v8_combat_arena(
                 ema_decay=ema_decay,
                 optimizer_type=optimizer_type,
             )
+            if roll.get("packed_rft"):
+                rft_stats = rft_boss_wins_update(
+                    model=model,
+                    packed_rft=roll["packed_rft"],
+                    device=device,
+                    ref_model=frozen_v_model,
+                    use_bf16=use_bf16,
+                    lr=2.0e-5,
+                    epochs=2,
+                    ema_model=ema_model,
+                )
+                ppo_stats.update(rft_stats)
             if calibrate_vmacro and roll.get("packed_macro_cal"):
                 mc_stats = calibrate_vmacro_preboss(
                     model=model,

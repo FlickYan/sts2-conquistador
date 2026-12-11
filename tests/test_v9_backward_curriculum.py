@@ -17,8 +17,8 @@ from sts2_ai.entity_obs import encode_v4_obs
 from sts2_ai.env import Sts2HeadlessEnv
 from sts2_ai.metadata import GameMetadata
 from sts2_ai.mp_pool import OBS_TENSOR_KEYS
-from sts2_ai.v8_combat_arena import _pack_macro_cal, calibrate_vmacro_preboss
-from sts2_ai.v9_archetype_synth import ARCHETYPE_DECKS, synthesize_archetype_boss_save
+from sts2_ai.v8_combat_arena import _pack_macro_cal, _pack_rft_wins, calibrate_vmacro_preboss, rft_boss_wins_update
+from sts2_ai.v9_archetype_synth import ARCHETYPE_DECKS, compute_boss_explorer_bias, synthesize_archetype_boss_save
 
 
 def test_all_5_archetypes_load_cleanly_and_calibrate_vmacro() -> None:
@@ -70,6 +70,39 @@ def test_all_5_archetypes_load_cleanly_and_calibrate_vmacro() -> None:
     assert tr_drift == 0.0, f"shared trunk drifted: {tr_drift}"
     assert mc_drift > 0.0, "macro_critic did not update!"
     print(f"[PASS] test_v9_backward_curriculum | 10/10 archetype tiers loaded | stats={stats} | ma_drift={ma_drift:.1e} | tr_drift={tr_drift:.1e} | mc_drift={mc_drift:.2e}")
+
+    # Test Power-Engine Explorer bias & Winning-Boss RFT (strictly combat_actor only!)
+    fake_state = {
+        "decision": "combat_play",
+        "turn": 1,
+        "player": {"hp": 80, "max_hp": 90, "block": 10, "powers": [], "potions": [{"id": "POTION.BLOOD_POTION"}]},
+        "enemies": [{"hp": 400, "intent_damage": 20, "intent_hits": 1}],
+        "hand": [{"id": "CARD.BARRICADE"}, {"id": "CARD.DEFEND_IRONCLAD"}],
+    }
+    fake_payloads = [("play_card", {"card_index": 0}), ("play_card", {"card_index": 1}), ("use_potion", {"potion_index": 0}), ("end_turn", None)]
+    bias = compute_boss_explorer_bias(fake_state, fake_payloads, boss1_cleared=False, pots_used_b1=0)
+    assert bias[0] >= 5.0 and bias[2] < 0.0, f"Unexpected explorer bias: {bias[:4]}"
+
+    ca_before = {k: v.detach().clone() for k, v in model.state_dict().items() if k.startswith("combat_actor.")}
+    mc_before2 = {k: v.detach().clone() for k, v in model.state_dict().items() if k.startswith("macro_critic.")}
+    ref_m = copy.deepcopy(model).eval()
+    rft_rows = []
+    for row in cal_rows:
+        rr = {k: copy.deepcopy(row[k]) for k in OBS_TENSOR_KEYS}
+        rr["g_num"][22] = 1.0  # combat step routed through combat_actor
+        rr["a"] = 0
+        rr["w"] = 3.5
+        rft_rows.append(rr)
+    rft_stats = rft_boss_wins_update(model, _pack_rft_wins(rft_rows), dev, ref_model=ref_m, use_bf16=False, epochs=2, batch_size=5, ema_model=ema)
+    nan_cnt2 = sum(int(torch.isnan(p).sum().item()) for p in model.parameters())
+    assert nan_cnt2 == 0, f"RFT produced {nan_cnt2} NaNs!"
+    ma_d2 = max(float((model.state_dict()[k] - v).abs().max().item()) for k, v in macro_actor_before.items())
+    tr_d2 = max(float((model.state_dict()[k] - v).abs().max().item()) for k, v in trunk_before.items())
+    mc_d2 = max(float((model.state_dict()[k] - v).abs().max().item()) for k, v in mc_before2.items())
+    ca_d2 = max(float((model.state_dict()[k] - v).abs().max().item()) for k, v in ca_before.items())
+    assert ma_d2 == 0.0 and tr_d2 == 0.0 and mc_d2 == 0.0, f"RFT leaked outside combat_actor: ma={ma_d2} tr={tr_d2} mc={mc_d2}"
+    assert ca_d2 > 0.0, "combat_actor did not update during RFT!"
+    print(f"[PASS] test_v905b_explorer_and_rft | rft_stats={rft_stats} | ca_drift={ca_d2:.2e} | ma/tr/mc_drift=0.0e+00")
 
 
 if __name__ == "__main__":

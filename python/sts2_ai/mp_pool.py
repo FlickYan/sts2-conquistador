@@ -179,7 +179,7 @@ class _WorkerSlot:
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
         "in_combat_prev", "combat_seq", "a10_boss1_rewarded", "last_saved_floor", "latest_save_json", "save_ring", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
-        "tel",
+        "tel", "card_draft",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
@@ -210,6 +210,7 @@ class _WorkerSlot:
         self.act_map_act: int = 0
         self.cur_coord: tuple[int, int] | None = None
         self.tel: dict[str, int] = {}
+        self.card_draft: dict[str, list[int]] = {}
 
 
 def select_stratified_fdr(new_fdr_scored: list[tuple[int, int, str]], max_total: int = 24) -> list[str]:
@@ -469,6 +470,7 @@ def _worker_main(
             "card_pick": 0, "card_skip": 0, "card_pick_a23": 0, "card_skip_a23": 0,
             "pot_mob": 0, "pot_eb": 0,
         }
+        sl.card_draft = {}
         try:
             # Never hijack paired-seed jobs (pair_gid > 0) with FDR saves so both twins run the exact same seed!
             # Strictly match ascension so A0 & A10 deep-boss FDR pools never cross-contaminate!
@@ -658,6 +660,7 @@ def _worker_main(
                             "steps": sl.steps,
                             "errors": sl.errors,
                             "tel": dict(sl.tel),
+                            "card_draft": {k: list(v) for k, v in sl.card_draft.items()},
                         })
 
                     jb = next(job_iter, None)
@@ -711,6 +714,29 @@ def _worker_main(
                             sl.tel["rest_heal"] += 1
                     elif dec_now == "card_reward":
                         is_a23 = int((sl.state.get("context") or {}).get("act", sl.state.get("act", 1))) >= 2
+                        reward_cards = sl.state.get("cards") or []
+                        deck_ids = {str(c.get("id") or "") for c in (p_now.get("deck") or sl.state.get("deck") or [])}
+                        picked_idx = int((act_args or {}).get("card_index", -1)) if cmd == "select_card_reward" else -1
+                        for ci_r, rc in enumerate(reward_cards):
+                            if not isinstance(rc, dict):
+                                continue
+                            rc_id = str(rc.get("id") or "")
+                            if not rc_id:
+                                continue
+                            rc_idx = int(rc.get("index", ci_r))
+                            is_rep = rc_id in deck_ids
+                            slot_d = sl.card_draft.get(rc_id)
+                            if slot_d is None:
+                                slot_d = [0, 0, 0, 0]  # [first_off, first_pick, repeat_off, repeat_pick]
+                                sl.card_draft[rc_id] = slot_d
+                            if is_rep:
+                                slot_d[2] += 1
+                                if rc_idx == picked_idx:
+                                    slot_d[3] += 1
+                            else:
+                                slot_d[0] += 1
+                                if rc_idx == picked_idx:
+                                    slot_d[1] += 1
                         if cmd == "skip_card_reward":
                             sl.tel["card_skip"] += 1
                             if is_a23:
