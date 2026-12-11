@@ -51,6 +51,7 @@ class Sts2HeadlessEnv:
         self.dll_path = Path(dll_path)
         self.lang = lang
         self.compact = compact
+        self._cached_deck: list[dict[str, Any]] | None = None
         env = os.environ.copy()
         env.setdefault("STS2_LIB", str(REPO_ROOT / "gamebin/patched"))
         if platform.system() != "Windows":
@@ -106,6 +107,9 @@ class Sts2HeadlessEnv:
 
     def send(self, payload: dict[str, Any], timeout_s: float = 12.0) -> dict[str, Any]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
+        cmd_name = payload.get("cmd")
+        if cmd_name in ("start_run", "load_save"):
+            self._cached_deck = None
         self.proc.stdin.write(json.dumps(payload, ensure_ascii=True) + "\n")
         self.proc.stdin.flush()
         if platform.system() != "Windows":
@@ -113,11 +117,19 @@ class Sts2HeadlessEnv:
 
             ready, _, _ = select.select([self.proc.stdout], [], [], timeout_s)
             if not ready:
-                raise TimeoutError(f"Sts2Headless timed out after {timeout_s}s on {payload.get('cmd')}/{payload.get('action')}")
+                raise TimeoutError(f"Sts2Headless timed out after {timeout_s}s on {cmd_name}/{payload.get('action')}")
         line = self.proc.stdout.readline()
         if not line:
             raise RuntimeError("Sts2Headless process exited unexpectedly")
-        return _loads_json(line)
+        obj = _loads_json(line)
+        if self.compact and isinstance(obj, dict):
+            p = obj.get("player")
+            if isinstance(p, dict):
+                if "deck" in p and p["deck"] is not None:
+                    self._cached_deck = p["deck"]
+                elif self._cached_deck is not None:
+                    p["deck"] = self._cached_deck
+        return obj
 
     def start_run(
         self,

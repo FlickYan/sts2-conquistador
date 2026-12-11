@@ -267,6 +267,30 @@ public class RunSimulator
     /// preserving 100% of game rules, event descriptions, card_select prompts, and numerical features.
     /// </summary>
     public bool CompactMode { get; set; }
+    private long _lastDeckSig = long.MinValue;
+
+    private static long ComputeDeckSignature(Player player)
+    {
+        var cards = player.Deck?.Cards;
+        if (cards == null) return 0;
+        long h = 1469598103934665603L;
+        int n = cards.Count;
+        h = (h ^ n) * 1099511628211L;
+        for (int i = 0; i < n; i++)
+        {
+            var c = cards[i];
+            if (c == null) continue;
+            h = (h ^ (c.Id.Entry?.GetHashCode() ?? 0)) * 1099511628211L;
+            h = (h ^ (c.IsUpgraded ? 1 : 0)) * 1099511628211L;
+            h = (h ^ (c.CurrentUpgradeLevel + 31)) * 1099511628211L;
+            h = (h ^ (c.EnergyCost?.GetResolved() ?? -1)) * 1099511628211L;
+            if (c.Enchantment != null)
+                h = (h ^ (c.Enchantment.Id.Entry?.GetHashCode() ?? 0)) * 1099511628211L;
+            if (c.Affliction != null)
+                h = (h ^ (c.Affliction.Id.Entry?.GetHashCode() ?? 0)) * 1099511628211L;
+        }
+        return h == long.MinValue ? 1L : h;
+    }
 
     private static void AdaptiveYield(int iter)
     {
@@ -327,6 +351,7 @@ public class RunSimulator
         {
             if (_runState != null || RunManager.Instance.IsInProgress)
                 CleanUp();
+            _lastDeckSig = long.MinValue;
 
             _loc.Lang = lang;
             EnsureModelDbInitialized();
@@ -599,6 +624,7 @@ public class RunSimulator
         {
             if (_runState != null || RunManager.Instance.IsInProgress)
                 CleanUp();
+            _lastDeckSig = long.MinValue;
 
             _loc.Lang = lang;
             EnsureModelDbInitialized();
@@ -3352,10 +3378,19 @@ public class RunSimulator
 
     private Dictionary<string, object?> PlayerSummary(Player player)
     {
+        bool emitDeck = true;
+        if (CompactMode)
+        {
+            long sig = ComputeDeckSignature(player);
+            if (sig == _lastDeckSig)
+                emitDeck = false;
+            else
+                _lastDeckSig = sig;
+        }
         return new Dictionary<string, object?>
         {
             ["character_id"] = player.Character?.Id.ToString() ?? "CHARACTER.IRONCLAD",
-            ["name"] = _loc.Bilingual("characters", (player.Character?.Id.Entry ?? "IRONCLAD") + ".title"),
+            ["name"] = CompactMode ? null : _loc.Bilingual("characters", (player.Character?.Id.Entry ?? "IRONCLAD") + ".title"),
             ["hp"] = player.Creature?.CurrentHp ?? 0,
             ["max_hp"] = player.Creature?.MaxHp ?? 0,
             ["block"] = player.Creature?.Block ?? 0,
@@ -3370,7 +3405,7 @@ public class RunSimulator
                 return new Dictionary<string, object?>
                 {
                     ["id"] = r.Id.ToString(),
-                    ["name"] = _loc.Relic(r.Id.Entry),
+                    ["name"] = CompactMode ? null : _loc.Relic(r.Id.Entry),
                     ["description"] = CompactMode ? null : _loc.Bilingual("relics", r.Id.Entry + ".description"),
                     ["counter"] = counter,
                     ["status"] = r.Status.ToString(),
@@ -3386,7 +3421,7 @@ public class RunSimulator
                 {
                     ["index"] = i,
                     ["id"] = p.Id.ToString(),
-                    ["name"] = _loc.Potion(p.Id.Entry),
+                    ["name"] = CompactMode ? null : _loc.Potion(p.Id.Entry),
                     ["description"] = CompactMode ? null : _loc.Bilingual("potions", p.Id.Entry + ".description"),
                     ["vars"] = pvars.Count > 0 ? pvars : null,
                     ["usage"] = p.Usage.ToString(),
@@ -3394,7 +3429,7 @@ public class RunSimulator
                 };
             }).Where(x => x != null).ToList(),
             ["deck_size"] = player.Deck?.Cards?.Count(c => c != null) ?? 0,
-            ["deck"] = player.Deck?.Cards?.Where(c => c != null).Select(c =>
+            ["deck"] = !emitDeck ? null : player.Deck?.Cards?.Where(c => c != null).Select(c =>
             {
                 var dstats = new Dictionary<string, object?>();
                 try { foreach (var dv in c.DynamicVars.Values) dstats[dv.Name.ToLowerInvariant()] = (int)dv.BaseValue; } catch { }
@@ -3402,7 +3437,7 @@ public class RunSimulator
                 var dcard = new Dictionary<string, object?>
                 {
                     ["id"] = c.Id.ToString(),
-                    ["name"] = _loc.Card(c.Id.Entry),
+                    ["name"] = CompactMode ? null : _loc.Card(c.Id.Entry),
                     ["cost"] = c.EnergyCost?.GetResolved() ?? 0,
                     ["type"] = c.Type.ToString(),
                     ["upgraded"] = c.IsUpgraded,

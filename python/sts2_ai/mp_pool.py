@@ -47,16 +47,31 @@ OBS_TENSOR_KEYS = (
 
 INT16_KEYS = {
     "char_id", "card_ids", "enemy_ids", "enemy_pw_ids", "player_pw_ids",
-    "relic_ids", "potion_ids", "act_ent_ids", "act_tgt_ids", "a",
+    "relic_ids", "potion_ids", "act_ent_ids", "act_tgt_ids", "a", "ep_asc",
 }
-INT32_KEYS = {"pair_gid"}
+INT32_KEYS = {"pair_gid", "ep_id"}
 UINT8_KEYS = {"card_zones", "act_types", "act_ent_kinds"}
-BOOL_KEYS = {"act_mask", "rem_tgt"}
+BOOL_KEYS = {"act_mask", "rem_tgt", "ep_win", "ep_diverse", "is_card_or_shop"}
 FLOAT16_KEYS = {
     "g_num", "g_v5", "card_feats", "enemy_feats", "enemy_pw_amts", "player_pw_amts",
     "relic_feats", "potion_feats", "act_feats", "act_v5", "y_aux", "hp_post", "hp_mask",
 }
 FLOAT32_KEYS = {"logp", "v", "adv", "ret", "ep_ret"}
+
+
+DIVERSE_ENGINE_CARDS: frozenset[str] = frozenset({
+    "CARD.BARRICADE",
+    "CARD.BODY_SLAM",
+    "CARD.FEEL_NO_PAIN",
+    "CARD.DARK_EMBRACE",
+    "CARD.PYRE",
+    "CARD.FLAME_BARRIER",
+    "CARD.TRUE_GRIT",
+    "CARD.JUGGERNAUT",
+    "CARD.UNMOVABLE",
+    "CARD.IMPERVIOUS",
+    "CARD.CORRUPTION",
+})
 
 
 def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
@@ -80,6 +95,9 @@ def _pack_transitions(transitions: list[dict[str, Any]]) -> dict[str, Any]:
     if not transitions:
         return {}
     all_keys = list(OBS_TENSOR_KEYS) + ["a", "logp", "v", "adv", "ret", "y_aux", "hp_post", "hp_mask", "rem_tgt", "pair_gid", "ep_ret"]
+    for extra_k in ("ep_id", "ep_win", "ep_asc", "ep_diverse", "is_card_or_shop"):
+        if extra_k in transitions[0]:
+            all_keys.append(extra_k)
     if np is None:
         return {k: [t[k] for t in transitions] for k in all_keys}
     out: dict[str, Any] = {}
@@ -441,6 +459,7 @@ def _worker_main(
         f_saves_by_asc: dict[int, list[str]],
         fdr_p: float,
         rng: random.Random,
+        inject_card_id: str = "",
     ) -> None:
         sl.seed = seed
         sl.ascension = asc
@@ -485,6 +504,23 @@ def _worker_main(
                     sl.restarted_fdr = True
             else:
                 st = sl.env.start_run(character, asc, seed)
+                # Training-ONLY Floor-1 Archetype Seed Card Injection (100% legal engine load_save; never in eval!)
+                if allow_debug and inject_card_id and st.get("type") != "error":
+                    try:
+                        wr = sl.env.send({"cmd": "write_continue_save", "path": str(sl.tmp_save)}, timeout_s=15.0)
+                        if wr.get("type") != "error" and sl.tmp_save.exists():
+                            sv_d = json.loads(sl.tmp_save.read_text(encoding="utf-8"))
+                            pls = sv_d.get("players")
+                            if isinstance(pls, list) and pls:
+                                deck_l = pls[0].get("deck")
+                                if isinstance(deck_l, list):
+                                    deck_l.append({"id": inject_card_id, "current_upgrade_level": 0, "floor_added_to_deck": 1})
+                                    sl.tmp_save.write_text(json.dumps(sv_d, separators=(",", ":")), encoding="utf-8")
+                                    st_inj = sl.env.send({"cmd": "load_save", "path": str(sl.tmp_save), "lang": "en"}, timeout_s=30.0)
+                                    if st_inj.get("type") != "error":
+                                        st = st_inj
+                    except Exception:
+                        pass
             sl.state = st
             sl.active = True
             _advance(sl)
@@ -521,13 +557,14 @@ def _worker_main(
                 jb = next(job_iter, None)
                 if jb is not None:
                     pgid = int(jb[2]) if len(jb) >= 3 else 0
-                    init_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30)))
+                    inj = str(jb[3]) if len(jb) >= 4 else ""
+                    init_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj))
                 else:
                     sl.active = False
 
             def _init_one(t: Any) -> None:
-                sl, sd, asc, pgid, rs = t
-                _start_job(sl, sd, asc, pgid, character, f_saves_by_asc, fdr_prob, random.Random(rs))
+                sl, sd, asc, pgid, rs, inj = t
+                _start_job(sl, sd, asc, pgid, character, f_saves_by_asc, fdr_prob, random.Random(rs), inject_card_id=inj)
 
             if init_tasks:
                 list(io_pool.map(_init_one, init_tasks))
@@ -594,9 +631,9 @@ def _worker_main(
                                 t["y_aux"] = y_aux
                                 t["pair_gid"] = ep_pgid
                                 t["ep_ret"] = ep_ret_val
-                        elif mode == "v7_ppo":
-                            # Brain v7 Decoupled Credit Assignment:
-                            #   - Macro steps get clean 30-55 step high-gamma GAE (gamma=0.995, lam=0.97)
+                        elif mode in ("v7_ppo", "v9_macro_ladder"):
+                            # Brain v7/v9 Decoupled Credit Assignment:
+                            #   - Macro steps get clean 30-55 step high-gamma GAE (gamma=1.0, lam=0.96)
                             #   - Combat segments bootstrap at combat exit directly from V_macro(post_combat)!
                             in_c_list = [t["cid"] >= 0 for t in sl.ep_steps]
                             dones_list = [i == n_ep - 1 for i in range(n_ep)]
@@ -621,12 +658,34 @@ def _worker_main(
                                 gamma_combat=0.996,
                                 lam_combat=0.95,
                             )
-                            for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
-                                t["adv"] = adv
-                                t["ret"] = ret
-                                t["y_aux"] = y_aux
-                                t["pair_gid"] = ep_pgid
-                                t["ep_ret"] = ep_ret_val
+                            if mode == "v9_macro_ladder":
+                                p_end_d = sl.state.get("player") or {}
+                                end_deck_list = p_end_d.get("deck") or sl.state.get("deck") or getattr(sl.env, "_cached_deck", None) or []
+                                end_deck_ids = {str(c.get("id") or "") for c in end_deck_list}
+                                is_div = bool(end_deck_ids & DIVERSE_ENGINE_CARDS)
+                                ep_uid = (worker_id + 1) * 100000 + len(summaries) + 1
+                                for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
+                                    if t["cid"] >= 0:
+                                        continue  # Macro-only mode: combat is frozen & deterministic!
+                                    t["adv"] = adv
+                                    t["ret"] = ret
+                                    t["y_aux"] = y_aux
+                                    t["pair_gid"] = ep_pgid
+                                    t["ep_ret"] = ep_ret_val
+                                    t["ep_id"] = ep_uid
+                                    t["ep_win"] = bool(victory)
+                                    t["ep_asc"] = int(sl.ascension)
+                                    t["ep_diverse"] = is_div
+                                    t["is_card_or_shop"] = bool(t["g_num"][30] > 0.5 or t["g_num"][33] > 0.5)
+                                    transitions.append(t)
+                            else:
+                                for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
+                                    t["adv"] = adv
+                                    t["ret"] = ret
+                                    t["y_aux"] = y_aux
+                                    t["pair_gid"] = ep_pgid
+                                    t["ep_ret"] = ep_ret_val
+                                transitions.extend(sl.ep_steps)
                         else:
                             ret = 0.0
                             for t in reversed(sl.ep_steps):
@@ -636,7 +695,9 @@ def _worker_main(
                                 t["y_aux"] = y_aux
                                 t["pair_gid"] = 0
                                 t["ep_ret"] = ep_ret_val
-                        transitions.extend(sl.ep_steps)
+                            transitions.extend(sl.ep_steps)
+                        if mode == "ppo_train":
+                            transitions.extend(sl.ep_steps)
 
                     if not victory and sl.save_ring and total_fl >= 15:
                         # Boss death -> 2 floors back (before Pre-Boss campfire/prep);
@@ -666,7 +727,8 @@ def _worker_main(
                     jb = next(job_iter, None)
                     if jb is not None:
                         pgid = int(jb[2]) if len(jb) >= 3 else 0
-                        refill_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30)))
+                        inj = str(jb[3]) if len(jb) >= 4 else ""
+                        refill_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj))
                     else:
                         sl.active = False
 
@@ -764,9 +826,11 @@ def _worker_main(
                             if not any(("PAELS_EYE" in rid or "PAELS_TEARS" in rid) for rid in p_rels):
                                 r_step = -0.015
                         # Brain v8.04 X-Ray-driven Hallway Potion-Burn + Shop/Bloat Discipline shaping
-                        r_step += compute_a10_step_shaping(
-                            sl.state, str(dec_now or ""), cmd, act_args, sl.ascension, meta
-                        )
+                        # Disabled in v9_macro_ladder so zero legacy rarity biases interfere with Twin-Seed + ΔV_macro!
+                        if mode != "v9_macro_ladder":
+                            r_step += compute_a10_step_shaping(
+                                sl.state, str(dec_now or ""), cmd, act_args, sl.ascension, meta
+                            )
                         rec = {k: obs[k] for k in OBS_TENSOR_KEYS}
                         rec["a"] = aid
                         rec["logp"] = logp
@@ -898,12 +962,12 @@ class MultiProcSts2Pool:
         last_log = t0
 
         while active_conns:
-            # Wait for at least 1 worker, then coalesce up to half the active workers (<=3ms)
-            # so GPU inference runs large saturated batches (B=24..64) instead of tiny B=3 launches!
+            # Wait for at least 1 worker, then coalesce up to 75% of active workers (<=5ms)
+            # so GPU inference runs large saturated batches (B=48..96) instead of tiny B=16 launches!
             ready = list(wait(active_conns))
-            target_ready = max(2, (len(active_conns) + 1) // 2)
+            target_ready = max(2, (len(active_conns) * 3 + 3) // 4)
             if len(ready) < target_ready:
-                t_coal = time.perf_counter() + 0.003
+                t_coal = time.perf_counter() + 0.005
                 while len(ready) < target_ready:
                     rem_t = t_coal - time.perf_counter()
                     if rem_t <= 0.0:
@@ -966,20 +1030,26 @@ class MultiProcSts2Pool:
                 # For every paired seed (pair_gid > 0), blend standard GAE advantage with within-seed
                 # episode return difference so unwinnable trash seeds have ~0 relative gradient while
                 # winning macro plays (Smith / Remove / Scaling) on winnable seeds get crisp credit!
-                if mode in ("ppo_train", "v7_ppo") and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
+                if mode in ("ppo_train", "v7_ppo", "v9_macro_ladder") and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
                     pgids = merged_tr["pair_gid"]
                     ep_rets = merged_tr["ep_ret"]
                     adv_arr = merged_tr["adv"].copy()
-                    # Group contiguous episode segments by pair_gid
+                    # Group contiguous episode segments by pair_gid (using exact ep_id when present for Best-of-K GRPO!)
                     gid_to_ep_rets: dict[int, list[float]] = {}
+                    ep_ids_arr = merged_tr.get("ep_id")
                     n_tot = len(pgids)
                     i_seg = 0
                     while i_seg < n_tot:
                         g_val = int(pgids[i_seg])
                         r_val = float(ep_rets[i_seg])
+                        e_val = int(ep_ids_arr[i_seg]) if ep_ids_arr is not None else -1
                         j_seg = i_seg + 1
-                        while j_seg < n_tot and int(pgids[j_seg]) == g_val and float(ep_rets[j_seg]) == r_val:
-                            j_seg += 1
+                        if ep_ids_arr is not None:
+                            while j_seg < n_tot and int(ep_ids_arr[j_seg]) == e_val:
+                                j_seg += 1
+                        else:
+                            while j_seg < n_tot and int(pgids[j_seg]) == g_val and float(ep_rets[j_seg]) == r_val:
+                                j_seg += 1
                         if g_val > 0:
                             gid_to_ep_rets.setdefault(g_val, []).append(r_val)
                         i_seg = j_seg
@@ -991,13 +1061,13 @@ class MultiProcSts2Pool:
                             gid_stats[g_val] = (m_r, s_r)
                     if gid_stats:
                         adv_std = max(1e-6, float(np.std(adv_arr)))
-                        # v6.0 Light Macro-Only Seed-Paired GRPO (complements macro_micro GAE with 0.20 variance reduction):
+                        tw_w = 0.45 if mode == "v9_macro_ladder" else 0.20
                         is_macro_step = merged_tr["g_num"][:, 22] < 0.5
                         for g_val, (m_r, s_r) in gid_stats.items():
                             mask = (pgids == g_val) & is_macro_step
                             if np.any(mask):
                                 rel = np.clip((ep_rets[mask] - m_r) / s_r, -2.5, 2.5) * adv_std
-                                adv_arr[mask] = 0.80 * adv_arr[mask] + 0.20 * rel
+                                adv_arr[mask] = (1.0 - tw_w) * adv_arr[mask] + tw_w * rel
                         merged_tr["adv"] = adv_arr.astype(np.float32)
             else:
                 merged_tr = {k: [x for p in packed_parts for x in p[k]] for k in all_keys}
