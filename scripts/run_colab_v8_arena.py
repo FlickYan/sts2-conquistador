@@ -28,6 +28,9 @@ SEARCH_KL_COEF = os.environ.get("STS2_SEARCH_KL_COEF", "0.10")
 WORKERS = os.environ.get("STS2_WORKERS", "8")
 ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "6")
 OPTIMIZER = os.environ.get("STS2_OPTIMIZER", "muon")
+BOSS_FOCUS = os.environ.get("STS2_BOSS_FOCUS", "0").strip() in ("1", "true", "True", "yes")
+EVAL_A0_PREFIX = os.environ.get("STS2_EVAL_A0_PREFIX", "heldout_a0_")
+EVAL_A10_PREFIX = os.environ.get("STS2_EVAL_A10_PREFIX", "heldout_a10_")
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 
@@ -92,8 +95,12 @@ def main() -> None:
         "--workers", WORKERS,
         "--envs-per-worker", ENVS_PER_WORKER,
         "--optimizer", OPTIMIZER,
+        "--eval-a0-prefix", EVAL_A0_PREFIX,
+        "--eval-a10-prefix", EVAL_A10_PREFIX,
         "--hf-repo", HF_REPO,
     ]
+    if BOSS_FOCUS:
+        cmd.append("--boss-focus")
     run(cmd, cwd=REPO_DIR, env=env)
 
 

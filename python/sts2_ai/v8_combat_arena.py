@@ -87,6 +87,15 @@ DEFAULT_A10_ARENA_WEIGHTS: dict[str, float] = {
     "a10_act3_boss": 0.10,
 }
 
+DOUBLE_BOSS_A10_ARENA_WEIGHTS: dict[str, float] = {
+    "a10_act1_mob": 0.05,
+    "a10_act1_elite_boss": 0.05,
+    "a10_act2_hard_mob": 0.10,
+    "a10_act2_elite_boss": 0.25,
+    "a10_act3_combat": 0.20,
+    "a10_act3_boss": 0.35,
+}
+
 _FRESH_RNG_KEYS = (
     "shuffle",
     "monster_ai",
@@ -709,10 +718,14 @@ def _arena_worker_main(
                         is_boss = "boss" in rt_low
                         is_elite = "elite" in rt_low
                         if victory_run:
-                            sl.ep_steps[-1]["r"] += 16.0
+                            sl.ep_steps[-1]["r"] += 20.0
                             v_boot = 0.0
                         elif died:
-                            sl.ep_steps[-1]["r"] += -2.0 if is_boss else -1.5
+                            if sl.boss1_cleared:
+                                # Conquered Act 3 Boss #1 and entered Boss #2! Strong stepping-stone credit toward Double-Boss clear!
+                                sl.ep_steps[-1]["r"] += 4.0
+                            else:
+                                sl.ep_steps[-1]["r"] += -2.0 if is_boss else -1.5
                             v_boot = 0.0
                         else:
                             # Survived single combat! Bootstrap directly to frozen V_macro(post_combat)
@@ -1318,6 +1331,9 @@ def run_v8_combat_arena(
     ema_decay: float = 0.996,
     optimizer_type: str = "muon",
     soup_top_k: int = 5,
+    boss_focus: bool = False,
+    eval_a0_prefix: str = "heldout_a0_",
+    eval_a10_prefix: str = "heldout_a10_",
     run_tag: str = "v8_02_arena",
     stage: str = "a10",
     hf_repo: str | None = None,
@@ -1376,9 +1392,10 @@ def run_v8_combat_arena(
         return _fn
 
     eval_jobs = (
-        [(f"heldout_a0_{i + 1:04d}", 0) for i in range(max(0, eval_games))]
-        + [(f"heldout_a10_{i + 1:04d}", 10) for i in range(max(0, eval_a10_games))]
+        [(f"{eval_a0_prefix}{i + 1:04d}", 0) for i in range(max(0, eval_games))]
+        + [(f"{eval_a10_prefix}{i + 1:04d}", 10) for i in range(max(0, eval_a10_games))]
     )
+    bucket_weights = DOUBLE_BOSS_A10_ARENA_WEIGHTS if boss_focus else DEFAULT_A10_ARENA_WEIGHTS
 
     start_iter = 1
     best_score = -1e9
@@ -1395,6 +1412,8 @@ def run_v8_combat_arena(
         if "ema_state_dict" in pl:
             ema_model.load_state_dict(pl["ema_state_dict"])
             ema_model.eval()
+            model.load_state_dict(ema_model.state_dict())
+            model.eval()
         print(f"[ARENA AUTO-RESUME] Resumed {run_tag} from iter {start_iter - 1} (best={best_score:.2f})", flush=True)
     else:
         init_p = Path(init_v7_ckpt)
@@ -1408,6 +1427,8 @@ def run_v8_combat_arena(
         if "ema_state_dict" in pl:
             ema_model.load_state_dict(pl["ema_state_dict"])
             ema_model.eval()
+            model.load_state_dict(ema_model.state_dict())
+            model.eval()
 
         # Run Iter-0 full-run strict No-SL baseline!
         with MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=False) as epool:
@@ -1450,7 +1471,7 @@ def run_v8_combat_arena(
         print(f"[ARENA HARVEST] Harvesting A10 pre-combat snapshots from {harvest_games} games...", flush=True)
         h_jobs = [{"seed": f"{run_tag}_harv_{i:04d}", "ascension": 10, "character": character} for i in range(harvest_games)]
         with ArenaMultiProcPool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path) as hpool:
-            raw_snaps = hpool.harvest_snapshots(h_jobs, _make_act_fn(ema_model, deterministic=False), seed_rng=88001)
+            raw_snaps = hpool.harvest_snapshots(h_jobs, _make_act_fn(ema_model, deterministic=True), seed_rng=88001)
         for s in raw_snaps:
             bank.add(**s)
         n_saved = bank.save_archive(bank_path)
@@ -1467,7 +1488,7 @@ def run_v8_combat_arena(
             n_pairs = max(1, fights_per_iter // 2)
             jobs: list[dict[str, Any]] = []
             for k in range(n_pairs):
-                sample = bank.sample(rng)
+                sample = bank.sample(rng, weights=bucket_weights)
                 if sample is None:
                     break
                 sm, sv = sample
@@ -1502,7 +1523,12 @@ def run_v8_combat_arena(
             for b in A10_ARENA_BUCKETS:
                 bs = [s for s in sums if s["bucket"] == b]
                 if bs:
-                    b_stats[b] = f"{sum(1 for x in bs if x['survived'])/len(bs)*100:.1f}%({len(bs)})"
+                    if b == "a10_act3_boss":
+                        w_pct = sum(1 for x in bs if x.get("victory_run")) / len(bs) * 100.0
+                        b1_pct = sum(1 for x in bs if x.get("boss1_cleared") or x.get("victory_run")) / len(bs) * 100.0
+                        b_stats[b] = f"{w_pct:.1f}%win/{b1_pct:.1f}%b1({len(bs)})"
+                    else:
+                        b_stats[b] = f"{sum(1 for x in bs if x['survived'])/len(bs)*100:.1f}%({len(bs)})"
 
             ppo_stats = arena_gpu_ppo_update(
                 model=model,
