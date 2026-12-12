@@ -11,7 +11,33 @@
 | **A2** 模型零冲击接入 | 新增固定语义表 `card_sem_table` 和两个**零初始化**的投影层，挂上后输出**逐位不变** | 不需要（读取 A1 的产物） | Stage B 只训练 `card_sem_macro_proj`；战斗 logits 逐位不变 |
 | **B** 流派一致探索 | 每局开局为部分双胞胎分配一个固定流派目标；选卡奖励时，均匀 `eps` 换成 `softmax(β·契合度)` 先验 | 可选：有 A1 用 LLM 打出的契合度，没有就用 `configs/card_archetypes.json` 里的核心卡列表 | 只改变行为策略；重要性采样修正（`beh_logp`）是精确的 |
 
-## 1. 在 Colab 上启动 Qwen（训练暂停期间，GPU 空闲）
+## 0. 一键流程：Qwen4-35B-A3B → 卡牌语义 → Stage B 训练（推荐）
+
+`scripts/run_colab_v9_07_llm_pipeline.py` 会把第 1–3 节的步骤串成一条命令。每一步如果产物已经存在就跳过，所以 Colab 掉线后重跑即可续上。
+
+- **运行时**：H100 80GB，并打开 High-RAM。
+  - Qwen4-35B-A3B-FP8 的权重要占 39.7 GB 显存，另外 20.5 GB 的 N-gram 表放在内存里。
+  - vLLM 官方 recipe 只列了 Hopper/Blackwell 架构的卡。L4 和 A100-40GB 放不下；A100-80GB 没有测试过。
+- **vLLM**：需要 0.36+ 的 nightly 版本，脚本会装在独立的 venv 里，不影响训练用的 torch。
+  - 启动参数按官方 recipe 的纯文本 + 推理配置：`--language-model-only --reasoning-parser qwen4 --kv-cache-dtype nvfp4`。
+  - 首次启动会编译 FlashInfer 内核，可能要十几分钟。
+- **采样**：用 Qwen4 官方推荐的非思考参数（`reasoning_effort=off`、`temperature=0.7`、`top_p=0.8`、`top_k=20`）。
+  - 故意**没有**加官方推荐的 `presence_penalty=1.5`，因为它会压低 JSON 中重复出现的数字。
+- **持久化**：语义文件、报告和 LLM 回答缓存都会推送到你的 HF 私有数据集 `semantics/` 目录下。
+- **训练**：之后自动转交 `run_colab_v9_macro_ladder.py`，默认 `STS2_RUN_TAG=v9_07_sem_arch`、`STS2_ARCH_EXPLORE_FRAC=0.67`。
+
+```python
+import os
+from google.colab import userdata
+os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+os.environ["STS2_HF_REPO"] = userdata.get("STS2_HF_REPO")
+!curl -sSL https://raw.githubusercontent.com/FlickYan/sts2-conquistador/claude/gracious-ptolemy-4jwzu5/scripts/run_colab_v9_07_llm_pipeline.py -o /content/run_v907.py && python3 /content/run_v907.py
+```
+
+- 想先看报告再训练：设 `STS2_LLM_ONLY=1`。
+- 没有 H100：设 `STS2_SKIP_LLM=1`，只开 B，在 L4 上就能跑。
+
+## 1. 手动在 Colab 上启动 Qwen（训练暂停期间，GPU 空闲）
 
 ```bash
 pip install -U vllm

@@ -64,7 +64,10 @@ SYSTEM_PROMPT = (
 # ---------------------------------------------------------------------------------------------
 
 class LLMClient:
-    def __init__(self, base_url: str, api_key: str, model: str, thinking: bool, guided: bool, timeout_s: float) -> None:
+    def __init__(
+        self, base_url: str, api_key: str, model: str, thinking: bool, guided: bool, timeout_s: float,
+        top_p: float = 0.8, top_k: int = 20,
+    ) -> None:
         import requests  # local import so --dry-run works without it
 
         self._requests = requests
@@ -74,6 +77,8 @@ class LLMClient:
         self.thinking = thinking
         self.guided = guided
         self.timeout_s = timeout_s
+        self.top_p = top_p
+        self.top_k = top_k
         self._local = threading.local()
 
     def _session(self) -> Any:
@@ -102,11 +107,17 @@ class LLMClient:
             "messages": messages,
             "n": int(n),
             "temperature": float(temperature),
-            "top_p": 0.95,
+            "top_p": float(self.top_p),
             "max_tokens": int(max_tokens if not self.thinking else max_tokens + 6000),
-            # Qwen3-style hybrid models: disable/enable the <think> phase (ignored by other templates).
-            "chat_template_kwargs": {"enable_thinking": bool(self.thinking)},
+            # Qwen3 / Qwen4 hybrid models: Qwen3 reads `enable_thinking`, Qwen4 reads `reasoning_effort`
+            # (`enable_thinking=False` == `reasoning_effort="off"`); other chat templates ignore both.
+            "chat_template_kwargs": {
+                "enable_thinking": bool(self.thinking),
+                "reasoning_effort": "high" if self.thinking else "off",
+            },
         }
+        if self.top_k > 0:
+            body["top_k"] = int(self.top_k)  # vLLM / SGLang sampling extension
         if schema is not None and self.guided and not self.thinking:
             body["response_format"] = {
                 "type": "json_schema",
@@ -288,7 +299,9 @@ def main() -> int:
     ap.add_argument("--api-key", default=os.environ.get("LLM_API_KEY", "EMPTY"))
     ap.add_argument("--model", default=os.environ.get("LLM_MODEL", ""), help="served model id (default: first from /v1/models)")
     ap.add_argument("--samples", type=int, default=3, help="self-consistency samples per card (averaged)")
-    ap.add_argument("--temperature", type=float, default=0.6)
+    ap.add_argument("--temperature", type=float, default=0.7, help="Qwen4 non-thinking recommendation: 0.7")
+    ap.add_argument("--top-p", type=float, default=0.8, help="Qwen4 non-thinking recommendation: 0.8")
+    ap.add_argument("--top-k", type=int, default=20, help="Qwen4 recommendation: 20 (0 = do not send)")
     ap.add_argument("--max-tokens", type=int, default=900)
     ap.add_argument("--concurrency", type=int, default=32)
     ap.add_argument("--thinking", action="store_true", help="enable <think> for Qwen3-style hybrid models (slower)")
@@ -339,7 +352,7 @@ def main() -> int:
         print(f"\n[dry-run] {len(jobs)} rating jobs for characters={chars}; archetypes known for {sorted(archetypes)}")
         return 0
 
-    client = LLMClient(args.base_url, args.api_key, args.model, args.thinking, not args.no_guided, args.timeout)
+    client = LLMClient(args.base_url, args.api_key, args.model, args.thinking, not args.no_guided, args.timeout, args.top_p, args.top_k)
     if not client.model:
         models = client.list_models()
         if not models:
@@ -476,6 +489,8 @@ def main() -> int:
         "game_version": (meta.get("release_info") or {}).get("version", "unknown"),
         "samples": args.samples,
         "temperature": args.temperature,
+        "top_p": args.top_p,
+        "top_k": args.top_k,
         "role_dims": list(ROLE_NAMES),
         "archetypes": {ch: archetypes.get(ch, []) for ch in sorted({ch for _, ch in jobs})},
         "cards": dict(sorted(cards_out.items())),
