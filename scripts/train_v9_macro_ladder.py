@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Brain v9.06 Stage B: Twin-Seed Ascension Ladder (A7/A8/A9/A10) + Macro Icebreaker CLI."""
+"""Brain v9.06/v9.07 Stage B: Twin-Seed Ascension Ladder (A7/A8/A9/A10) + Macro Icebreaker CLI.
+
+v9.07 adds --semantics (LLM card semantics, Part A) and --arch-explore-frac (archetype-consistent exploration, Part B).
+"""
 from __future__ import annotations
 
 import argparse
@@ -45,6 +48,15 @@ def main() -> int:
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
+    # v9.07 Part A: LLM card semantics (built offline by scripts/build_card_semantics.py)
+    ap.add_argument("--semantics", default="", help="data/semantics/card_semantics.json -> zero-shock semantic card adapters")
+    ap.add_argument("--no-attach-semantics", action="store_true", help="use --semantics only as the exploration prior (Part B)")
+    # v9.07 Part B: archetype-consistent card_reward exploration
+    ap.add_argument("--arch-explore-frac", type=float, default=0.0, help="fraction of each Twin-Seed group with a fixed archetype goal (e.g. 0.67)")
+    ap.add_argument("--arch-eps", type=float, default=0.35, help="mixture weight of the archetype prior on card_reward steps")
+    ap.add_argument("--arch-beta", type=float, default=6.0, help="sharpness of softmax(beta * affinity)")
+    ap.add_argument("--arch-skip-score", type=float, default=0.45, help="affinity assigned to Skip (higher = skip off-plan cards more)")
+    ap.add_argument("--archetypes", default="", help="archetype config used when --semantics is not given")
     args = ap.parse_args()
 
     dll_path = REPO_ROOT / "prebuilt/Sts2Headless.dll"
@@ -86,6 +98,13 @@ def main() -> int:
         hf_repo=args.hf_repo,
         hf_token=args.hf_token,
         device_req=args.device,
+        semantics_path=args.semantics,
+        attach_semantics=not args.no_attach_semantics,
+        arch_explore_frac=args.arch_explore_frac,
+        arch_eps=args.arch_eps,
+        arch_beta=args.arch_beta,
+        arch_skip_score=args.arch_skip_score,
+        archetypes_path=args.archetypes,
     )
     print(f"[STAGE-B FINISHED] {res}", flush=True)
     return 0

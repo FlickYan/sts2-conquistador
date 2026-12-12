@@ -74,11 +74,20 @@ DIVERSE_ENGINE_CARDS: frozenset[str] = frozenset({
 })
 
 
-def _pack_obs_batch(obs_list: list[dict[str, Any]]) -> dict[str, Any]:
-    """Pack a list of obs dicts into compact NumPy arrays (or lists if NumPy absent) for fast IPC."""
+def _pack_obs_batch(obs_list: list[dict[str, Any]], explore_arch: list[int] | None = None) -> dict[str, Any]:
+    """Pack a list of obs dicts into compact NumPy arrays (or lists if NumPy absent) for fast IPC.
+
+    `explore_arch` (v9.07): optional per-row archetype-exploration goal id (0 = none) forwarded to the
+    GPU behaviour policy; it is NOT a model input and never enters transitions.
+    """
     if np is None:
-        return {k: [o[k] for o in obs_list] for k in OBS_TENSOR_KEYS}
+        out_l = {k: [o[k] for o in obs_list] for k in OBS_TENSOR_KEYS}
+        if explore_arch is not None:
+            out_l["explore_arch"] = list(explore_arch)
+        return out_l
     out: dict[str, Any] = {}
+    if explore_arch is not None:
+        out["explore_arch"] = np.asarray(explore_arch, dtype=np.int16)
     for k in OBS_TENSOR_KEYS:
         if k in INT16_KEYS:
             out[k] = np.asarray([o[k] for o in obs_list], dtype=np.int16)
@@ -197,7 +206,7 @@ class _WorkerSlot:
         "steps", "errors", "ep_steps", "prev_total_fl", "prev_act", "prev_room_type",
         "in_combat_prev", "combat_seq", "a10_boss1_rewarded", "last_saved_floor", "latest_save_json", "save_ring", "tmp_save",
         "pending_obs", "repeat_key", "repeat_cnt", "act_map", "act_map_act", "cur_coord",
-        "tel", "card_draft",
+        "tel", "card_draft", "explore_arch",
     )
 
     def __init__(self, env: Sts2HeadlessEnv, worker_id: int, slot_id: int) -> None:
@@ -229,6 +238,7 @@ class _WorkerSlot:
         self.cur_coord: tuple[int, int] | None = None
         self.tel: dict[str, int] = {}
         self.card_draft: dict[str, list[int]] = {}
+        self.explore_arch = 0
 
 
 def select_stratified_fdr(new_fdr_scored: list[tuple[int, int, str]], max_total: int = 24) -> list[str]:
@@ -558,12 +568,14 @@ def _worker_main(
                 if jb is not None:
                     pgid = int(jb[2]) if len(jb) >= 3 else 0
                     inj = str(jb[3]) if len(jb) >= 4 else ""
-                    init_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj))
+                    arch_g = int(jb[4]) if len(jb) >= 5 else 0
+                    init_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj, arch_g))
                 else:
                     sl.active = False
 
             def _init_one(t: Any) -> None:
-                sl, sd, asc, pgid, rs, inj = t
+                sl, sd, asc, pgid, rs, inj, arch_g = t
+                sl.explore_arch = int(arch_g)
                 _start_job(sl, sd, asc, pgid, character, f_saves_by_asc, fdr_prob, random.Random(rs), inject_card_id=inj)
 
             if init_tasks:
@@ -722,13 +734,15 @@ def _worker_main(
                             "errors": sl.errors,
                             "tel": dict(sl.tel),
                             "card_draft": {k: list(v) for k, v in sl.card_draft.items()},
+                            "explore_arch": int(sl.explore_arch),
                         })
 
                     jb = next(job_iter, None)
                     if jb is not None:
                         pgid = int(jb[2]) if len(jb) >= 3 else 0
                         inj = str(jb[3]) if len(jb) >= 4 else ""
-                        refill_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj))
+                        arch_g = int(jb[4]) if len(jb) >= 5 else 0
+                        refill_tasks.append((sl, jb[0], int(jb[1]), pgid, rng.randint(0, 1 << 30), inj, arch_g))
                     else:
                         sl.active = False
 
@@ -743,7 +757,8 @@ def _worker_main(
 
                 # Send compact observation batch to main GPU process & await actions
                 obs_list = [sl.pending_obs for sl in ready_slots]  # type: ignore[misc]
-                conn.send(("obs", worker_id, _pack_obs_batch(obs_list), len(obs_list)))
+                arch_rows = [int(sl.explore_arch) for sl in ready_slots] if mode == "v9_macro_ladder" else None
+                conn.send(("obs", worker_id, _pack_obs_batch(obs_list, arch_rows), len(obs_list)))
                 act_msg = conn.recv()
                 _, aids, logps, vals = act_msg
 
@@ -1000,10 +1015,14 @@ class MultiProcSts2Pool:
             if pending_obs_dicts:
                 if len(pending_obs_dicts) == 1:
                     merged = pending_obs_dicts[0]
-                elif np is not None:
-                    merged = {k: np.concatenate([d[k] for d in pending_obs_dicts], axis=0) for k in OBS_TENSOR_KEYS}
                 else:
-                    merged = {k: [x for d in pending_obs_dicts for x in d[k]] for k in OBS_TENSOR_KEYS}
+                    merge_keys = list(OBS_TENSOR_KEYS) + [
+                        k for k in ("explore_arch",) if all(k in d for d in pending_obs_dicts)
+                    ]
+                    if np is not None:
+                        merged = {k: np.concatenate([d[k] for d in pending_obs_dicts], axis=0) for k in merge_keys}
+                    else:
+                        merged = {k: [x for d in pending_obs_dicts for x in d[k]] for k in merge_keys}
 
                 aids, logps, vals = gpu_batch_fn(merged)
                 off = 0

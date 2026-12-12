@@ -35,6 +35,13 @@ ENVS_PER_WORKER = os.environ.get("STS2_ENVS_PER_WORKER", "8")
 OPTIMIZER = os.environ.get("STS2_OPTIMIZER", "adamw")
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
+GIT_BRANCH = os.environ.get("STS2_GIT_BRANCH", "").strip()  # e.g. a feature branch with v9.07
+# v9.07 Part A / Part B (empty = disabled, i.e. identical to v9.06)
+SEMANTICS = os.environ.get("STS2_SEMANTICS", "").strip()            # e.g. data/semantics/card_semantics.json
+ARCH_EXPLORE_FRAC = os.environ.get("STS2_ARCH_EXPLORE_FRAC", "").strip()  # e.g. 0.67
+ARCH_EPS = os.environ.get("STS2_ARCH_EPS", "0.35")
+ARCH_BETA = os.environ.get("STS2_ARCH_BETA", "6.0")
+ARCH_SKIP_SCORE = os.environ.get("STS2_ARCH_SKIP_SCORE", "0.45")
 
 
 def run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
@@ -61,9 +68,14 @@ def main() -> None:
 
     dotnet_bin = ensure_dotnet9()
     if (REPO_DIR / ".git").exists():
-        run(["git", "pull", "--ff-only"], cwd=REPO_DIR)
+        if GIT_BRANCH:
+            run(["git", "fetch", "--depth", "1", "origin", GIT_BRANCH], cwd=REPO_DIR)
+            run(["git", "checkout", "-B", GIT_BRANCH, "FETCH_HEAD"], cwd=REPO_DIR)
+        else:
+            run(["git", "pull", "--ff-only"], cwd=REPO_DIR)
     else:
-        run(["git", "clone", "--depth", "1", REPO_URL, str(REPO_DIR)])
+        clone = ["git", "clone", "--depth", "1"] + (["--branch", GIT_BRANCH] if GIT_BRANCH else []) + [REPO_URL, str(REPO_DIR)]
+        run(clone)
 
     env = os.environ.copy()
     env["DOTNET_BIN"] = dotnet_bin
@@ -104,6 +116,15 @@ def main() -> None:
         "--optimizer", OPTIMIZER,
         "--hf-repo", HF_REPO,
     ]
+    if SEMANTICS:
+        cmd += ["--semantics", SEMANTICS]
+    if ARCH_EXPLORE_FRAC:
+        cmd += [
+            "--arch-explore-frac", ARCH_EXPLORE_FRAC,
+            "--arch-eps", ARCH_EPS,
+            "--arch-beta", ARCH_BETA,
+            "--arch-skip-score", ARCH_SKIP_SCORE,
+        ]
     run(cmd, cwd=REPO_DIR, env=env)
 
 

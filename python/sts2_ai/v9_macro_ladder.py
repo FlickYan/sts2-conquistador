@@ -37,7 +37,8 @@ from .entity_model_v7 import (
     load_v7_checkpoint,
     save_v7_checkpoint,
 )
-from .entity_vocab import EntityVocab
+from .card_semantics import archetype_matrix_from_config, attach_semantics_to_model
+from .entity_vocab import ACTION_TYPE_TO_IDX, EntityVocab
 from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_state
 from .metadata import GameMetadata
 from .mp_pool import MultiProcSts2Pool, OBS_TENSOR_KEYS
@@ -72,11 +73,20 @@ def parse_ladder_mix(spec: str) -> list[tuple[int, float]]:
     return [(a, w / tot) for a, w in items]
 
 
+def _is_macro_actor_param(name: str) -> bool:
+    """`macro_actor` + the v9.07 macro-only semantic card adapter (never touches combat logits)."""
+    return name.startswith("macro_actor.") or name.startswith("card_sem_macro_proj.")
+
+
+def _is_macro_param(name: str) -> bool:
+    return _is_macro_actor_param(name) or name.startswith("macro_critic.") or name.startswith("aux_head.")
+
+
 def freeze_combat_and_trunk(model: Sts2UnifiedEntityAgentV7) -> list[nn.Parameter]:
     """Freeze `state_encoder`, `combat_actor`, `combat_critic`, `aux_hp_head`; train ONLY macro heads."""
     macro_params: list[nn.Parameter] = []
     for name, p in model.named_parameters():
-        is_m = name.startswith("macro_actor.") or name.startswith("macro_critic.") or name.startswith("aux_head.")
+        is_m = _is_macro_param(name)
         p.requires_grad_(is_m)
         if is_m:
             macro_params.append(p)
@@ -110,12 +120,23 @@ def compute_stage_b_behaviour(
     card_eps: float = 0.20,
     shop_eps: float = 0.08,
     other_eps: float = 0.05,
+    explore_arch: torch.Tensor | None = None,
+    arch_aff: torch.Tensor | None = None,
+    act_types: torch.Tensor | None = None,
+    act_eids: torch.Tensor | None = None,
+    arch_eps: float = 0.35,
+    arch_beta: float = 6.0,
+    arch_skip_score: float = 0.45,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Stage-B Behaviour Policy:
       - Combat steps (`g_num[:, 22] > 0.5`): 100% greedy `argmax` (zero combat noise between Twin Seeds!).
       - `card_reward` steps (`g_num[:, 30] > 0.5`): temperature `card_temp` + `card_eps` uniform mixture.
       - `shop` steps (`g_num[:, 33] > 0.5`): `shop_eps` uniform mixture.
       - Other macro steps: `other_eps` uniform mixture.
+      - v9.07 Archetype-Consistent Exploration: on `card_reward` steps of episodes that carry an exploration
+        goal (`explore_arch > 0`), the uniform component is replaced by an archetype prior
+        `softmax(arch_beta * affinity[card, goal])` (skip scores `arch_skip_score`) with weight `arch_eps`.
+        The goal is fixed for the WHOLE run, so exploration builds coherent decks instead of random singletons.
     Returns `(aids_t, beh_logp_t)` with exact importance-sampling log-prob for macro steps.
     """
     mask_f = act_mask.float()
@@ -146,6 +167,20 @@ def compute_stage_b_behaviour(
     ).unsqueeze(-1) * has_choice
 
     u_leg = mask_f / n_legal
+    if explore_arch is not None and arch_aff is not None and act_types is not None and act_eids is not None:
+        goal = explore_arch.to(device=logits_f.device, dtype=torch.long)
+        has_goal = (goal > 0) & is_card & (has_choice.squeeze(-1) > 0.5)
+        if bool(has_goal.any()):
+            n_vocab, n_arch = int(arch_aff.shape[0]), int(arch_aff.shape[1])
+            col = (goal - 1).clamp(0, n_arch - 1).unsqueeze(1).expand_as(act_eids)
+            aff = arch_aff[act_eids.clamp(0, n_vocab - 1), col]
+            is_pick = act_types == ACTION_TYPE_TO_IDX["select_card_reward"]
+            is_skip = act_types == ACTION_TYPE_TO_IDX["skip_card_reward"]
+            score = torch.where(is_pick, aff, torch.where(is_skip, torch.full_like(aff, float(arch_skip_score)), torch.zeros_like(aff)))
+            prior = torch.softmax((float(arch_beta) * score).masked_fill(~act_mask, -1e9), dim=-1) * mask_f
+            prior = prior / prior.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+            u_leg = torch.where(has_goal.unsqueeze(-1), prior, u_leg)
+            eps = torch.where(has_goal.unsqueeze(-1), torch.full_like(eps, float(arch_eps)), eps)
     beh_p = (1.0 - eps) * pi_t + eps * u_leg
     beh_p = beh_p * mask_f
     beh_p = beh_p / beh_p.sum(dim=-1, keepdim=True).clamp(min=1e-8)
@@ -349,7 +384,7 @@ def macro_ladder_gpu_ppo_update(
         ema_pairs = [
             (ep, mp)
             for (nm, ep), (_, mp) in zip(ema_model.named_parameters(), model.named_parameters())
-            if nm.startswith("macro_actor.") or nm.startswith("macro_critic.") or nm.startswith("aux_head.")
+            if _is_macro_param(nm)
         ] if ema_model is not None else []
         ema_dst = [p[0] for p in ema_pairs]
         ema_src = [p[1] for p in ema_pairs]
@@ -487,7 +522,7 @@ def sil_macro_wins_update(
 
     m_params: list[nn.Parameter] = []
     for name, p in model.named_parameters():
-        is_ma = name.startswith("macro_actor.")
+        is_ma = _is_macro_actor_param(name)
         p.requires_grad_(is_ma)
         if is_ma:
             m_params.append(p)
@@ -497,7 +532,7 @@ def sil_macro_wins_update(
         opt = torch.optim.AdamW(m_params, lr=lr, weight_decay=1e-4)
         model.eval()
         model.macro_actor.train()
-        ema_ma = [p for nm, p in (ema_model.named_parameters() if ema_model is not None else []) if nm.startswith("macro_actor.")]
+        ema_ma = [p for nm, p in (ema_model.named_parameters() if ema_model is not None else []) if _is_macro_actor_param(nm)]
         ce_acc = kl_acc = 0.0
         nb = 0
         perm = torch.randperm(n)
@@ -600,8 +635,23 @@ def run_v9_macro_ladder(
     hf_repo: str | None = None,
     hf_token: str | None = None,
     device_req: str = "auto",
+    semantics_path: str = "",
+    attach_semantics: bool = True,
+    arch_explore_frac: float = 0.0,
+    arch_eps: float = 0.35,
+    arch_beta: float = 6.0,
+    arch_skip_score: float = 0.45,
+    archetypes_path: str = "",
 ) -> dict[str, Any]:
-    """Full resumable Brain v9.06 Stage B Macro Ascension Ladder trainer."""
+    """Full resumable Brain v9.06 Stage B Macro Ascension Ladder trainer.
+
+    v9.07 options:
+      * `semantics_path` + `attach_semantics`: zero-shock LLM card semantics (Part A); `card_sem_macro_proj`
+        trains together with `macro_actor` while combat stays bit-exact.
+      * `arch_explore_frac > 0`: that fraction of each Twin-Seed group gets a fixed archetype goal for the whole
+        run (Part B). The prior comes from the LLM affinities in `semantics_path`, or - without it - from the
+        core-card lists in `configs/card_archetypes.json`.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     soup_dir = out_dir / "soup_pool"
     soup_dir.mkdir(parents=True, exist_ok=True)
@@ -633,17 +683,28 @@ def run_v9_macro_ladder(
             return [int(x) for x in packed_out[0]], packed_out[1], packed_out[2]
         return _fn
 
-    def _make_rollout_fn(net: Sts2UnifiedEntityAgentV7, cur_card_temp: float, cur_card_eps: float):
+    arch_state: dict[str, Any] = {"aff": None, "names": []}
+
+    def _make_rollout_fn(net: Sts2UnifiedEntityAgentV7, cur_card_temp: float, cur_card_eps: float, cur_arch_eps: float = 0.0):
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
             with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 batch = packed_np_to_torch_obs(packed_obs, device)
                 logits, vals, _ = net(batch)
+                goal_np = packed_obs.get("explore_arch")
+                goal_t = torch.as_tensor(np.asarray(goal_np, dtype=np.int64), device=device) if goal_np is not None else None
                 aids_t, beh_lp = compute_stage_b_behaviour(
                     logits.float(),
                     batch["g_num"],
                     batch["act_mask"],
                     card_temp=cur_card_temp,
                     card_eps=cur_card_eps,
+                    explore_arch=goal_t,
+                    arch_aff=arch_state["aff"],
+                    act_types=batch["act_types"],
+                    act_eids=batch["act_ent_ids"],
+                    arch_eps=cur_arch_eps,
+                    arch_beta=arch_beta,
+                    arch_skip_score=arch_skip_score,
                 )
                 packed_out = torch.stack([aids_t.float(), beh_lp, vals.float()], dim=0).cpu().tolist()
             return [int(x) for x in packed_out[0]], packed_out[1], packed_out[2]
@@ -721,6 +782,31 @@ def run_v9_macro_ladder(
             soften_macro_actor_head(ema_model, scale=macro_soften)
             print(f"[STAGE-B ICEBREAKER] Softened macro_actor.out_proj by {macro_soften:.2f}x (argmax 100% preserved!)", flush=True)
 
+    # v9.07 Part A: zero-shock LLM card semantics (bit-exact until card_sem_macro_proj moves)
+    sem_obj = None
+    if semantics_path and attach_semantics:
+        sem_obj, sem_info = attach_semantics_to_model(model, vocab.cards, semantics_path, character)
+        attach_semantics_to_model(ema_model, vocab.cards, semantics_path, character)
+        print(f"[STAGE-B SEMANTICS] {sem_info}", flush=True)
+    # v9.07 Part B: archetype affinity prior for archetype-consistent card_reward exploration
+    if arch_explore_frac > 0.0:
+        if semantics_path:
+            if sem_obj is None:
+                from .card_semantics import CardSemantics
+
+                sem_obj = CardSemantics.load(semantics_path)
+            a_names, a_mat = sem_obj.arch_matrix(vocab.cards, character)
+            a_src = f"LLM ({sem_obj.model_name})"
+        else:
+            a_names, a_mat = archetype_matrix_from_config(vocab.cards, character, archetypes_path or None)
+            a_src = "configs core-card lists"
+        if a_names:
+            arch_state["aff"] = torch.as_tensor(a_mat, dtype=torch.float32, device=device)
+            arch_state["names"] = list(a_names)
+            print(f"[STAGE-B ARCH-EXPLORE] {len(a_names)} archetypes {a_names} from {a_src}, frac={arch_explore_frac:.2f}", flush=True)
+        else:
+            print(f"[STAGE-B ARCH-EXPLORE] no archetypes for {character}; disabled", flush=True)
+
     # Frozen oracle = calibrated v9.05b model (for ΔV_macro potential shaping + softened KL reference)
     v_oracle = copy.deepcopy(ema_model).eval()
     for p in v_oracle.parameters():
@@ -742,6 +828,9 @@ def run_v9_macro_ladder(
             # Anneal card exploration gently from high icebreaker -> refined polish
             cur_eps = max(0.08, card_eps * (1.0 - 0.50 * frac))
             cur_temp = max(1.15, card_temp - 0.35 * frac)
+            cur_arch_eps = max(0.12, arch_eps * (1.0 - 0.50 * frac))
+            n_arch = len(arch_state["names"])
+            n_arch_twins = int(round(arch_explore_frac * k_grp)) if n_arch > 0 else 0
 
             rng = random.Random(73000 + it * 1009)
             n_groups = max(1, games_per_iter // k_grp)
@@ -757,13 +846,25 @@ def run_v9_macro_ladder(
                 if arch_seed_prob > 0.0 and rng.random() < arch_seed_prob:
                     inj_cid = rng.choices(arch_cids, weights=arch_wts, k=1)[0]
                     n_seeded_groups += 1
-                for _ in range(k_grp):
-                    jobs.append((sd, asc_g, pgid, inj_cid))
+                # Archetype goals for this Twin-Seed group: distinct archetypes on the same seed (clean comparison),
+                # or - when a Floor-1 engine card was injected - its best-matching archetype for every goal twin.
+                goals = [0] * k_grp
+                if n_arch_twins > 0:
+                    if inj_cid and inj_cid in vocab.cards:
+                        row = arch_state["aff"][vocab.cards[inj_cid]]
+                        best = int(row.argmax().item()) + 1 if float(row.max().item()) > 0.0 else 0
+                        goals[:n_arch_twins] = [best] * n_arch_twins
+                    else:
+                        off = rng.randrange(n_arch)
+                        goals[:n_arch_twins] = [((off + j) % n_arch) + 1 for j in range(n_arch_twins)]
+                    rng.shuffle(goals)
+                for tw in range(k_grp):
+                    jobs.append((sd, asc_g, pgid, inj_cid, goals[tw]))
 
             t_r = time.perf_counter()
             roll = pool.run_batch(
                 jobs,
-                _make_rollout_fn(model, cur_card_temp=cur_temp, cur_card_eps=cur_eps),
+                _make_rollout_fn(model, cur_card_temp=cur_temp, cur_card_eps=cur_eps, cur_arch_eps=cur_arch_eps),
                 record_transitions=True,
                 mode="v9_macro_ladder",
                 character=character,
@@ -780,6 +881,15 @@ def run_v9_macro_ladder(
                 w_cnt = sum(1 for s in sub if s["victory"])
                 a3_cnt = sum(1 for s in sub if s["act"] >= 3 or s["victory"])
                 asc_stats[f"A{a_val}"] = f"{w_cnt}/{len(sub)}({w_cnt*100/len(sub):.1f}%win,{a3_cnt*100/len(sub):.0f}%a3)"
+            # Per-archetype-goal outcome telemetry (goal 0 = plain policy exploration)
+            arch_stats: dict[str, str] = {}
+            if n_arch_twins > 0:
+                for gid in sorted({int(s.get("explore_arch", 0)) for s in sums}):
+                    sub = [s for s in sums if int(s.get("explore_arch", 0)) == gid]
+                    nm = "none" if gid == 0 else arch_state["names"][gid - 1]
+                    w_cnt = sum(1 for s in sub if s["victory"])
+                    fl = sum(s["total_floor"] for s in sub) / max(1, len(sub))
+                    arch_stats[nm] = f"{w_cnt}/{len(sub)}w,fl{fl:.1f}"
 
             dv_stats = apply_calibrated_vmacro_shaping(tr, v_oracle, device, eta=dv_eta, use_bf16=use_bf16)
             n_buf_added = replay_buf.add_from_packed(tr)
@@ -812,7 +922,8 @@ def run_v9_macro_ladder(
             ppo_stats["buf_add"] = n_buf_added
             print(
                 f"[STAGE-B ITER {it:02d}/{iters}] games={len(sums)}/{len(jobs)} (K={k_grp}, seeded={n_seeded_groups}/{n_groups}, wins={tot_wins}) "
-                f"({time.perf_counter() - t_r:.1f}s) eps={cur_eps:.2f} T={cur_temp:.2f} | ladder={asc_stats} | ppo={json.dumps(ppo_stats)}",
+                f"({time.perf_counter() - t_r:.1f}s) eps={cur_eps:.2f} T={cur_temp:.2f} arch_eps={cur_arch_eps:.2f} | ladder={asc_stats} "
+                f"| arch={arch_stats} | ppo={json.dumps(ppo_stats)}",
                 flush=True,
             )
 
@@ -855,7 +966,7 @@ def run_v9_macro_ladder(
                     flush=True,
                 )
                 with hist_p.open("a", encoding="utf-8") as hf:
-                    hf.write(json.dumps({"iter": it, "score": round(sc, 3), "status": status, "ladder": asc_stats, "a0": sa0, "a9": sa9, "a10": sa10, "ppo": ppo_stats}) + "\n")
+                    hf.write(json.dumps({"iter": it, "score": round(sc, 3), "status": status, "ladder": asc_stats, "arch": arch_stats, "a0": sa0, "a9": sa9, "a10": sa10, "ppo": ppo_stats}) + "\n")
                 if it < iters:
                     pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=(arch_seed_prob > 0.0))
                     pool.__enter__()

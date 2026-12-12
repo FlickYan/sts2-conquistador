@@ -149,6 +149,7 @@ ROADMAP.md             # Full phased development plan
 ## Roadmap Snapshot
 
 - **Current Focus**: Completing **`Brain v8.00`** (`16.67%` A0 WR / `68.67%` Act 3 all-time record) → launching **`Brain v8.01` Pure A10 Ironclad Specialization** (`a10_mix=1.0`, `200`-game A10 held-out gating, full-capacity A10 SIL/FDR, automatic Model Soup) + strict No-SL combat beam search distillation.
+- **Brain v9.07 (experimental)**: offline LLM card semantics (local Qwen via vLLM, zero-shock model adapters) + archetype-consistent Stage-B exploration to break the card-draft collapse. See [`docs/LLM_SEMANTICS.md`](docs/LLM_SEMANTICS.md).
 - **Next Phase**: Single-character A0 & A10 mastery across the remaining STS2 roster (**Silent**, **Defect**, **Regent**, **Necrobinder**).
 - **Endgame Goal**: Unified **Random-Character Win-Streak Conquistador** benchmark, plus **Blitz / Dread** modes and **Multiplayer (Co-op)** companion advice.
 
