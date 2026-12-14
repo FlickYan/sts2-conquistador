@@ -46,6 +46,7 @@ def main() -> int:
     ap.add_argument("--sem-lr-mult", type=float, default=15.0, help="LR multiplier for card_sem_* adapters")
     ap.add_argument("--arch-seed-prob", type=float, default=0.0, help="training-only Floor-1 core engine seed probability")
     ap.add_argument("--arch-imit-coef", type=float, default=0.0, help="same-seed archetype-winner macro imitation CE coef")
+    ap.add_argument("--keep-macro-heads", action="store_true", help="keep macro_actor/macro_critic/aux_head from init ckpt (same-character Round 2)")
     args = ap.parse_args()
 
     dll_path = REPO_ROOT / "prebuilt/Sts2Headless.dll"
@@ -88,6 +89,7 @@ def main() -> int:
         sem_lr_mult=args.sem_lr_mult,
         arch_seed_prob=args.arch_seed_prob,
         arch_imit_coef=args.arch_imit_coef,
+        keep_macro_heads=args.keep_macro_heads,
     )
     print(f"[V10 FINISHED] {res}", flush=True)
     return 0

@@ -67,25 +67,22 @@ SILENT_ARCH_WEIGHTS: dict[str, float] = {
     "shiv": 0.5,
 }
 
-# Training-ONLY Floor-1 high-Ascension Silent engine seeds (never used in eval) so both combat & macro
-# heads experience complete Poison / Dex-Block / Discard-Cycle / Sly-Skills decks early in training.
+# Training-ONLY Floor-1 high-Ascension Silent engine seed packages (comma-separated 2-card synergies;
+# NEVER used in eval) so both combat & macro heads experience complete Act 2/3 Boss-beating engines
+# (Poison+Mirage, Flask+Accelerant, Footwork+Backflip, Afterimage+Adrenaline, Acrobatics+Tactician, etc.).
 SILENT_FLOOR1_ENGINE_SEEDS: tuple[tuple[str, float], ...] = (
-    ("CARD.ADRENALINE", 1.3),
-    ("CARD.AFTERIMAGE", 1.4),
-    ("CARD.FOOTWORK", 1.4),
-    ("CARD.ACROBATICS", 1.3),
-    ("CARD.TOOLS_OF_THE_TRADE", 1.2),
-    ("CARD.MALAISE", 1.3),
-    ("CARD.BLUR", 1.2),
-    ("CARD.ACCELERANT", 1.3),
-    ("CARD.MIRAGE", 1.2),
-    ("CARD.NOXIOUS_FUMES", 1.1),
-    ("CARD.MASTER_PLANNER", 1.2),
-    ("CARD.WELL_LAID_PLANS", 1.1),
-    ("CARD.CALCULATED_GAMBLE", 1.2),
-    ("CARD.LEG_SWEEP", 1.0),
-    ("CARD.WRAITH_FORM", 1.1),
-    ("CARD.BOUNCING_FLASK", 1.0),
+    ("CARD.AFTERIMAGE,CARD.ADRENALINE", 1.6),
+    ("CARD.FOOTWORK,CARD.BACKFLIP", 1.5),
+    ("CARD.ACROBATICS,CARD.TACTICIAN", 1.5),
+    ("CARD.NOXIOUS_FUMES,CARD.MIRAGE", 1.4),
+    ("CARD.BOUNCING_FLASK,CARD.ACCELERANT", 1.4),
+    ("CARD.TOOLS_OF_THE_TRADE,CARD.CALCULATED_GAMBLE", 1.4),
+    ("CARD.BLUR,CARD.LEG_SWEEP", 1.3),
+    ("CARD.MALAISE,CARD.PIERCING_WAIL", 1.3),
+    ("CARD.WRAITH_FORM,CARD.WELL_LAID_PLANS", 1.2),
+    ("CARD.MASTER_PLANNER,CARD.HAND_TRICK", 1.2),
+    ("CARD.HAZE,CARD.OUTBREAK", 1.1),
+    ("CARD.SERPENT_FORM,CARD.BURST", 1.1),
 )
 
 
@@ -105,15 +102,17 @@ def _sample_distinct_weighted(rng: random.Random, items: list[int], weights: lis
 def build_arch_winner_imitation_weights(
     packed_tr: dict[str, Any],
     summaries: list[dict[str, Any]],
-    min_floor: int = 17,
+    min_floor: int = 26,
     min_margin: int = 3,
 ) -> tuple[np.ndarray, int]:
-    """Compute per-step macro imitation weights for same-seed archetype-guided winners.
+    """Compute per-step macro imitation weights for same-seed archetype-guided winners (v10.1 SKIP-free).
 
     Bypasses PPO's importance-sampling dead-zone (ratio ~ 0.004 when a collapsed card is explored):
     whenever an archetype-guided twin (`explore_arch > 0`) beats the best plain-policy twin on the
-    EXACT same seed by >= `min_margin` floors (reaching >= `min_floor`) or wins, its `card_reward`
-    and `shop` decisions receive direct cross-entropy distillation weight.
+    EXACT same seed by >= `min_margin` floors (reaching >= `min_floor`, i.e. late Act 2 / Act 3) or wins,
+    ONLY its active deck-building picks (`select_card_reward`, `buy_card`, `buy_relic`, `remove_card`)
+    receive cross-entropy distillation weight — strictly EXCLUDING `skip_card_reward` and `leave_room`
+    so distillation never inflates skip_pct or suppresses scaling cards!
     """
     n_steps = int(packed_tr["g_num"].shape[0])
     out = np.zeros(n_steps, dtype=np.float32)
@@ -141,7 +140,10 @@ def build_arch_winner_imitation_weights(
             fl = int(s.get("total_floor", 0))
             won = bool(s.get("victory", False))
             if won:
-                win_ep_w[eid] = 1.5 if not plain_won else 1.0
+                win_ep_w[eid] = 2.5 if not plain_won else 1.5
+            elif fl >= 34 and fl >= plain_best_fl + 1:
+                # Cleared Act 2 Boss into Act 3 and beat plain twin -> high-value scaling blueprint!
+                win_ep_w[eid] = 2.0
             elif fl >= min_floor and fl >= plain_best_fl + min_margin:
                 win_ep_w[eid] = min(1.5, 0.5 + 0.08 * (fl - plain_best_fl))
 
@@ -149,10 +151,18 @@ def build_arch_winner_imitation_weights(
         return out, 0
 
     ep_ids = packed_tr["ep_id"]
-    g_num = packed_tr["g_num"]
-    is_draft_or_shop = (g_num[:, 30] > 0.5) | (g_num[:, 33] > 0.5)
+    a_arr = packed_tr["a"]
+    ar = np.arange(n_steps)
+    chosen_atype = packed_tr["act_types"][ar, a_arr]
+    active_pick_types = (
+        ACTION_TYPE_TO_IDX["select_card_reward"],
+        ACTION_TYPE_TO_IDX["buy_card"],
+        ACTION_TYPE_TO_IDX["buy_relic"],
+        ACTION_TYPE_TO_IDX["remove_card"],
+    )
+    is_active_pick = np.isin(chosen_atype, active_pick_types)
     for eid, w in win_ep_w.items():
-        m = (ep_ids == eid) & is_draft_or_shop
+        m = (ep_ids == eid) & is_active_pick
         if m.any():
             out[m] = float(w)
     return out, len(win_ep_w)
@@ -285,6 +295,7 @@ def run_v10_ladder(
     sem_lr_mult: float = 15.0,
     arch_seed_prob: float = 0.0,
     arch_imit_coef: float = 0.0,
+    keep_macro_heads: bool = False,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     fdr_dir.mkdir(parents=True, exist_ok=True)
@@ -413,11 +424,15 @@ def run_v10_ladder(
         model, vocab, payload = load_v7_checkpoint(init_p, device)
         if "ema_state_dict" in payload:
             model.load_state_dict(payload["ema_state_dict"])
-        reinit_macro_heads(model)
+        if not keep_macro_heads:
+            reinit_macro_heads(model)
         sem_loaded = _maybe_attach_semantics(model, None, vocab.cards)
         model.eval()
         ema_model = copy.deepcopy(model).eval()
-        print(f"[V10 INIT] {init_p.name} -> trunk+combat kept, macro_actor/macro_critic/aux_head RE-INITIALIZED for {character}", flush=True)
+        print(
+            f"[V10 INIT] {init_p.name} -> {'ALL heads kept (same-character Round 2)' if keep_macro_heads else 'trunk+combat kept, macro_actor/macro_critic/aux_head RE-INITIALIZED'} for {character}",
+            flush=True,
+        )
         _set_eps(0)
         ev0 = _run_eval(ema_model, 0, 0, "INIT0")
         st = {
@@ -463,9 +478,10 @@ def run_v10_ladder(
     seed_cids: list[str] = []
     seed_wts: list[float] = []
     if arch_seed_prob > 0.0 and char_lc == "silent":
-        for cid, w in SILENT_FLOOR1_ENGINE_SEEDS:
-            if cid in vocab.cards:
-                seed_cids.append(cid)
+        for pkg, w in SILENT_FLOOR1_ENGINE_SEEDS:
+            parts = [x.strip() for x in pkg.split(",") if x.strip()]
+            if parts and all(c in vocab.cards for c in parts):
+                seed_cids.append(pkg)
                 seed_wts.append(w)
 
     for p_ema in ema_model.parameters():
@@ -506,11 +522,13 @@ def run_v10_ladder(
                     n_seeded_groups += 1
                 goals = [0] * k_grp
                 if n_arch_twins > 0:
-                    if inj_cid and inj_cid in vocab.cards and arch_state["aff"] is not None:
-                        row = arch_state["aff"][vocab.cards[inj_cid]]
-                        best = int(row.argmax().item()) + 1 if float(row.max().item()) > 0.0 else 0
-                        goals[:n_arch_twins] = [best] * n_arch_twins
-                    else:
+                    if inj_cid and arch_state["aff"] is not None:
+                        parts = [x.strip() for x in inj_cid.split(",") if x.strip() in vocab.cards]
+                        if parts:
+                            row = sum(arch_state["aff"][vocab.cards[p]] for p in parts) / len(parts)
+                            best = int(row.argmax().item()) + 1 if float(row.max().item()) > 0.0 else 0
+                            goals[:n_arch_twins] = [best] * n_arch_twins
+                    if all(x == 0 for x in goals):
                         sampled = _sample_distinct_weighted(rng, arch_ids_all, arch_wts_all, n_arch_twins)
                         goals[: len(sampled)] = sampled
                     rng.shuffle(goals)

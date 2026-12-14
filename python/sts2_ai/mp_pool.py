@@ -392,7 +392,10 @@ def _worker_main(
                         elite_bonus = 0.0 if sl.ascension >= 10 else (0.06 if sl.prev_room_type == "Elite" else 0.0)
                         r_prog = 0.035 + elite_bonus
                         if cur_act > sl.prev_act:
-                            r_prog += 0.80 if cur_act == 2 else 2.20
+                            if mode == "v10_ladder":
+                                r_prog += 0.80 if cur_act == 2 else 4.00
+                            else:
+                                r_prog += 0.80 if cur_act == 2 else 2.20
                         sl.ep_steps[-1]["r"] += r_prog
                 sl.prev_total_fl = max(sl.prev_total_fl, cur_total_fl)
                 sl.prev_act = max(sl.prev_act, cur_act)
@@ -524,7 +527,8 @@ def _worker_main(
                             if isinstance(pls, list) and pls:
                                 deck_l = pls[0].get("deck")
                                 if isinstance(deck_l, list):
-                                    deck_l.append({"id": inject_card_id, "current_upgrade_level": 0, "floor_added_to_deck": 1})
+                                    for inj_one in [x.strip() for x in str(inject_card_id).split(",") if x.strip()]:
+                                        deck_l.append({"id": inj_one, "current_upgrade_level": 0, "floor_added_to_deck": 1})
                                     sl.tmp_save.write_text(json.dumps(sv_d, separators=(",", ":")), encoding="utf-8")
                                     st_inj = sl.env.send({"cmd": "load_save", "path": str(sl.tmp_save), "lang": "en"}, timeout_s=30.0)
                                     if st_inj.get("type") != "error":

@@ -108,6 +108,8 @@ def main() -> None:
             cmd += [flag, val]
     if os.environ.get("STS2_NO_ATTACH_SEMANTICS", "") == "1":
         cmd.append("--no-attach-semantics")
+    if os.environ.get("STS2_KEEP_MACRO_HEADS", "") == "1":
+        cmd.append("--keep-macro-heads")
     run(cmd, cwd=REPO_DIR, env=env)
 
 
