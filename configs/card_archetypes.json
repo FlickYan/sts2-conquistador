@@ -31,5 +31,37 @@
       "description": "Vulnerable control: apply and amplify Vulnerable (Bash, Tremble, Taunt, Thunderclap, Uppercut, Molten Fist, Break) and cash it in with Cruelty, Dominate, Bully, Dismantle, Vicious draw and Colossus defense.",
       "core_cards": ["CARD.CRUELTY", "CARD.VICIOUS", "CARD.MOLTEN_FIST", "CARD.BULLY", "CARD.DISMANTLE", "CARD.DOMINATE", "CARD.TREMBLE", "CARD.UPPERCUT"]
     }
+  ],
+  "SILENT": [
+    {
+      "name": "poison",
+      "description": "Poison scaling and trigger engine: stack Poison with Noxious Fumes, Bouncing Flask, Deadly Poison, Bubble Bubble, Haze, Snakebite, Corrosive Wave, and multiply damage or defense via Accelerant, Outbreak, and Mirage (Block equal to Poison).",
+      "core_cards": ["CARD.NOXIOUS_FUMES", "CARD.BOUNCING_FLASK", "CARD.DEADLY_POISON", "CARD.ACCELERANT", "CARD.BUBBLE_BUBBLE", "CARD.OUTBREAK", "CARD.HAZE", "CARD.MIRAGE"]
+    },
+    {
+      "name": "shiv",
+      "description": "Shiv generation and payoff: flood the hand with Shivs (Blade Dance, Cloak and Dagger, Infinite Blades, Up My Sleeve, Storm of Steel, Leading Strike) and scale them with Accuracy, Fan of Knives (AoE Shivs), Phantom Blades (Retain), and Knife Trap.",
+      "core_cards": ["CARD.BLADE_DANCE", "CARD.CLOAK_AND_DAGGER", "CARD.ACCURACY", "CARD.INFINITE_BLADES", "CARD.FAN_OF_KNIVES", "CARD.PHANTOM_BLADES", "CARD.KNIFE_TRAP", "CARD.UP_MY_SLEEVE"]
+    },
+    {
+      "name": "discard_cycle",
+      "description": "Discard and draw engine: cycle rapidly through the deck with Acrobatics, Calculated Gamble, Prepared, Tools of the Trade, and Dagger Throw to trigger Tactician, Reflex, Hidden Daggers, Speedster (AoE on draw), Murder, and Grand Finale.",
+      "core_cards": ["CARD.ACROBATICS", "CARD.CALCULATED_GAMBLE", "CARD.PREPARED", "CARD.TOOLS_OF_THE_TRADE", "CARD.TACTICIAN", "CARD.REFLEX", "CARD.SPEEDSTER", "CARD.MURDER"]
+    },
+    {
+      "name": "sly_skills",
+      "description": "Skill-heavy Sly and card-spam tempo: leverage Sly triggers (Master Planner, Hand Trick) and free/high-velocity Skills (Adrenaline, Burst, Bullet Time, Escape Plan, Backflip) with card-play payoffs Afterimage, Serpent Form, Strangle, Pinpoint, and Flechettes.",
+      "core_cards": ["CARD.MASTER_PLANNER", "CARD.HAND_TRICK", "CARD.AFTERIMAGE", "CARD.SERPENT_FORM", "CARD.STRANGLE", "CARD.BURST", "CARD.PINPOINT", "CARD.FLECHETTES"]
+    },
+    {
+      "name": "dex_block",
+      "description": "Dexterity, Block retention, and Weak mitigation: stack Dexterity and defensive scaling (Footwork, Abrasive, Afterimage), retain/double Block (Blur, Shadowmeld, Dodge and Roll, Backflip), and neutralize multi-hits with Leg Sweep, Piercing Wail, Malaise, and Wraith Form.",
+      "core_cards": ["CARD.FOOTWORK", "CARD.ABRASIVE", "CARD.BLUR", "CARD.SHADOWMELD", "CARD.LEG_SWEEP", "CARD.PIERCING_WAIL", "CARD.MALAISE", "CARD.WRAITH_FORM"]
+    },
+    {
+      "name": "weak_burst",
+      "description": "Weak/Vulnerable debuff and Attack burst: amplify Attack turns with Tracking (+50% Attack damage vs Weak), Shadow Step (double Attack damage next turn), Expose, Assassinate, Sucker Punch, and cash in with Finisher, Envenom, Pounce, and Echoing Slash.",
+      "core_cards": ["CARD.TRACKING", "CARD.SHADOW_STEP", "CARD.ASSASSINATE", "CARD.EXPOSE", "CARD.FINISHER", "CARD.ENVENOM", "CARD.POUNCE", "CARD.ECHOING_SLASH"]
+    }
   ]
 }

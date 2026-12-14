@@ -30,7 +30,16 @@ ENV_ARGS = {
     "STS2_WORKERS": ("--workers", "12"),
     "STS2_ENVS_PER_WORKER": ("--envs-per-worker", "8"),
     "STS2_OPTIMIZER": ("--optimizer", "muon"),
+    "STS2_ARCH_EXPLORE_FRAC": ("--arch-explore-frac", "0.0"),
+    "STS2_ARCH_EPS": ("--arch-eps", "0.35"),
+    "STS2_ARCH_BETA": ("--arch-beta", "6.0"),
+    "STS2_ARCH_SKIP_SCORE": ("--arch-skip-score", "0.45"),
 }
+OPT_ENV_ARGS = {
+    "STS2_SEMANTICS": "--semantics",
+    "STS2_ARCHETYPES": "--archetypes",
+}
+GIT_BRANCH = os.environ.get("STS2_GIT_BRANCH", "main").strip()
 HF_REPO = os.environ.get("STS2_HF_REPO", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN", "").strip()
 
@@ -58,9 +67,10 @@ def main() -> None:
         raise RuntimeError("Set HF_TOKEN and STS2_HF_REPO before running scripts/run_colab_v10_ladder.py")
     dotnet_bin = ensure_dotnet9()
     if (REPO_DIR / ".git").exists():
-        run(["git", "pull", "--ff-only"], cwd=REPO_DIR)
+        run(["git", "fetch", "--depth", "1", "origin", GIT_BRANCH], cwd=REPO_DIR)
+        run(["git", "checkout", "-B", GIT_BRANCH, "FETCH_HEAD"], cwd=REPO_DIR)
     else:
-        run(["git", "clone", "--depth", "1", REPO_URL, str(REPO_DIR)])
+        run(["git", "clone", "--depth", "1", "--branch", GIT_BRANCH, REPO_URL, str(REPO_DIR)])
 
     env = os.environ.copy()
     env["DOTNET_BIN"] = dotnet_bin
@@ -75,9 +85,26 @@ def main() -> None:
     if not ((REPO_DIR / "prebuilt/Sts2Headless.dll").exists() and (REPO_DIR / "gamebin/patched/sts2.dll").exists()):
         run([sys.executable, "scripts/hf_relay.py", "pull-gamebin", "--hf-repo", HF_REPO], cwd=REPO_DIR, env=env)
 
+    sem_rel = os.environ.get("STS2_SEMANTICS", "").strip()
+    if sem_rel:
+        sem_dst = REPO_DIR / sem_rel
+        if not sem_dst.exists():
+            from huggingface_hub import hf_hub_download
+
+            p = hf_hub_download(repo_id=HF_REPO, repo_type="dataset", filename=f"semantics/{sem_dst.name}", token=HF_TOKEN)
+            sem_dst.parent.mkdir(parents=True, exist_ok=True)
+            sem_dst.write_bytes(Path(p).read_bytes())
+            print(f"[COLAB-V10] pulled {sem_dst} from hf://{HF_REPO}/semantics/{sem_dst.name}", flush=True)
+
     cmd = [sys.executable, "-u", "scripts/train_v10_ladder.py", "--hf-repo", HF_REPO]
     for ek, (flag, default) in ENV_ARGS.items():
         cmd += [flag, os.environ.get(ek, default).strip()]
+    for ek, flag in OPT_ENV_ARGS.items():
+        val = os.environ.get(ek, "").strip()
+        if val:
+            cmd += [flag, val]
+    if os.environ.get("STS2_NO_ATTACH_SEMANTICS", "") == "1":
+        cmd.append("--no-attach-semantics")
     run(cmd, cwd=REPO_DIR, env=env)
 
 

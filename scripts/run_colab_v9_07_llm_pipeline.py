@@ -268,7 +268,19 @@ def main() -> None:
         log("STS2_SKIP_LLM=1 -> Part B only (archetype prior from configs/card_archetypes.json)")
         sem_arg = ""
     else:
-        if not sem_path.exists() and not hf_pull_semantics():
+        req_chars = {c.strip().upper() for c in CHARACTER.split(",") if c.strip()}
+        need_build = True
+        if sem_path.exists() or hf_pull_semantics():
+            try:
+                cur_sem = json.loads(sem_path.read_text(encoding="utf-8"))
+                have_chars = {k.upper() for k in (cur_sem.get("archetypes") or {})}
+                if req_chars.issubset(have_chars) and os.environ.get("STS2_FORCE_LLM", "") != "1":
+                    need_build = False
+                else:
+                    log(f"existing semantics has {sorted(have_chars)}, missing {sorted(req_chars - have_chars)} -> running LLM")
+            except Exception:
+                need_build = True
+        if need_build:
             if gpu_mib < 75 * 1024:
                 raise RuntimeError(
                     f"{gpu_name} has {gpu_mib / 1024:.0f} GB; {LLM_MODEL} needs ~40 GB of weights + KV cache "

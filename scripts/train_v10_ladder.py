@@ -36,6 +36,13 @@ def main() -> int:
     ap.add_argument("--hf-repo", default=os.environ.get("STS2_HF_REPO", "").strip() or None)
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN", "").strip() or None)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--semantics", default="", help="v9.07 LLM card_semantics.json path (zero-shock adapters + arch prior)")
+    ap.add_argument("--no-attach-semantics", action="store_true", help="use --semantics only as exploration prior, do not attach adapters")
+    ap.add_argument("--arch-explore-frac", type=float, default=0.0, help="fraction of each twin group assigned a per-run archetype goal")
+    ap.add_argument("--arch-eps", type=float, default=0.35)
+    ap.add_argument("--arch-beta", type=float, default=6.0)
+    ap.add_argument("--arch-skip-score", type=float, default=0.45)
+    ap.add_argument("--archetypes", default="", help="override configs/card_archetypes.json path")
     args = ap.parse_args()
 
     dll_path = REPO_ROOT / "prebuilt/Sts2Headless.dll"
@@ -68,6 +75,13 @@ def main() -> int:
         hf_repo=args.hf_repo,
         hf_token=args.hf_token,
         device_req=args.device,
+        semantics_path=args.semantics,
+        attach_semantics=not args.no_attach_semantics,
+        arch_explore_frac=args.arch_explore_frac,
+        arch_eps=args.arch_eps,
+        arch_beta=args.arch_beta,
+        arch_skip_score=args.arch_skip_score,
+        archetypes_path=args.archetypes,
     )
     print(f"[V10 FINISHED] {res}", flush=True)
     return 0

@@ -28,7 +28,9 @@ import torch
 from torch.distributions import Categorical
 
 from . import ppo_trainer
+from .card_semantics import CardSemantics, archetype_matrix_from_config, attach_semantics_to_model
 from .entity_model_v7 import Sts2UnifiedEntityAgentV7, load_v7_checkpoint, save_v7_checkpoint
+from .entity_vocab import ACTION_TYPE_TO_IDX
 from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_state
 from .metadata import GameMetadata
 from .mp_pool import MultiProcSts2Pool
@@ -75,6 +77,7 @@ def reinit_macro_heads(model: Sts2UnifiedEntityAgentV7, act_v5_gate: float = 0.5
         n_heads=model.n_heads,
         n_layers=model.n_layers,
         ff_dim=model.ff_dim,
+        card_sem_dim=int(getattr(model, "card_sem_dim", 0) or 0),
     )
     dev = next(model.parameters()).device
     for name in ("macro_actor", "macro_critic", "aux_head"):
@@ -83,6 +86,51 @@ def reinit_macro_heads(model: Sts2UnifiedEntityAgentV7, act_v5_gate: float = 0.5
         if hasattr(model.macro_actor, "act_v5_gate"):
             model.macro_actor.act_v5_gate.fill_(float(act_v5_gate))
     model.to(dev)
+
+
+def compute_v10_behaviour_probs(
+    logits: torch.Tensor,
+    g_num: torch.Tensor,
+    act_types: torch.Tensor,
+    act_mask: torch.Tensor,
+    explore_arch: torch.Tensor | None = None,
+    arch_aff: torch.Tensor | None = None,
+    act_eids: torch.Tensor | None = None,
+    arch_eps: float = 0.35,
+    arch_beta: float = 6.0,
+    arch_skip_score: float = 0.45,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """v10 behaviour policy: standard `compute_behaviour_probs`, plus v9.07 archetype-consistent
+    exploration on `card_reward` steps when an episode carries a non-zero `explore_arch` goal."""
+    beh_p, beh_logp = compute_behaviour_probs(logits, g_num, act_types, act_mask)
+    if explore_arch is None or arch_aff is None or act_eids is None:
+        return beh_p, beh_logp
+    goal = explore_arch.to(device=logits.device, dtype=torch.long)
+    mask_f = act_mask.float()
+    has_choice = mask_f.sum(dim=-1) > 1.5
+    is_card = g_num[:, 30] > 0.5
+    has_goal = (goal > 0) & is_card & has_choice
+    if not bool(has_goal.any()):
+        return beh_p, beh_logp
+
+    pi = torch.softmax(logits.masked_fill(~act_mask, -1e9), dim=-1) * mask_f
+    pi = pi / pi.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+    n_vocab, n_arch = int(arch_aff.shape[0]), int(arch_aff.shape[1])
+    col = (goal - 1).clamp(0, n_arch - 1).unsqueeze(1).expand_as(act_eids)
+    aff = arch_aff[act_eids.clamp(0, n_vocab - 1), col]
+    is_pick = act_types == ACTION_TYPE_TO_IDX["select_card_reward"]
+    is_skip = act_types == ACTION_TYPE_TO_IDX["skip_card_reward"]
+    score = torch.where(is_pick, aff, torch.where(is_skip, torch.full_like(aff, float(arch_skip_score)), torch.zeros_like(aff)))
+    prior = torch.softmax((float(arch_beta) * score).masked_fill(~act_mask, -1e9), dim=-1) * mask_f
+    prior = prior / prior.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+
+    ae = float(arch_eps)
+    arch_p = (1.0 - ae) * pi + ae * prior
+    arch_p = arch_p * mask_f
+    arch_p = arch_p / arch_p.sum(dim=-1, keepdim=True).clamp(min=1e-8)
+    out_p = torch.where(has_goal.unsqueeze(-1), arch_p, beh_p)
+    out_logp = torch.log(out_p.clamp(min=1e-8))
+    return out_p, out_logp
 
 
 def stage_score(s: dict[str, Any]) -> float:
@@ -125,6 +173,13 @@ def run_v10_ladder(
     hf_repo: str | None = None,
     hf_token: str | None = None,
     device_req: str = "auto",
+    semantics_path: str = "",
+    attach_semantics: bool = True,
+    arch_explore_frac: float = 0.0,
+    arch_eps: float = 0.35,
+    arch_beta: float = 6.0,
+    arch_skip_score: float = 0.45,
+    archetypes_path: str = "",
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     fdr_dir.mkdir(parents=True, exist_ok=True)
@@ -153,7 +208,9 @@ def run_v10_ladder(
             "card_select": 0.02,
         }
 
-    def _make_gpu_fn(net: Any, deterministic: bool):
+    arch_state: dict[str, Any] = {"names": [], "aff": None}
+
+    def _make_gpu_fn(net: Any, deterministic: bool, cur_arch_eps: float = arch_eps):
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
             with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 batch = packed_np_to_torch_obs(packed_obs, device)
@@ -163,7 +220,20 @@ def run_v10_ladder(
                     aids_t = logits_f.argmax(dim=-1)
                     logps_t = Categorical(logits=logits_f).log_prob(aids_t)
                 else:
-                    beh_p, beh_logp = compute_behaviour_probs(logits_f, batch["g_num"], batch["act_types"], batch["act_mask"])
+                    ea_raw = packed_obs.get("explore_arch")
+                    ea_t = torch.as_tensor(ea_raw, dtype=torch.long, device=device) if ea_raw is not None else None
+                    beh_p, beh_logp = compute_v10_behaviour_probs(
+                        logits_f,
+                        batch["g_num"],
+                        batch["act_types"],
+                        batch["act_mask"],
+                        explore_arch=ea_t,
+                        arch_aff=arch_state["aff"],
+                        act_eids=batch["act_eids"],
+                        arch_eps=cur_arch_eps,
+                        arch_beta=arch_beta,
+                        arch_skip_score=arch_skip_score,
+                    )
                     aids_t = Categorical(probs=beh_p).sample()
                     logps_t = beh_logp.gather(1, aids_t.unsqueeze(-1)).squeeze(-1)
                 packed_out = torch.stack([aids_t.float(), logps_t, vals.float()], dim=0).cpu().tolist()
@@ -207,7 +277,19 @@ def run_v10_ladder(
         return res
 
     # ---------------- Init / Resume ----------------
+    def _maybe_attach_semantics(m: Sts2UnifiedEntityAgentV7, em: Sts2UnifiedEntityAgentV7 | None, card_vocab: dict[str, int]) -> CardSemantics | None:
+        if not semantics_path:
+            return None
+        if attach_semantics:
+            sem_obj, info = attach_semantics_to_model(m, card_vocab, semantics_path, character=character)
+            if em is not None:
+                attach_semantics_to_model(em, card_vocab, semantics_path, character=character)
+            print(f"[V10 SEMANTICS] {info}", flush=True)
+            return sem_obj
+        return CardSemantics.load(semantics_path)
+
     st: dict[str, Any]
+    sem_loaded: CardSemantics | None = None
     if state_p.exists() and latest_ckpt.exists():
         st = json.loads(state_p.read_text(encoding="utf-8"))
         model, vocab, payload = load_v7_checkpoint(latest_ckpt, device)
@@ -215,6 +297,7 @@ def run_v10_ladder(
         ema_model = copy.deepcopy(model).eval()
         if "ema_state_dict" in payload:
             ema_model.load_state_dict(payload["ema_state_dict"])
+        sem_loaded = _maybe_attach_semantics(model, ema_model, vocab.cards)
         print(f"[V10 RESUME] {run_tag} iter={st['last_iter']} stage={LADDER_STAGES[st['stage_idx']]['name']} best_stage={st.get('best_stage_score')}", flush=True)
     else:
         init_p = Path(init_v7_ckpt)
@@ -226,6 +309,7 @@ def run_v10_ladder(
         if "ema_state_dict" in payload:
             model.load_state_dict(payload["ema_state_dict"])
         reinit_macro_heads(model)
+        sem_loaded = _maybe_attach_semantics(model, None, vocab.cards)
         model.eval()
         ema_model = copy.deepcopy(model).eval()
         print(f"[V10 INIT] {init_p.name} -> trunk+combat kept, macro_actor/macro_critic/aux_head RE-INITIALIZED for {character}", flush=True)
@@ -249,6 +333,22 @@ def run_v10_ladder(
         if hf_repo:
             sync_push_run_state(hf_repo, run_tag, stage_tag, out_dir, fdr_dir=fdr_dir, include_fdr=False, token=hf_token)
 
+    if arch_explore_frac > 0.0:
+        if sem_loaded is not None and sem_loaded.archetype_names(character):
+            a_names, a_mat = sem_loaded.arch_matrix(vocab.cards, character)
+            a_src = f"semantics({sem_loaded.model_name})"
+        else:
+            a_names, a_mat = archetype_matrix_from_config(vocab.cards, character, archetypes_path or None)
+            a_src = "config(core_cards)"
+        if a_names:
+            arch_state["names"] = a_names
+            arch_state["aff"] = torch.as_tensor(a_mat, dtype=torch.float32, device=device)
+            print(
+                f"[V10 ARCH-EXPLORE] source={a_src} frac={arch_explore_frac:.2f} eps={arch_eps:.2f} "
+                f"beta={arch_beta:.1f} skip={arch_skip_score:.2f} archetypes={a_names}",
+                flush=True,
+            )
+
     for p_ema in ema_model.parameters():
         p_ema.requires_grad_(False)
 
@@ -269,22 +369,30 @@ def run_v10_ladder(
             n_fdr = int(round(games_per_iter * fdr_ratio)) if fdr_saves else 0
             k_grp = max(2, int(group_k))
             n_groups = max(1, (games_per_iter - n_fdr) // k_grp)
+            n_arch = len(arch_state["names"])
+            n_arch_twins = int(round(arch_explore_frac * k_grp)) if n_arch > 0 else 0
+            cur_arch_eps = max(0.15, float(arch_eps) * (1.0 - 0.10 * s_idx))
             jobs: list[tuple[Any, ...]] = []
             asc_cnt: dict[int, int] = {}
             for g in range(n_groups):
                 a_g = rng.choices(ascs, weights=wts, k=1)[0]
                 asc_cnt[a_g] = asc_cnt.get(a_g, 0) + k_grp
                 sd = f"{run_tag}_i{it}_a{a_g}_g{g:04d}_{rng.randint(1000, 9999)}"
-                for _ in range(k_grp):
-                    jobs.append((sd, a_g, g + 1))
+                goals = [0] * k_grp
+                if n_arch_twins > 0:
+                    off = rng.randrange(n_arch)
+                    goals[:n_arch_twins] = [((off + j) % n_arch) + 1 for j in range(n_arch_twins)]
+                    rng.shuffle(goals)
+                for tw in range(k_grp):
+                    jobs.append((sd, a_g, g + 1, "", goals[tw]))
             for k in range(n_fdr):
                 a_f = rng.choices(ascs, weights=wts, k=1)[0]
-                jobs.append((f"{run_tag}_i{it}_fdr{a_f}_{k:04d}_{rng.randint(1000, 9999)}", a_f, 0))
+                jobs.append((f"{run_tag}_i{it}_fdr{a_f}_{k:04d}_{rng.randint(1000, 9999)}", a_f, 0, "", 0))
 
             t_r = time.perf_counter()
             roll = train_pool.run_batch(
                 jobs,
-                _make_gpu_fn(model, deterministic=False),
+                _make_gpu_fn(model, deterministic=False, cur_arch_eps=cur_arch_eps),
                 record_transitions=True,
                 mode="v10_ladder",
                 character=character,
@@ -300,6 +408,14 @@ def run_v10_ladder(
                 sub = [s for s in sums if s["ascension"] == a_v]
                 w = sum(1 for s in sub if s["victory"])
                 tr_stats[f"A{a_v}"] = f"{w}/{len(sub)}({w * 100 / max(1, len(sub)):.1f}%)"
+            arch_stats: dict[str, str] = {}
+            if n_arch_twins > 0:
+                for gid in sorted({int(s.get("explore_arch", 0)) for s in sums}):
+                    sub = [s for s in sums if int(s.get("explore_arch", 0)) == gid]
+                    nm = "none" if gid == 0 else arch_state["names"][gid - 1]
+                    w_cnt = sum(1 for s in sub if s["victory"])
+                    fl = sum(s["total_floor"] for s in sub) / max(1, len(sub))
+                    arch_stats[nm] = f"{w_cnt}/{len(sub)}w,fl{fl:.1f}"
 
             ppo_stats = v7_gpu_ppo_update(
                 model=model,
@@ -319,7 +435,8 @@ def run_v10_ladder(
             )
             print(
                 f"[V10 ITER {it}/{iters} {stage['name']}] games={len(sums)} K={k_grp} fdr={n_fdr} ({time.perf_counter() - t_r:.1f}s) "
-                f"lr={cur_lr:.1e} card_eps={stage['card_eps']} | train_wins={tr_stats} | ppo={json.dumps(ppo_stats)}",
+                f"lr={cur_lr:.1e} card_eps={stage['card_eps']} | train_wins={tr_stats}"
+                f"{f' | arch={arch_stats}' if arch_stats else ''} | ppo={json.dumps(ppo_stats)}",
                 flush=True,
             )
 
@@ -367,7 +484,7 @@ def run_v10_ladder(
                 with hist_p.open("a", encoding="utf-8") as hf:
                     hf.write(json.dumps({
                         "iter": it, "stage": stage["name"], "status": status, "promoted": promoted,
-                        "train_wins": tr_stats, "ppo": ppo_stats, "eval": {str(k): v for k, v in ev.items()},
+                        "train_wins": tr_stats, "arch": arch_stats, "ppo": ppo_stats, "eval": {str(k): v for k, v in ev.items()},
                     }) + "\n")
                 if it < iters:
                     train_pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=True)
