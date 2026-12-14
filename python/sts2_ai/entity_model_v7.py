@@ -159,6 +159,7 @@ if nn is not None:
             n_layers: int = 6,
             ff_dim: int = 1024,
             dropout: float = 0.05,
+            card_sem_dim: int = 0,
         ) -> None:
             super().__init__()
             self.vocab_sizes = dict(vocab_sizes)
@@ -264,6 +265,64 @@ if nn is not None:
             nn.init.zeros_(self.aux_hp_head.weight)
             nn.init.zeros_(self.aux_hp_head.bias)
 
+            # v9.07 LLM Semantic Cards (optional, zero-shock): fixed per-card semantic table + 2 zero-init adapters.
+            self.card_sem_dim = 0
+            if card_sem_dim > 0:
+                self._init_card_sem(int(card_sem_dim))
+
+        # ------------------------------------------------------------------ v9.07 semantic cards
+        def _init_card_sem(self, dim: int) -> None:
+            """Create `card_sem_table` [n_cards, dim] (buffer) + zero-init `card_sem_state_proj` / `card_sem_macro_proj`.
+
+            * `card_sem_state_proj` is added to EVERY card embedding lookup (state tokens + action candidates),
+              so at export time it folds exactly into `card_emb.weight` (no C# change for this part).
+            * `card_sem_macro_proj` is added ONLY to card-kind action candidates in non-combat (macro) states,
+              so combat logits stay bit-exact while Stage-B (trunk frozen) can still learn from card text.
+            Both start at exactly 0 -> outputs are bit-identical to the pre-surgery checkpoint.
+            """
+            dev = self.card_emb.weight.device
+            self.card_sem_dim = int(dim)
+            self.register_buffer("card_sem_table", torch.zeros(self.vocab_sizes["cards"], dim, device=dev), persistent=True)
+            self.card_sem_state_proj = nn.Linear(dim, 64, bias=False).to(dev)
+            self.card_sem_macro_proj = nn.Linear(dim, 64, bias=False).to(dev)
+            nn.init.zeros_(self.card_sem_state_proj.weight)
+            nn.init.zeros_(self.card_sem_macro_proj.weight)
+
+        def attach_card_semantics(self, table: Any, allow_resize: bool = False) -> dict[str, Any]:
+            """Load an `[n_vocab_cards, D]` semantic table (NumPy / Tensor) into the model.
+
+            First attach creates the zero-init adapters (zero-shock). Re-attaching the same D just refreshes the
+            table (e.g. a re-run of the LLM); a different D needs `allow_resize=True` and re-zeros the adapters.
+            """
+            tab = torch.as_tensor(table, dtype=torch.float32)
+            if tab.ndim != 2:
+                raise ValueError(f"card semantic table must be 2D, got {tuple(tab.shape)}")
+            d = int(tab.shape[1])
+            status = "refreshed"
+            if self.card_sem_dim == 0:
+                self._init_card_sem(d)
+                status = "attached"
+            elif d != self.card_sem_dim:
+                if not allow_resize:
+                    raise ValueError(f"card_sem_dim mismatch: model={self.card_sem_dim} table={d} (pass allow_resize=True)")
+                del self.card_sem_table
+                self._init_card_sem(d)
+                status = "resized"
+            n = min(int(tab.shape[0]), int(self.card_sem_table.shape[0]))
+            with torch.no_grad():
+                self.card_sem_table.zero_()
+                self.card_sem_table[:n].copy_(tab[:n].to(self.card_sem_table.device))
+                self.card_sem_table[0].zero_()  # PAD row
+            covered = int((self.card_sem_table[:, 0] > 0.5).sum().item()) if d > 0 else 0
+            return {"status": status, "dim": d, "rows_with_semantics": covered}
+
+        def _card_vec(self, ids: torch.Tensor) -> torch.Tensor:
+            ids_c = ids.clamp(0, self.vocab_sizes["cards"] - 1)
+            e = self.card_emb(ids_c)
+            if self.card_sem_dim > 0:
+                e = e + self.card_sem_state_proj(self.card_sem_table[ids_c]).to(e.dtype)
+            return e
+
         def param_count(self) -> int:
             return sum(p.numel() for p in self.parameters())
 
@@ -278,7 +337,7 @@ if nn is not None:
 
             m_card = ent_kinds == k_card
             if m_card.any():
-                out[m_card] = self.card_emb(ent_ids[m_card].clamp(0, self.vocab_sizes["cards"] - 1)).to(out.dtype)
+                out[m_card] = self._card_vec(ent_ids[m_card]).to(out.dtype)
 
             m_pot = ent_kinds == k_pot
             if m_pot.any():
@@ -353,7 +412,7 @@ if nn is not None:
             g_pad = torch.zeros((bsz, 1), dtype=torch.bool, device=dev)
 
             c_in = torch.cat([
-                self.card_emb(card_ids.clamp(0, self.vocab_sizes["cards"] - 1)),
+                self._card_vec(card_ids),
                 self.zone_emb(card_zones.clamp(0, 4)),
                 card_feats,
             ], dim=-1)
@@ -448,6 +507,15 @@ if nn is not None:
                 ev_rel_up = self.act_relic_up(ev_rel_e).to(prim_emb.dtype)
                 prim_emb = prim_emb.clone()
                 prim_emb[ev_rel_mask] = prim_emb[ev_rel_mask] + self.event_relic_gate * ev_rel_up
+
+            # v9.07 macro-only semantic card residual (card_reward / shop / card_select candidates outside combat)
+            if self.card_sem_dim > 0:
+                macro_card = (act_kinds_t == ENTITY_KIND_TO_IDX["card"]) & (~in_combat).unsqueeze(1)
+                if macro_card.any():
+                    sem_ids = act_eids_t[macro_card].clamp(0, self.vocab_sizes["cards"] - 1)
+                    delta = self.card_sem_macro_proj(self.card_sem_table[sem_ids]).to(prim_emb.dtype)
+                    prim_emb = prim_emb.clone()
+                    prim_emb[macro_card] = prim_emb[macro_card] + delta
 
             a_in = torch.cat([
                 self.act_type_emb(act_types_t.clamp(0, len(ACTION_TYPES) + 1)),
@@ -565,6 +633,7 @@ def save_v7_checkpoint(
             "dropout": model.dropout,
             "vocab_sizes": model.vocab_sizes,
             "v8_conseq": True,
+            "card_sem_dim": int(getattr(model, "card_sem_dim", 0)),
         },
         "vocab": vocab.to_dict(),
         "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
@@ -585,6 +654,7 @@ def load_v7_checkpoint(path: Any, device: Any, upgrade_v8_conseq: bool = True) -
         n_layers=int(cfg["n_layers"]),
         ff_dim=int(cfg["ff_dim"]),
         dropout=float(cfg.get("dropout", 0.05)),
+        card_sem_dim=int(cfg.get("card_sem_dim", 0) or 0),
     ).to(device)
     model.load_state_dict(ckpt["state_dict"])
     # Zero-shock v8 surgery: when loading a pre-v8 checkpoint (where combat act_v5 cols 5..11 were always 0.0),

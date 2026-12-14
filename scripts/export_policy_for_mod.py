@@ -45,6 +45,29 @@ def _write_str(fh: Any, text: str) -> None:
     fh.write(b)
 
 
+def bake_card_semantics(sd: dict[str, Any]) -> dict[str, Any]:
+    """Fold v9.07 semantic-card adapters into plain embedding tables (exact, no C# matrix math needed).
+
+    * `card_emb.weight += card_sem_table @ card_sem_state_proj.weight.T`  (used everywhere a card is embedded)
+    * `card_emb_macro_delta.weight = card_sem_table @ card_sem_macro_proj.weight.T`  (added by the C# engine to
+      card-kind action candidates outside combat; omitted when the macro adapter is still all-zero)
+    The raw `card_sem_*` tensors are dropped from the export.
+    """
+    if "card_sem_table" not in sd:
+        return sd
+    import torch
+
+    out = {k: v for k, v in sd.items() if not k.startswith("card_sem_")}
+    tab = sd["card_sem_table"].detach().to(torch.float64)
+    w_state = sd["card_sem_state_proj.weight"].detach().to(torch.float64)
+    w_macro = sd["card_sem_macro_proj.weight"].detach().to(torch.float64)
+    emb = sd["card_emb.weight"].detach()
+    out["card_emb.weight"] = (emb.to(torch.float64) + tab @ w_state.T).to(emb.dtype)
+    if bool((w_macro != 0).any()):
+        out["card_emb_macro_delta.weight"] = (tab @ w_macro.T).to(emb.dtype)
+    return out
+
+
 def export_v4_checkpoint(
     ckpt_path: Path,
     out_path: Path,
@@ -55,6 +78,7 @@ def export_v4_checkpoint(
 
     payload = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     sd: dict[str, torch.Tensor] = payload.get("ema_state_dict") or payload["state_dict"]
+    sd = bake_card_semantics(sd)
     cfg: dict[str, Any] = payload["config"]
     vocab: dict[str, dict[str, int]] = payload["vocab"]
 

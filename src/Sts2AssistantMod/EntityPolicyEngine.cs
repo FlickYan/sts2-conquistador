@@ -657,6 +657,7 @@ public sealed class EntityPolicyEngine
         var relUpB = _t["act_relic_up.bias"];
         var evUpW = _t["act_event_up.weight"];
         var evUpB = _t["act_event_up.bias"];
+        _t.TryGetValue("card_emb_macro_delta.weight", out var cardMacroDelta);
 
         int actInDim = 32 + 16 + 64 + 48 + ActionNumDim;
         var actBuf = new float[actInDim];
@@ -678,7 +679,14 @@ public sealed class EntityPolicyEngine
             // Primary entity embedding routed to 64-dim
             if (a.EntKind == V4VocabConst.KindCard)
             {
-                CopyEmb(cardEmb, Clamp(a.EntId, _cardVocabRows), 64, primBuf, 0);
+                int cardRow = Clamp(a.EntId, _cardVocabRows);
+                CopyEmb(cardEmb, cardRow, 64, primBuf, 0);
+                // v9.07 LLM semantic cards: macro-only residual baked by export_policy_for_mod.py
+                if (!inCombat && cardMacroDelta != null)
+                {
+                    int off = cardRow * 64;
+                    for (int k = 0; k < 64; k++) primBuf[k] += cardMacroDelta[off + k];
+                }
             }
             else if (a.EntKind == V4VocabConst.KindPotion)
             {

@@ -1,0 +1,35 @@
+{
+  "_comment": "Per-character deck archetypes used by scripts/build_card_semantics.py (LLM rates every card's fit 0-10 for each) and by Stage-B archetype-consistent exploration. Max 6 per character. Characters missing here can be auto-proposed by the LLM with --discover-archetypes (written into the output file for review). Ironclad list = the 4 verified v9.05 synth archetypes + self_damage + vulnerable.",
+  "IRONCLAD": [
+    {
+      "name": "str_scale",
+      "description": "Strength scaling: stack Strength (Demon Form, Inflame, Dominate, Fight Me, Setup Strike) and convert it into damage with multi-hit attacks (Twin Strike, Sword Boomerang, Thrash). Wins long boss fights by out-scaling.",
+      "core_cards": ["CARD.DEMON_FORM", "CARD.INFLAME", "CARD.DOMINATE", "CARD.FIGHT_ME", "CARD.TWIN_STRIKE", "CARD.SWORD_BOOMERANG", "CARD.SETUP_STRIKE", "CARD.THRASH"]
+    },
+    {
+      "name": "exhaust_block",
+      "description": "Exhaust engine for defense and card flow: Corruption makes Skills free and exhausts them, Feel No Pain turns every exhaust into Block, Dark Embrace into draw. Fed by Second Wind, Burning Pact, True Grit, Evil Eye, Forgotten Ritual, Drum of Battle.",
+      "core_cards": ["CARD.CORRUPTION", "CARD.FEEL_NO_PAIN", "CARD.DARK_EMBRACE", "CARD.SECOND_WIND", "CARD.BURNING_PACT", "CARD.TRUE_GRIT", "CARD.EVIL_EYE", "CARD.FORGOTTEN_RITUAL"]
+    },
+    {
+      "name": "barricade_tank",
+      "description": "Block retention: Barricade keeps Block between turns, Unmovable/Stone Armor/Crimson Mantle/Impervious/Flame Barrier build a huge wall, Body Slam and Juggernaut turn Block into damage.",
+      "core_cards": ["CARD.BARRICADE", "CARD.UNMOVABLE", "CARD.JUGGERNAUT", "CARD.BODY_SLAM", "CARD.STONE_ARMOR", "CARD.CRIMSON_MANTLE", "CARD.IMPERVIOUS", "CARD.FLAME_BARRIER"]
+    },
+    {
+      "name": "exhaust_burst",
+      "description": "Offensive exhaust: burn the hand / deck for burst damage and payoff attacks (Fiend Fire, Stoke, Ashen Strike, Pact's End, Howl From Beyond, Midnight, Cinder), with Aggression / One-Two Punch / Pyre for tempo.",
+      "core_cards": ["CARD.FIEND_FIRE", "CARD.STOKE", "CARD.ASHEN_STRIKE", "CARD.PACTS_END", "CARD.HOWL_FROM_BEYOND", "CARD.MIDNIGHT", "CARD.AGGRESSION", "CARD.ONE_TWO_PUNCH"]
+    },
+    {
+      "name": "self_damage",
+      "description": "HP as a resource: lose HP on your own turn (Bloodletting, Offering, Blood Wall, Hemokinesis, Breakthrough, Brand, Crimson Mantle) to trigger Rupture (Strength), Inferno (AoE damage), Spite and Tear Asunder; Feed and healing offset the cost.",
+      "core_cards": ["CARD.RUPTURE", "CARD.INFERNO", "CARD.TEAR_ASUNDER", "CARD.SPITE", "CARD.BLOODLETTING", "CARD.OFFERING", "CARD.HEMOKINESIS", "CARD.BREAKTHROUGH"]
+    },
+    {
+      "name": "vulnerable",
+      "description": "Vulnerable control: apply and amplify Vulnerable (Bash, Tremble, Taunt, Thunderclap, Uppercut, Molten Fist, Break) and cash it in with Cruelty, Dominate, Bully, Dismantle, Vicious draw and Colossus defense.",
+      "core_cards": ["CARD.CRUELTY", "CARD.VICIOUS", "CARD.MOLTEN_FIST", "CARD.BULLY", "CARD.DISMANTLE", "CARD.DOMINATE", "CARD.TREMBLE", "CARD.UPPERCUT"]
+    }
+  ]
+}

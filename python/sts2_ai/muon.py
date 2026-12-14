@@ -38,6 +38,7 @@ def select_muon_params(net: nn.Module, min_dim: int = 64) -> list[tuple[str, nn.
             and not mn.endswith("value_head")
             and not mn.endswith("aux_head")
             and not mn.endswith("aux_hp_head")
+            and not mn.startswith("card_sem_")  # zero-init semantic adapters: AdamW (Muon's fixed-norm step would shock them)
         ):
             out.append((f"{mn}.weight", m.weight, 1))
     return out
