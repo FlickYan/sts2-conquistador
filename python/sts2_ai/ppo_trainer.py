@@ -40,6 +40,17 @@ LONG_KEYS = (
 )
 SIL_KEYS = FLOAT_KEYS + LONG_KEYS + ("act_mask", "a", "ret", "y_aux")
 
+# Per-decision-kind behaviour exploration epsilon overrides (set by a trainer; rollout & PPO share it in-process)
+BEHAVIOUR_EPS_OVERRIDE: dict[str, float] = {}
+
+# Per-character key cards for the [DRAFT-ENGINE] first/repeat-pick telemetry line (set by a trainer)
+DRAFT_KEY_CARDS: tuple[str, ...] = (
+    "CARD.BARRICADE", "CARD.BODY_SLAM", "CARD.UNMOVABLE", "CARD.PYRE",
+    "CARD.DEMON_FORM", "CARD.CORRUPTION", "CARD.FEEL_NO_PAIN", "CARD.DARK_EMBRACE",
+    "CARD.JUGGERNAUT", "CARD.IMPERVIOUS", "CARD.OFFERING", "CARD.FLAME_BARRIER",
+    "CARD.SHRUG_IT_OFF", "CARD.BATTLE_TRANCE", "CARD.INFLAME", "CARD.TRUE_GRIT",
+)
+
 
 class EliteSilBuffer:
     """Rolling Self-Imitation Learning (SIL) buffer for rare Victories & Act 3 Final Boss trajectories.
@@ -275,12 +286,7 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
                         cur[2] += int(vals[2])
                         cur[3] += int(vals[3])
         if cd_agg and len(summaries) >= 20:
-            key_cids = (
-                "CARD.BARRICADE", "CARD.BODY_SLAM", "CARD.UNMOVABLE", "CARD.PYRE",
-                "CARD.DEMON_FORM", "CARD.CORRUPTION", "CARD.FEEL_NO_PAIN", "CARD.DARK_EMBRACE",
-                "CARD.JUGGERNAUT", "CARD.IMPERVIOUS", "CARD.OFFERING", "CARD.FLAME_BARRIER",
-                "CARD.SHRUG_IT_OFF", "CARD.BATTLE_TRANCE", "CARD.INFLAME", "CARD.TRUE_GRIT",
-            )
+            key_cids = DRAFT_KEY_CARDS
             key_parts = []
             for cid in key_cids:
                 v = cd_agg.get(cid)
@@ -293,10 +299,28 @@ def summarize_runs(summaries: list[dict[str, Any]], label: str) -> dict[str, Any
                 reverse=True,
             )[:8]
             top_str = ", ".join(f"{nm}:{r*100:.0f}%({p}/{o})" for r, p, o, nm in top_first)
+            # Draft-collapse health: cards offered >=12 times with 0% first pick, and repeat-pick > first-pick anomalies
+            zero_first = sorted(cid.replace("CARD.", "") for cid, v in cd_agg.items() if v[0] >= 12 and v[1] == 0)
+            rep_gt_first = sorted(
+                cid.replace("CARD.", "")
+                for cid, v in cd_agg.items()
+                if v[0] >= 8 and v[2] >= 4 and (v[3] / v[2]) > (v[1] / v[0]) + 0.10
+            )
+            out["draft_health"] = {
+                "cards_seen": sum(1 for v in cd_agg.values() if v[0] >= 12),
+                "zero_first_pick": len(zero_first),
+                "repeat_gt_first": len(rep_gt_first),
+            }
             if key_parts:
                 print(f"[DRAFT-ENGINE {label}] {' | '.join(key_parts)}", flush=True)
             if top_str:
                 print(f"[DRAFT-TOP1ST {label}] {top_str}", flush=True)
+            print(
+                f"[DRAFT-HEALTH {label}] seen>=12:{out['draft_health']['cards_seen']} | "
+                f"0%_first({len(zero_first)}): {','.join(zero_first[:20])} | "
+                f"repeat>first({len(rep_gt_first)}): {','.join(rep_gt_first[:12])}",
+                flush=True,
+            )
         if alerts:
             print(f"[BEHAVIOR-ALERT {label}] {' | '.join(alerts)}", flush=True)
     else:
@@ -329,13 +353,14 @@ def compute_behaviour_probs(
     # 29=combat(0.0), 30=card_reward(0.025), 31=map(0.015), 32=rest_site(0.030),
     # 33=shop(0.030), 34=event(0.020), 35=card_select(0.015, out-of-combat only)
     in_combat = g_num[:, 22] > 0.5
+    ov = BEHAVIOUR_EPS_OVERRIDE
     eps = (
-        0.025 * (g_num[:, 30] > 0.5).float()
-        + 0.015 * (g_num[:, 31] > 0.5).float()
-        + 0.030 * (g_num[:, 32] > 0.5).float()
-        + 0.030 * (g_num[:, 33] > 0.5).float()
-        + 0.020 * (g_num[:, 34] > 0.5).float()
-        + 0.015 * ((g_num[:, 35] > 0.5) & (~in_combat)).float()
+        ov.get("card_reward", 0.025) * (g_num[:, 30] > 0.5).float()
+        + ov.get("map", 0.015) * (g_num[:, 31] > 0.5).float()
+        + ov.get("rest", 0.030) * (g_num[:, 32] > 0.5).float()
+        + ov.get("shop", 0.030) * (g_num[:, 33] > 0.5).float()
+        + ov.get("event", 0.020) * (g_num[:, 34] > 0.5).float()
+        + ov.get("card_select", 0.015) * ((g_num[:, 35] > 0.5) & (~in_combat)).float()
     )
     has_choice = (mask_f.sum(dim=-1) > 1.5).float()
     eps = (eps * has_choice).unsqueeze(-1)

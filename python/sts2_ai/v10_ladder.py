@@ -1,0 +1,389 @@
+"""Brain v10 Ascension Ladder Trainer (new-character training with progressive A0 -> A10 curriculum).
+
+Design (from the STS2 source audit of every ascension level):
+  - A0..A6 is a near-flat economy/attrition plateau, A7 halves rare card odds, A8 +7.6% enemy HP,
+    A9 +16% enemy damage & +36% enemy scaling buffs (the real cliff), A10 adds a second Act 3 boss.
+  - So the ladder is S0 (A0) -> S1 (A1-A3) -> S2 (A4-A6) -> S3 (A7-A8) -> S4 (A9) -> S5 (A10),
+    promoting only when the stage's target ascension passes a strict No-SL held-out win-rate gate,
+    with ~20% rehearsal games from the previous stage to prevent forgetting.
+  - Draft/archetype learning happens at <=A6 where rare cards are 2x more frequent than A7+.
+
+Warm-start policy for a NEW character:
+  - Reuse the shared entity trunk + combat actor/critic (general combat sense), but RE-INITIALIZE
+    macro_actor / macro_critic / aux_head so no draft/shop/path bias from the previous character leaks in.
+  - Rarity-free draft features (copies-in-deck, already-owned, off-class) in act_v5; legacy rarity
+    shaping disabled (`v10_ladder` mode keeps only the hallway potion discipline).
+  - Same-seed Best-of-K groups (GRPO, exact ep_id grouping) + victory-only SIL + per-stage FDR.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import random
+import time
+from pathlib import Path
+from typing import Any
+
+import torch
+from torch.distributions import Categorical
+
+from . import ppo_trainer
+from .entity_model_v7 import Sts2UnifiedEntityAgentV7, load_v7_checkpoint, save_v7_checkpoint
+from .hf_sync import sync_pull_init_ckpt, sync_pull_run_state, sync_push_run_state
+from .metadata import GameMetadata
+from .mp_pool import MultiProcSts2Pool
+from .ppo_trainer import EliteSilBuffer, compute_behaviour_probs, detect_device, packed_np_to_torch_obs, summarize_runs
+from .v7_trainer import v7_gpu_ppo_update
+
+# (name, {ascension: weight}, target ascension, promotion gate WR% on target, card_reward eps)
+LADDER_STAGES: tuple[dict[str, Any], ...] = (
+    {"name": "S0", "mix": {0: 1.0}, "target": 0, "gate": 35.0, "card_eps": 0.10},
+    {"name": "S1", "mix": {1: 1.0, 2: 1.0, 3: 1.0}, "target": 3, "gate": 30.0, "card_eps": 0.10},
+    {"name": "S2", "mix": {4: 1.0, 5: 1.0, 6: 1.0}, "target": 6, "gate": 25.0, "card_eps": 0.08},
+    {"name": "S3", "mix": {7: 1.0, 8: 1.0}, "target": 8, "gate": 15.0, "card_eps": 0.07},
+    {"name": "S4", "mix": {9: 1.0}, "target": 9, "gate": 10.0, "card_eps": 0.06},
+    {"name": "S5", "mix": {10: 1.0}, "target": 10, "gate": None, "card_eps": 0.05},
+)
+
+SILENT_DRAFT_KEY_CARDS: tuple[str, ...] = (
+    "CARD.NOXIOUS_FUMES", "CARD.DEADLY_POISON", "CARD.BOUNCING_FLASK", "CARD.CORROSIVE_WAVE",
+    "CARD.BLADE_DANCE", "CARD.CLOAK_AND_DAGGER", "CARD.ACCURACY", "CARD.INFINITE_BLADES",
+    "CARD.AFTERIMAGE", "CARD.ACROBATICS", "CARD.PREPARED", "CARD.TACTICIAN", "CARD.REFLEX",
+    "CARD.WELL_LAID_PLANS", "CARD.FOOTWORK", "CARD.BACKFLIP", "CARD.LEG_SWEEP", "CARD.BLUR",
+    "CARD.PIERCING_WAIL", "CARD.MALAISE", "CARD.ADRENALINE", "CARD.BURST", "CARD.DAGGER_THROW",
+)
+
+
+def stage_job_mix(stage_idx: int, rehearsal: float = 0.20) -> list[tuple[int, float]]:
+    """Normalized [(ascension, prob)] for a ladder stage, with `rehearsal` share from the previous stage."""
+    cur = LADDER_STAGES[stage_idx]["mix"]
+    tot_c = sum(cur.values())
+    out: dict[int, float] = {a: (w / tot_c) * (1.0 - (rehearsal if stage_idx > 0 else 0.0)) for a, w in cur.items()}
+    if stage_idx > 0 and rehearsal > 0.0:
+        prev = LADDER_STAGES[stage_idx - 1]["mix"]
+        tot_p = sum(prev.values())
+        for a, w in prev.items():
+            out[a] = out.get(a, 0.0) + (w / tot_p) * rehearsal
+    return sorted(out.items())
+
+
+def reinit_macro_heads(model: Sts2UnifiedEntityAgentV7, act_v5_gate: float = 0.5) -> None:
+    """Fresh-initialize macro_actor / macro_critic / aux_head (keeps trunk + combat heads intact)."""
+    fresh = Sts2UnifiedEntityAgentV7(
+        vocab_sizes=model.vocab_sizes,
+        d_model=model.d_model,
+        n_heads=model.n_heads,
+        n_layers=model.n_layers,
+        ff_dim=model.ff_dim,
+    )
+    dev = next(model.parameters()).device
+    for name in ("macro_actor", "macro_critic", "aux_head"):
+        getattr(model, name).load_state_dict(getattr(fresh, name).state_dict())
+    with torch.no_grad():
+        if hasattr(model.macro_actor, "act_v5_gate"):
+            model.macro_actor.act_v5_gate.fill_(float(act_v5_gate))
+    model.to(dev)
+
+
+def stage_score(s: dict[str, Any]) -> float:
+    if not s or int(s.get("runs", 0)) <= 0:
+        return 0.0
+    return s["win_rate_pct"] * 100.0 + s["act3_pct"] * 8.0 + s["act2_pct"] * 1.5 + s["avg_floor"] * 2.0
+
+
+def a10_score(s: dict[str, Any]) -> float:
+    if not s or int(s.get("runs", 0)) <= 0:
+        return 0.0
+    return s["win_rate_pct"] * 120.0 + s["act3_pct"] * 15.0 + s["act2_pct"] * 3.0 + s["avg_floor"] * 2.0
+
+
+def run_v10_ladder(
+    meta_path: Path,
+    out_dir: Path,
+    fdr_dir: Path,
+    dll_path: Path | None = None,
+    init_v7_ckpt: str = "runs/ckpts_v9_05b_arena_a10/v9_05b_arena_latest.pt",
+    character: str = "Silent",
+    iters: int = 150,
+    games_per_iter: int = 480,
+    group_k: int = 4,
+    rehearsal: float = 0.20,
+    fdr_ratio: float = 0.15,
+    eval_every: int = 3,
+    eval_target_games: int = 150,
+    eval_a0_games: int = 50,
+    eval_a10_games: int = 100,
+    min_stage_iters: int = 4,
+    num_workers: int = 12,
+    envs_per_worker: int = 8,
+    batch_size: int = 512,
+    ppo_epochs: int = 2,
+    ema_decay: float = 0.996,
+    optimizer_type: str = "muon",
+    run_tag: str = "v10_silent",
+    stage_tag: str = "ladder",
+    hf_repo: str | None = None,
+    hf_token: str | None = None,
+    device_req: str = "auto",
+) -> dict[str, Any]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fdr_dir.mkdir(parents=True, exist_ok=True)
+    device, use_bf16 = detect_device(device_req)
+    meta = GameMetadata(meta_path)
+    char_lc = character.lower()
+    ppo_trainer.DRAFT_KEY_CARDS = SILENT_DRAFT_KEY_CARDS if char_lc == "silent" else ppo_trainer.DRAFT_KEY_CARDS
+
+    if hf_repo:
+        sync_pull_run_state(hf_repo, run_tag, stage_tag, out_dir, fdr_dir=fdr_dir, token=hf_token)
+
+    state_p = out_dir / f"{run_tag}_state.json"
+    latest_ckpt = out_dir / f"{run_tag}_latest.pt"
+    best_ckpt = out_dir / f"{run_tag}_best.pt"
+    best_a10_ckpt = out_dir / f"{run_tag}_best_a10.pt"
+    hist_p = out_dir / f"sprint_{run_tag}_history.jsonl"
+    sil_buf = EliteSilBuffer(out_dir / f"{run_tag}_sil_buffer.npz", max_steps=28000)
+
+    def _set_eps(stage_idx: int) -> None:
+        ppo_trainer.BEHAVIOUR_EPS_OVERRIDE = {
+            "card_reward": float(LADDER_STAGES[stage_idx]["card_eps"]),
+            "shop": 0.05,
+            "map": 0.03,
+            "event": 0.04,
+            "rest": 0.03,
+            "card_select": 0.02,
+        }
+
+    def _make_gpu_fn(net: Any, deterministic: bool):
+        def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
+            with torch.inference_mode(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                batch = packed_np_to_torch_obs(packed_obs, device)
+                logits, vals, _ = net(batch)
+                logits_f = logits.float()
+                if deterministic:
+                    aids_t = logits_f.argmax(dim=-1)
+                    logps_t = Categorical(logits=logits_f).log_prob(aids_t)
+                else:
+                    beh_p, beh_logp = compute_behaviour_probs(logits_f, batch["g_num"], batch["act_types"], batch["act_mask"])
+                    aids_t = Categorical(probs=beh_p).sample()
+                    logps_t = beh_logp.gather(1, aids_t.unsqueeze(-1)).squeeze(-1)
+                packed_out = torch.stack([aids_t.float(), logps_t, vals.float()], dim=0).cpu().tolist()
+            return [int(x) for x in packed_out[0]], packed_out[1], packed_out[2]
+        return _fn
+
+    def _eval_jobs(stage_idx: int) -> list[tuple[str, int]]:
+        tgt = int(LADDER_STAGES[stage_idx]["target"])
+        counts: dict[int, int] = {tgt: eval_target_games}
+        if tgt != 0:
+            counts[0] = max(counts.get(0, 0), eval_a0_games)
+        if tgt != 10:
+            counts[10] = max(counts.get(10, 0), eval_a10_games)
+        else:
+            counts[10] = max(counts[10], 200)
+        return [(f"{char_lc[:3]}_ho_a{a:02d}_{i + 1:04d}", a) for a, n in sorted(counts.items()) for i in range(n)]
+
+    def _load_fdr(limit: int = 240) -> list[str]:
+        out: list[str] = []
+        for f in sorted(fdr_dir.glob("*.json"))[:limit]:
+            try:
+                out.append(f.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        return out
+
+    def _store_fdr(saves: list[str], offset: int) -> None:
+        for i, sv in enumerate(saves[:80]):
+            (fdr_dir / f"fdr_{(offset + i) % 320:04d}.json").write_text(sv, encoding="utf-8")
+
+    def _write_state(st: dict[str, Any]) -> None:
+        state_p.write_text(json.dumps(st, indent=2), encoding="utf-8")
+
+    def _run_eval(net: Any, stage_idx: int, it: int, tag: str) -> dict[int, dict[str, Any]]:
+        jobs = _eval_jobs(stage_idx)
+        with MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=False) as epool:
+            ev = epool.run_batch(jobs, _make_gpu_fn(net, deterministic=True), record_transitions=False, mode="eval", character=character, seed_rng=99900 + it)
+        res: dict[int, dict[str, Any]] = {}
+        for a in sorted({j[1] for j in jobs}):
+            res[a] = summarize_runs([s for s in ev["summaries"] if s["ascension"] == a], f"{run_tag.upper()} {tag} HELD-OUT A{a} (Strict No-SL)")
+        return res
+
+    # ---------------- Init / Resume ----------------
+    st: dict[str, Any]
+    if state_p.exists() and latest_ckpt.exists():
+        st = json.loads(state_p.read_text(encoding="utf-8"))
+        model, vocab, payload = load_v7_checkpoint(latest_ckpt, device)
+        model.eval()
+        ema_model = copy.deepcopy(model).eval()
+        if "ema_state_dict" in payload:
+            ema_model.load_state_dict(payload["ema_state_dict"])
+        print(f"[V10 RESUME] {run_tag} iter={st['last_iter']} stage={LADDER_STAGES[st['stage_idx']]['name']} best_stage={st.get('best_stage_score')}", flush=True)
+    else:
+        init_p = Path(init_v7_ckpt)
+        if not init_p.exists() and hf_repo:
+            dl = sync_pull_init_ckpt(hf_repo, init_v7_ckpt, out_dir / "v10_init.pt", token=hf_token)
+            if dl is not None:
+                init_p = Path(dl)
+        model, vocab, payload = load_v7_checkpoint(init_p, device)
+        if "ema_state_dict" in payload:
+            model.load_state_dict(payload["ema_state_dict"])
+        reinit_macro_heads(model)
+        model.eval()
+        ema_model = copy.deepcopy(model).eval()
+        print(f"[V10 INIT] {init_p.name} -> trunk+combat kept, macro_actor/macro_critic/aux_head RE-INITIALIZED for {character}", flush=True)
+        _set_eps(0)
+        ev0 = _run_eval(ema_model, 0, 0, "INIT0")
+        st = {
+            "last_iter": 0,
+            "stage_idx": 0,
+            "stage_start_iter": 1,
+            "gate_hits": 0,
+            "best_stage_score": stage_score(ev0[0]),
+            "best_a10_score": a10_score(ev0.get(10, {})),
+            "stage_history": [],
+        }
+        save_v7_checkpoint(latest_ckpt, model, vocab, extra={"iter": 0, "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}})
+        save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": 0, "stage": "S0"})
+        save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra={"iter": 0, "stage": "S0"})
+        _write_state(st)
+        with hist_p.open("a", encoding="utf-8") as hf:
+            hf.write(json.dumps({"iter": 0, "stage": "S0", "status": "init", "eval": {str(k): v for k, v in ev0.items()}}) + "\n")
+        if hf_repo:
+            sync_push_run_state(hf_repo, run_tag, stage_tag, out_dir, fdr_dir=fdr_dir, include_fdr=False, token=hf_token)
+
+    for p_ema in ema_model.parameters():
+        p_ema.requires_grad_(False)
+
+    train_pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=True)
+    train_pool.__enter__()
+    try:
+        for it in range(int(st["last_iter"]) + 1, iters + 1):
+            s_idx = int(st["stage_idx"])
+            stage = LADDER_STAGES[s_idx]
+            _set_eps(s_idx)
+            cur_lr = 2.4e-5 if s_idx <= 1 else (1.8e-5 if s_idx <= 3 else 1.2e-5)
+            mix = stage_job_mix(s_idx, rehearsal)
+            ascs = [a for a, _ in mix]
+            wts = [w for _, w in mix]
+
+            rng = random.Random(81000 + it * 1009)
+            fdr_saves = _load_fdr()
+            n_fdr = int(round(games_per_iter * fdr_ratio)) if fdr_saves else 0
+            k_grp = max(2, int(group_k))
+            n_groups = max(1, (games_per_iter - n_fdr) // k_grp)
+            jobs: list[tuple[Any, ...]] = []
+            asc_cnt: dict[int, int] = {}
+            for g in range(n_groups):
+                a_g = rng.choices(ascs, weights=wts, k=1)[0]
+                asc_cnt[a_g] = asc_cnt.get(a_g, 0) + k_grp
+                sd = f"{run_tag}_i{it}_a{a_g}_g{g:04d}_{rng.randint(1000, 9999)}"
+                for _ in range(k_grp):
+                    jobs.append((sd, a_g, g + 1))
+            for k in range(n_fdr):
+                a_f = rng.choices(ascs, weights=wts, k=1)[0]
+                jobs.append((f"{run_tag}_i{it}_fdr{a_f}_{k:04d}_{rng.randint(1000, 9999)}", a_f, 0))
+
+            t_r = time.perf_counter()
+            roll = train_pool.run_batch(
+                jobs,
+                _make_gpu_fn(model, deterministic=False),
+                record_transitions=True,
+                mode="v10_ladder",
+                character=character,
+                failure_saves=fdr_saves,
+                fdr_prob=0.90 if fdr_saves else 0.0,
+                seed_rng=55000 + it * 17,
+            )
+            _store_fdr(roll.get("new_failure_saves") or [], offset=it * 24)
+            sil_buf.ingest(roll["packed_transitions"])
+            sums = roll["summaries"]
+            tr_stats = {}
+            for a_v in sorted({s["ascension"] for s in sums}):
+                sub = [s for s in sums if s["ascension"] == a_v]
+                w = sum(1 for s in sub if s["victory"])
+                tr_stats[f"A{a_v}"] = f"{w}/{len(sub)}({w * 100 / max(1, len(sub)):.1f}%)"
+
+            ppo_stats = v7_gpu_ppo_update(
+                model=model,
+                packed_tr=roll["packed_transitions"],
+                device=device,
+                use_bf16=use_bf16,
+                lr=cur_lr,
+                epochs=ppo_epochs,
+                batch_size=batch_size,
+                ent_coef=0.02,
+                ema_model=ema_model,
+                ema_decay=ema_decay,
+                sil_buf=sil_buf,
+                sil_weight=0.10,
+                rem_teach_coef=0.0,
+                optimizer_type=optimizer_type,
+            )
+            print(
+                f"[V10 ITER {it}/{iters} {stage['name']}] games={len(sums)} K={k_grp} fdr={n_fdr} ({time.perf_counter() - t_r:.1f}s) "
+                f"lr={cur_lr:.1e} card_eps={stage['card_eps']} | train_wins={tr_stats} | ppo={json.dumps(ppo_stats)}",
+                flush=True,
+            )
+
+            is_eval = (it % eval_every == 0) or (it == iters)
+            status = ""
+            if is_eval:
+                train_pool.__exit__(None, None, None)
+                t_ev = time.perf_counter()
+                ev = _run_eval(ema_model, s_idx, it, f"IT{it:03d}-{stage['name']}")
+                tgt = int(stage["target"])
+                tgt_s = ev[tgt]
+                sc = stage_score(tgt_s)
+                status = "kept"
+                if sc > float(st["best_stage_score"]):
+                    st["best_stage_score"] = sc
+                    status = "new_best"
+                    save_v7_checkpoint(best_ckpt, ema_model, vocab, extra={"iter": it, "stage": stage["name"], "eval": {str(k): v for k, v in ev.items()}})
+                    save_v7_checkpoint(out_dir / f"{run_tag}_best_{stage['name']}.pt", ema_model, vocab, extra={"iter": it, "stage": stage["name"]})
+                a10_s = ev.get(10, {})
+                if a10_s and a10_score(a10_s) > float(st["best_a10_score"]):
+                    st["best_a10_score"] = a10_score(a10_s)
+                    save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra={"iter": it, "stage": stage["name"], "a10": a10_s})
+
+                # Promotion gate: target WR >= gate on 2 consecutive evals (or >= gate+6 once), after min_stage_iters
+                gate = stage["gate"]
+                promoted = False
+                if gate is not None:
+                    wr = float(tgt_s.get("win_rate_pct", 0.0))
+                    st["gate_hits"] = int(st.get("gate_hits", 0)) + 1 if wr >= gate else 0
+                    in_stage = it - int(st["stage_start_iter"]) + 1
+                    if in_stage >= min_stage_iters and (st["gate_hits"] >= 2 or wr >= gate + 6.0):
+                        promoted = True
+                        st["stage_history"].append({"stage": stage["name"], "from_iter": st["stage_start_iter"], "to_iter": it, "target_wr": wr})
+                        st["stage_idx"] = s_idx + 1
+                        st["stage_start_iter"] = it + 1
+                        st["gate_hits"] = 0
+                        st["best_stage_score"] = -1e9
+                print(
+                    f"[V10 GATE IT{it} {stage['name']}] target=A{tgt} WR={tgt_s.get('win_rate_pct')}% (gate={gate}) "
+                    f"score={sc:.1f} best={st['best_stage_score']:.1f} -> {status} | gate_hits={st['gate_hits']} | "
+                    f"A10 WR={a10_s.get('win_rate_pct', '-')}% | {'PROMOTED -> ' + LADDER_STAGES[st['stage_idx']]['name'] if promoted else 'stay'} "
+                    f"| {time.perf_counter() - t_ev:.1f}s",
+                    flush=True,
+                )
+                with hist_p.open("a", encoding="utf-8") as hf:
+                    hf.write(json.dumps({
+                        "iter": it, "stage": stage["name"], "status": status, "promoted": promoted,
+                        "train_wins": tr_stats, "ppo": ppo_stats, "eval": {str(k): v for k, v in ev.items()},
+                    }) + "\n")
+                if it < iters:
+                    train_pool = MultiProcSts2Pool(num_workers, envs_per_worker, meta, vocab, dll_path=dll_path, allow_debug=True)
+                    train_pool.__enter__()
+
+            st["last_iter"] = it
+            if (it % 2 == 0) or is_eval:
+                sil_buf.save()
+                save_v7_checkpoint(latest_ckpt, model, vocab, extra={"iter": it, "ema_state_dict": {k: v.detach().cpu() for k, v in ema_model.state_dict().items()}})
+                _write_state(st)
+                if hf_repo:
+                    sync_push_run_state(hf_repo, run_tag, stage_tag, out_dir, fdr_dir=fdr_dir, include_fdr=is_eval, token=hf_token)
+    finally:
+        try:
+            train_pool.__exit__(None, None, None)
+        except Exception:
+            pass
+
+    return {"run_tag": run_tag, "last_iter": st["last_iter"], "stage": LADDER_STAGES[int(st["stage_idx"])]["name"], "stage_history": st["stage_history"]}

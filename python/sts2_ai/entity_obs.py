@@ -512,6 +512,29 @@ def _compute_v5_context(
     return g_v5, info
 
 
+def _draft_ownership_feats(card: dict[str, Any], state: dict[str, Any], meta: GameMetadata) -> tuple[float, float, float]:
+    """Rarity-agnostic draft context for a candidate card (card_reward / shop buy_card).
+
+    Returns `(copies_in_deck / 3, already_owned, off_class)`:
+      - copies_in_deck: copies of the same card id already in the deck (upgrade-agnostic), capped at 3.
+      - already_owned: 1.0 when this would be a repeat pick (首抓 vs 次抓 signal).
+      - off_class: 1.0 when the card belongs to another character's pool (not own pool / colorless / event).
+    """
+    cid = str(card.get("id") or "")
+    p = state.get("player") or {}
+    deck = p.get("deck") or state.get("deck") or []
+    copies = 0
+    for dc in deck:
+        if isinstance(dc, dict) and str(dc.get("id") or "") == cid:
+            copies += 1
+    char_raw = str(p.get("character") or p.get("character_id") or state.get("character") or "IRONCLAD").upper()
+    own_pool = char_raw.replace("CHARACTER.", "") + "_CARD_POOL"
+    cf = meta.get_card(cid)
+    pool = str(cf.pool).upper() if cf else ""
+    off_class = 1.0 if (pool.endswith("_CARD_POOL") and pool not in (own_pool, "COLORLESS_CARD_POOL", "EVENT_CARD_POOL", "QUEST_CARD_POOL", "TOKEN_CARD_POOL", "CURSE_CARD_POOL", "STATUS_CARD_POOL")) else 0.0
+    return min(copies, 3) / 3.0, 1.0 if copies > 0 else 0.0, off_class
+
+
 def _build_act_v5_rows(
     state: dict[str, Any],
     meta: GameMetadata,
@@ -661,6 +684,7 @@ def _build_act_v5_rows(
                 is_p_or_d = 1.0 if (cf and (cf.card_type == "Power" or cf.draw > 0)) else 0.0
                 is_aoe_mh = 1.0 if (cf and (cf.is_aoe or cf.hits >= 2)) else 0.0
                 is_blk = 1.0 if (cf and cf.block >= 8) else 0.0
+                cp_n, _, off_c = _draft_ownership_feats(c, state, meta)
                 out[ai] = [
                     c_rar,
                     1.0 if c.get("on_sale") else 0.0,
@@ -672,7 +696,8 @@ def _build_act_v5_rows(
                     is_aoe_mh,
                     is_blk,
                     is_p_or_d,
-                    0.0, 0.0,
+                    cp_n,
+                    off_c,
                 ]
             elif cmd == "buy_potion" and args:
                 pt = pots_by_idx.get(int(args.get("potion_index", -1))) or {}
@@ -776,6 +801,7 @@ def _build_act_v5_rows(
                 cf = meta.get_card(str(c.get("id") or ""))
                 if cf:
                     is_plain_com = 1.0 if (cf.rarity == "Common" and cf.card_type != "Power" and cf.draw == 0) else 0.0
+                    cp_n, owned, off_c = _draft_ownership_feats(c, state, meta)
                     out[ai] = [
                         1.0 if cf.card_type == "Power" else 0.0,
                         1.0 if cf.draw > 0 else 0.0,
@@ -786,7 +812,9 @@ def _build_act_v5_rows(
                         is_plain_com,
                         act_v / 3.0,
                         1.0 if c.get("upgraded") else 0.0,
-                        0.0, 0.0, 0.0,
+                        cp_n,
+                        owned,
+                        off_c,
                     ]
 
     elif dec in ("combat_play", "card_select"):
@@ -1601,7 +1629,7 @@ def encode_v4_obs(
     max_energy = float(state.get("max_energy", 3))
     rnd = float(state.get("round", 0))
     room_type = str(ctx.get("room_type", "Monster"))
-    char_name = str(p.get("character") or state.get("character") or "IRONCLAD").upper().replace("CHARACTER.", "")
+    char_name = str(p.get("character") or p.get("character_id") or state.get("character") or "IRONCLAD").upper().replace("CHARACTER.", "")
     char_id = CHAR_TO_IDX.get(char_name, 1)
 
     enemies = [e for e in (state.get("enemies") or []) if int(e.get("hp", 0)) > 0]

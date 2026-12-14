@@ -551,6 +551,7 @@ def _worker_main(
             summaries: list[dict[str, Any]] = []
             transitions: list[dict[str, Any]] = []
             new_fdr_scored: list[tuple[int, int, str]] = []
+            ep_seq = [0]
 
             init_tasks = []
             for sl in slots:
@@ -631,7 +632,7 @@ def _worker_main(
                                 t["y_aux"] = y_aux
                                 t["pair_gid"] = ep_pgid
                                 t["ep_ret"] = ep_ret_val
-                        elif mode in ("v7_ppo", "v9_macro_ladder"):
+                        elif mode in ("v7_ppo", "v9_macro_ladder", "v10_ladder"):
                             # Brain v7/v9 Decoupled Credit Assignment:
                             #   - Macro steps get clean 30-55 step high-gamma GAE (gamma=1.0, lam=0.96)
                             #   - Combat segments bootstrap at combat exit directly from V_macro(post_combat)!
@@ -663,7 +664,8 @@ def _worker_main(
                                 end_deck_list = p_end_d.get("deck") or sl.state.get("deck") or getattr(sl.env, "_cached_deck", None) or []
                                 end_deck_ids = {str(c.get("id") or "") for c in end_deck_list}
                                 is_div = bool(end_deck_ids & DIVERSE_ENGINE_CARDS)
-                                ep_uid = (worker_id + 1) * 100000 + len(summaries) + 1
+                                ep_seq[0] += 1
+                                ep_uid = (worker_id + 1) * 1000000 + ep_seq[0]
                                 for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
                                     if t["cid"] >= 0:
                                         continue  # Macro-only mode: combat is frozen & deterministic!
@@ -679,12 +681,16 @@ def _worker_main(
                                     t["is_card_or_shop"] = bool(t["g_num"][30] > 0.5 or t["g_num"][33] > 0.5)
                                     transitions.append(t)
                             else:
+                                ep_seq[0] += 1
+                                ep_uid_c = (worker_id + 1) * 1000000 + ep_seq[0]
                                 for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
                                     t["adv"] = adv
                                     t["ret"] = ret
                                     t["y_aux"] = y_aux
                                     t["pair_gid"] = ep_pgid
                                     t["ep_ret"] = ep_ret_val
+                                    if mode == "v10_ladder":
+                                        t["ep_id"] = ep_uid_c
                                 transitions.extend(sl.ep_steps)
                         else:
                             ret = 0.0
@@ -827,7 +833,12 @@ def _worker_main(
                                 r_step = -0.015
                         # Brain v8.04 X-Ray-driven Hallway Potion-Burn + Shop/Bloat Discipline shaping
                         # Disabled in v9_macro_ladder so zero legacy rarity biases interfere with Twin-Seed + ΔV_macro!
-                        if mode != "v9_macro_ladder":
+                        # v10_ladder keeps ONLY the hallway potion discipline (no rarity/shop draft heuristics).
+                        if mode == "v10_ladder":
+                            r_step += compute_a10_step_shaping(
+                                sl.state, str(dec_now or ""), cmd, act_args, 0, meta
+                            )
+                        elif mode != "v9_macro_ladder":
                             r_step += compute_a10_step_shaping(
                                 sl.state, str(dec_now or ""), cmd, act_args, sl.ascension, meta
                             )
@@ -1030,7 +1041,7 @@ class MultiProcSts2Pool:
                 # For every paired seed (pair_gid > 0), blend standard GAE advantage with within-seed
                 # episode return difference so unwinnable trash seeds have ~0 relative gradient while
                 # winning macro plays (Smith / Remove / Scaling) on winnable seeds get crisp credit!
-                if mode in ("ppo_train", "v7_ppo", "v9_macro_ladder") and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
+                if mode in ("ppo_train", "v7_ppo", "v9_macro_ladder", "v10_ladder") and "pair_gid" in merged_tr and "ep_ret" in merged_tr:
                     pgids = merged_tr["pair_gid"]
                     ep_rets = merged_tr["ep_ret"]
                     adv_arr = merged_tr["adv"].copy()
@@ -1061,7 +1072,7 @@ class MultiProcSts2Pool:
                             gid_stats[g_val] = (m_r, s_r)
                     if gid_stats:
                         adv_std = max(1e-6, float(np.std(adv_arr)))
-                        tw_w = 0.45 if mode == "v9_macro_ladder" else 0.20
+                        tw_w = 0.45 if mode == "v9_macro_ladder" else (0.35 if mode == "v10_ladder" else 0.20)
                         is_macro_step = merged_tr["g_num"][:, 22] < 0.5
                         for g_val, (m_r, s_r) in gid_stats.items():
                             mask = (pgids == g_val) & is_macro_step
