@@ -151,6 +151,7 @@ def build_arch_winner_imitation_weights(
         return out, 0
 
     ep_ids = packed_tr["ep_id"]
+    g_num = packed_tr["g_num"]
     a_arr = packed_tr["a"]
     ar = np.arange(n_steps)
     chosen_atype = packed_tr["act_types"][ar, a_arr]
@@ -161,10 +162,19 @@ def build_arch_winner_imitation_weights(
         ACTION_TYPE_TO_IDX["remove_card"],
     )
     is_active_pick = np.isin(chosen_atype, active_pick_types)
+    # Also gently preserve disciplined Act 2/3 skipping ONLY when deck is already >=22 cards (never Act 1!)
+    is_lean_a23_skip = (
+        (chosen_atype == ACTION_TYPE_TO_IDX["skip_card_reward"])
+        & (g_num[:, 4] >= 0.55)
+        & (g_num[:, 10] >= (22.0 / 45.0))
+    )
     for eid, w in win_ep_w.items():
-        m = (ep_ids == eid) & is_active_pick
-        if m.any():
-            out[m] = float(w)
+        m_pick = (ep_ids == eid) & is_active_pick
+        if m_pick.any():
+            out[m_pick] = float(w)
+        m_skip = (ep_ids == eid) & is_lean_a23_skip
+        if m_skip.any():
+            out[m_skip] = float(w) * 0.35
     return out, len(win_ep_w)
 
 
