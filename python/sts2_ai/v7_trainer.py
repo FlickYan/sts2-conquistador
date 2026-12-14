@@ -171,6 +171,8 @@ def v7_gpu_ppo_update(
     sil_weight: float = 0.10,
     rem_teach_coef: float = 0.0,
     optimizer_type: str = "adamw",
+    sem_lr_mult: float = 1.0,
+    arch_imit_coef: float = 0.0,
 ) -> dict[str, Any]:
     """Decoupled Combat/Macro GPU PPO update with VRAM staging & float32 mask-safe ref_logits."""
     t0 = time.perf_counter()
@@ -243,20 +245,31 @@ def v7_gpu_ppo_update(
 
     model.train()
     muon_opt: MuonOptimizer | None = None
+    muon_ids: set[int] = set()
     if optimizer_type == "muon":
         muon_items = select_muon_params(model)
         if muon_items:
             muon_opt = MuonOptimizer(muon_items, lr=lr, momentum=0.95, nesterov=True, ns_steps=5, rms=0.2, weight_decay=1e-4)
-            adam_params = [p for p in model.parameters() if p.requires_grad and id(p) not in muon_opt.param_ids]
+            muon_ids = set(muon_opt.param_ids)
+
+    base_adam: list[Any] = []
+    sem_adam: list[Any] = []
+    for nm, p in model.named_parameters():
+        if not p.requires_grad or id(p) in muon_ids:
+            continue
+        if sem_lr_mult > 1.0 and nm.startswith("card_sem_"):
+            sem_adam.append(p)
         else:
-            adam_params = [p for p in model.parameters() if p.requires_grad]
-    else:
-        adam_params = [p for p in model.parameters() if p.requires_grad]
+            base_adam.append(p)
+
+    adam_groups: list[dict[str, Any]] = [{"params": base_adam, "lr": lr}]
+    if sem_adam:
+        adam_groups.append({"params": sem_adam, "lr": lr * float(sem_lr_mult)})
 
     try:
-        opt = torch.optim.AdamW(adam_params, lr=lr, weight_decay=1e-4, fused=(device.type == "cuda"))
+        opt = torch.optim.AdamW(adam_groups, lr=lr, weight_decay=1e-4, fused=(device.type == "cuda"))
     except (TypeError, RuntimeError):
-        opt = torch.optim.AdamW(adam_params, lr=lr, weight_decay=1e-4)
+        opt = torch.optim.AdamW(adam_groups, lr=lr, weight_decay=1e-4)
 
     huber_none = nn.SmoothL1Loss(reduction="none")
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
@@ -266,17 +279,18 @@ def v7_gpu_ppo_update(
     src_params = list(model.parameters()) if ema_model is not None else []
     has_hp_targets = ("hp_post" in data) and ("hp_mask" in data)
     has_rem_tgt = "rem_tgt" in data
+    has_arch_imit = (arch_imit_coef > 0.0) and ("arch_imit_w" in data)
     zero_t = torch.tensor(0.0, device=device)
     target_ent_t = torch.tensor(combat_target_ent, device=device)
 
-    last_vals = [0.0] * 12
+    last_vals = [0.0] * 13
     ep_done = 0
     kl_stopped = False
     non_block = (device.type == "cuda") and (not stage_on_gpu)
 
     for ep in range(epochs):
         perm = torch.randperm(n, device=device if stage_on_gpu else None)
-        acc = torch.zeros(12, dtype=torch.float32, device=device)
+        acc = torch.zeros(13, dtype=torch.float32, device=device)
         nb = 0
         for i in range(0, n, batch_size):
             idx = perm[i : i + batch_size]
@@ -291,6 +305,7 @@ def v7_gpu_ppo_update(
                 bhp_post = data["hp_post"][idx].float() if has_hp_targets else None
                 bhp_mask = data["hp_mask"][idx].float() if has_hp_targets else None
                 brem_tgt = data["rem_tgt"][idx].bool() if has_rem_tgt else None
+                bim_w = data["arch_imit_w"][idx].float() if has_arch_imit else None
             else:
                 ba = data["a"][idx].to(device, dtype=torch.long, non_blocking=non_block)
                 bold = data["logp"][idx].to(device, dtype=torch.float32, non_blocking=non_block)
@@ -300,6 +315,7 @@ def v7_gpu_ppo_update(
                 bhp_post = data["hp_post"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
                 bhp_mask = data["hp_mask"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_hp_targets else None
                 brem_tgt = data["rem_tgt"][idx].to(device, dtype=torch.bool, non_blocking=non_block) if has_rem_tgt else None
+                bim_w = data["arch_imit_w"][idx].to(device, dtype=torch.float32, non_blocking=non_block) if has_arch_imit else None
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 out: V7ForwardOut = model(batch, return_v7=True)
@@ -500,6 +516,14 @@ def v7_gpu_ppo_update(
                         sil_kl = zero_t
                     sil_loss = sil_pi + 0.25 * sil_v + 0.5 * sil_kl
 
+                if has_arch_imit and bim_w is not None:
+                    im_eff = bim_w * is_m_f * has_choice
+                    im_w_sum = im_eff.sum()
+                    nll_a = (-log_p_all.gather(1, ba.unsqueeze(-1)).squeeze(-1)).clamp(max=6.0)
+                    arch_imit_loss = torch.where(im_w_sum > 0.5, (nll_a * im_eff).sum() / im_w_sum.clamp(min=1.0), zero_t)
+                else:
+                    arch_imit_loss = zero_t
+
                 loss = (
                     pi_loss
                     + 0.5 * v_loss
@@ -511,6 +535,7 @@ def v7_gpu_ppo_update(
                     + 0.008 * remove_floor_loss
                     + 0.007 * smith_floor_loss
                     + rem_teach_coef * rem_teach_loss
+                    + arch_imit_coef * arch_imit_loss
                     + kl_coef * kl_pen
                     + sil_weight * sil_loss
                 )
@@ -545,6 +570,7 @@ def v7_gpu_ppo_update(
                 acc[9] += approx_kl.detach()
                 acc[10] += sil_loss.detach()
                 acc[11] += rem_teach_loss.detach()
+                acc[12] += arch_imit_loss.detach()
             nb += 1
 
             if nb >= 12 and (nb % 8 == 0) and (float(acc[9].item()) / nb) > 1.5 * target_kl:
@@ -572,6 +598,7 @@ def v7_gpu_ppo_update(
         "macro_ent": round(last_vals[7], 4),
         "approx_kl": round(last_vals[9], 4),
         "sil_loss": round(last_vals[10], 4),
+        "arch_imit": round(last_vals[12], 4),
         "sil_size": sil_buf.size if sil_buf is not None else 0,
         "lr": round(lr, 7),
         "gpu_s": round(time.perf_counter() - t0, 2),

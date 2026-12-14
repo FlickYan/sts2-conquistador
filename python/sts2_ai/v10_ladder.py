@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import torch
 from torch.distributions import Categorical
 
@@ -54,6 +55,107 @@ SILENT_DRAFT_KEY_CARDS: tuple[str, ...] = (
     "CARD.WELL_LAID_PLANS", "CARD.FOOTWORK", "CARD.BACKFLIP", "CARD.LEG_SWEEP", "CARD.BLUR",
     "CARD.PIERCING_WAIL", "CARD.MALAISE", "CARD.ADRENALINE", "CARD.BURST", "CARD.DAGGER_THROW",
 )
+
+# High-Ascension Silent archetype exploration weights (de-emphasize fragile low-Asc shiv/frontload bias;
+# prioritize scaling/defensive/draw engines that actually survive & win at A7-A10).
+SILENT_ARCH_WEIGHTS: dict[str, float] = {
+    "poison": 2.2,
+    "dex_block": 2.2,
+    "discard_cycle": 2.0,
+    "sly_skills": 1.8,
+    "weak_burst": 0.5,
+    "shiv": 0.5,
+}
+
+# Training-ONLY Floor-1 high-Ascension Silent engine seeds (never used in eval) so both combat & macro
+# heads experience complete Poison / Dex-Block / Discard-Cycle / Sly-Skills decks early in training.
+SILENT_FLOOR1_ENGINE_SEEDS: tuple[tuple[str, float], ...] = (
+    ("CARD.ADRENALINE", 1.3),
+    ("CARD.AFTERIMAGE", 1.4),
+    ("CARD.FOOTWORK", 1.4),
+    ("CARD.ACROBATICS", 1.3),
+    ("CARD.TOOLS_OF_THE_TRADE", 1.2),
+    ("CARD.MALAISE", 1.3),
+    ("CARD.BLUR", 1.2),
+    ("CARD.ACCELERANT", 1.3),
+    ("CARD.MIRAGE", 1.2),
+    ("CARD.NOXIOUS_FUMES", 1.1),
+    ("CARD.MASTER_PLANNER", 1.2),
+    ("CARD.WELL_LAID_PLANS", 1.1),
+    ("CARD.CALCULATED_GAMBLE", 1.2),
+    ("CARD.LEG_SWEEP", 1.0),
+    ("CARD.WRAITH_FORM", 1.1),
+    ("CARD.BOUNCING_FLASK", 1.0),
+)
+
+
+def _sample_distinct_weighted(rng: random.Random, items: list[int], weights: list[float], k: int) -> list[int]:
+    """Sample `k` distinct items without replacement proportional to `weights`."""
+    pool_i = list(items)
+    pool_w = [max(1e-6, float(w)) for w in weights]
+    out: list[int] = []
+    for _ in range(min(k, len(pool_i))):
+        chosen = rng.choices(pool_i, weights=pool_w, k=1)[0]
+        idx = pool_i.index(chosen)
+        out.append(pool_i.pop(idx))
+        pool_w.pop(idx)
+    return out
+
+
+def build_arch_winner_imitation_weights(
+    packed_tr: dict[str, Any],
+    summaries: list[dict[str, Any]],
+    min_floor: int = 17,
+    min_margin: int = 3,
+) -> tuple[np.ndarray, int]:
+    """Compute per-step macro imitation weights for same-seed archetype-guided winners.
+
+    Bypasses PPO's importance-sampling dead-zone (ratio ~ 0.004 when a collapsed card is explored):
+    whenever an archetype-guided twin (`explore_arch > 0`) beats the best plain-policy twin on the
+    EXACT same seed by >= `min_margin` floors (reaching >= `min_floor`) or wins, its `card_reward`
+    and `shop` decisions receive direct cross-entropy distillation weight.
+    """
+    n_steps = int(packed_tr["g_num"].shape[0])
+    out = np.zeros(n_steps, dtype=np.float32)
+    if n_steps == 0 or "ep_id" not in packed_tr:
+        return out, 0
+
+    by_gid: dict[int, list[dict[str, Any]]] = {}
+    for s in summaries:
+        pgid = int(s.get("pair_gid", 0))
+        if pgid > 0:
+            by_gid.setdefault(pgid, []).append(s)
+
+    win_ep_w: dict[int, float] = {}
+    for g_sums in by_gid.values():
+        plain = [s for s in g_sums if int(s.get("explore_arch", 0)) == 0]
+        guided = [s for s in g_sums if int(s.get("explore_arch", 0)) > 0]
+        if not guided:
+            continue
+        plain_best_fl = max((int(s.get("total_floor", 0)) for s in plain), default=0)
+        plain_won = any(bool(s.get("victory", False)) for s in plain)
+        for s in guided:
+            eid = int(s.get("ep_id", 0))
+            if eid <= 0:
+                continue
+            fl = int(s.get("total_floor", 0))
+            won = bool(s.get("victory", False))
+            if won:
+                win_ep_w[eid] = 1.5 if not plain_won else 1.0
+            elif fl >= min_floor and fl >= plain_best_fl + min_margin:
+                win_ep_w[eid] = min(1.5, 0.5 + 0.08 * (fl - plain_best_fl))
+
+    if not win_ep_w:
+        return out, 0
+
+    ep_ids = packed_tr["ep_id"]
+    g_num = packed_tr["g_num"]
+    is_draft_or_shop = (g_num[:, 30] > 0.5) | (g_num[:, 33] > 0.5)
+    for eid, w in win_ep_w.items():
+        m = (ep_ids == eid) & is_draft_or_shop
+        if m.any():
+            out[m] = float(w)
+    return out, len(win_ep_w)
 
 
 def stage_job_mix(stage_idx: int, rehearsal: float = 0.20) -> list[tuple[int, float]]:
@@ -180,6 +282,9 @@ def run_v10_ladder(
     arch_beta: float = 6.0,
     arch_skip_score: float = 0.45,
     archetypes_path: str = "",
+    sem_lr_mult: float = 15.0,
+    arch_seed_prob: float = 0.0,
+    arch_imit_coef: float = 0.0,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     fdr_dir.mkdir(parents=True, exist_ok=True)
@@ -343,11 +448,25 @@ def run_v10_ladder(
         if a_names:
             arch_state["names"] = a_names
             arch_state["aff"] = torch.as_tensor(a_mat, dtype=torch.float32, device=device)
+            if char_lc == "silent":
+                arch_state["weights"] = [SILENT_ARCH_WEIGHTS.get(nm, 1.0) for nm in a_names]
+            else:
+                arch_state["weights"] = [1.0 for _ in a_names]
             print(
                 f"[V10 ARCH-EXPLORE] source={a_src} frac={arch_explore_frac:.2f} eps={arch_eps:.2f} "
-                f"beta={arch_beta:.1f} skip={arch_skip_score:.2f} archetypes={a_names}",
+                f"beta={arch_beta:.1f} skip={arch_skip_score:.2f} seed_prob={arch_seed_prob:.2f} "
+                f"imit={arch_imit_coef:.3f} sem_lr_mult={sem_lr_mult:.1f} "
+                f"weights={dict(zip(a_names, arch_state['weights']))}",
                 flush=True,
             )
+
+    seed_cids: list[str] = []
+    seed_wts: list[float] = []
+    if arch_seed_prob > 0.0 and char_lc == "silent":
+        for cid, w in SILENT_FLOOR1_ENGINE_SEEDS:
+            if cid in vocab.cards:
+                seed_cids.append(cid)
+                seed_wts.append(w)
 
     for p_ema in ema_model.parameters():
         p_ema.requires_grad_(False)
@@ -371,20 +490,32 @@ def run_v10_ladder(
             n_groups = max(1, (games_per_iter - n_fdr) // k_grp)
             n_arch = len(arch_state["names"])
             n_arch_twins = int(round(arch_explore_frac * k_grp)) if n_arch > 0 else 0
-            cur_arch_eps = max(0.15, float(arch_eps) * (1.0 - 0.10 * s_idx))
+            cur_arch_eps = max(0.20, float(arch_eps) * (1.0 - 0.08 * s_idx))
+            arch_ids_all = list(range(1, n_arch + 1))
+            arch_wts_all = list(arch_state.get("weights") or [1.0] * n_arch)
             jobs: list[tuple[Any, ...]] = []
             asc_cnt: dict[int, int] = {}
+            n_seeded_groups = 0
             for g in range(n_groups):
                 a_g = rng.choices(ascs, weights=wts, k=1)[0]
                 asc_cnt[a_g] = asc_cnt.get(a_g, 0) + k_grp
                 sd = f"{run_tag}_i{it}_a{a_g}_g{g:04d}_{rng.randint(1000, 9999)}"
+                inj_cid = ""
+                if arch_seed_prob > 0.0 and seed_cids and rng.random() < arch_seed_prob:
+                    inj_cid = rng.choices(seed_cids, weights=seed_wts, k=1)[0]
+                    n_seeded_groups += 1
                 goals = [0] * k_grp
                 if n_arch_twins > 0:
-                    off = rng.randrange(n_arch)
-                    goals[:n_arch_twins] = [((off + j) % n_arch) + 1 for j in range(n_arch_twins)]
+                    if inj_cid and inj_cid in vocab.cards and arch_state["aff"] is not None:
+                        row = arch_state["aff"][vocab.cards[inj_cid]]
+                        best = int(row.argmax().item()) + 1 if float(row.max().item()) > 0.0 else 0
+                        goals[:n_arch_twins] = [best] * n_arch_twins
+                    else:
+                        sampled = _sample_distinct_weighted(rng, arch_ids_all, arch_wts_all, n_arch_twins)
+                        goals[: len(sampled)] = sampled
                     rng.shuffle(goals)
                 for tw in range(k_grp):
-                    jobs.append((sd, a_g, g + 1, "", goals[tw]))
+                    jobs.append((sd, a_g, g + 1, inj_cid, goals[tw]))
             for k in range(n_fdr):
                 a_f = rng.choices(ascs, weights=wts, k=1)[0]
                 jobs.append((f"{run_tag}_i{it}_fdr{a_f}_{k:04d}_{rng.randint(1000, 9999)}", a_f, 0, "", 0))
@@ -403,6 +534,10 @@ def run_v10_ladder(
             _store_fdr(roll.get("new_failure_saves") or [], offset=it * 24)
             sil_buf.ingest(roll["packed_transitions"])
             sums = roll["summaries"]
+            n_imit_eps = 0
+            if arch_imit_coef > 0.0 and n_arch_twins > 0:
+                im_w, n_imit_eps = build_arch_winner_imitation_weights(roll["packed_transitions"], sums)
+                roll["packed_transitions"]["arch_imit_w"] = im_w
             tr_stats = {}
             for a_v in sorted({s["ascension"] for s in sums}):
                 sub = [s for s in sums if s["ascension"] == a_v]
@@ -432,9 +567,12 @@ def run_v10_ladder(
                 sil_weight=0.10,
                 rem_teach_coef=0.0,
                 optimizer_type=optimizer_type,
+                sem_lr_mult=sem_lr_mult if getattr(model, "card_sem_dim", 0) > 0 else 1.0,
+                arch_imit_coef=arch_imit_coef,
             )
             print(
-                f"[V10 ITER {it}/{iters} {stage['name']}] games={len(sums)} K={k_grp} fdr={n_fdr} ({time.perf_counter() - t_r:.1f}s) "
+                f"[V10 ITER {it}/{iters} {stage['name']}] games={len(sums)} K={k_grp} fdr={n_fdr} "
+                f"seeded={n_seeded_groups}/{n_groups} imit_eps={n_imit_eps} ({time.perf_counter() - t_r:.1f}s) "
                 f"lr={cur_lr:.1e} card_eps={stage['card_eps']} | train_wins={tr_stats}"
                 f"{f' | arch={arch_stats}' if arch_stats else ''} | ppo={json.dumps(ppo_stats)}",
                 flush=True,

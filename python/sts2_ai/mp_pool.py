@@ -593,6 +593,7 @@ def _worker_main(
                     completed = sl.state.get("decision") == "game_over"
                     total_fl = (act - 1) * 17 + floor
 
+                    ep_uid_summary = 0
                     if record_transitions and sl.ep_steps:
                         win_bonus = 16.0 if sl.ascension >= 10 else 14.0
                         sl.ep_steps[-1]["r"] += win_bonus if victory else -0.50
@@ -695,6 +696,7 @@ def _worker_main(
                             else:
                                 ep_seq[0] += 1
                                 ep_uid_c = (worker_id + 1) * 1000000 + ep_seq[0]
+                                ep_uid_summary = ep_uid_c
                                 for t, adv, ret in zip(sl.ep_steps, dec_res.advantages, dec_res.returns):
                                     t["adv"] = adv
                                     t["ret"] = ret
@@ -741,6 +743,8 @@ def _worker_main(
                             "tel": dict(sl.tel),
                             "card_draft": {k: list(v) for k, v in sl.card_draft.items()},
                             "explore_arch": int(sl.explore_arch),
+                            "pair_gid": int(sl.pair_gid),
+                            "ep_id": int(ep_uid_summary),
                         })
 
                     jb = next(job_iter, None)

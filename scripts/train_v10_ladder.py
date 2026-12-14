@@ -43,6 +43,9 @@ def main() -> int:
     ap.add_argument("--arch-beta", type=float, default=6.0)
     ap.add_argument("--arch-skip-score", type=float, default=0.45)
     ap.add_argument("--archetypes", default="", help="override configs/card_archetypes.json path")
+    ap.add_argument("--sem-lr-mult", type=float, default=15.0, help="LR multiplier for card_sem_* adapters")
+    ap.add_argument("--arch-seed-prob", type=float, default=0.0, help="training-only Floor-1 core engine seed probability")
+    ap.add_argument("--arch-imit-coef", type=float, default=0.0, help="same-seed archetype-winner macro imitation CE coef")
     args = ap.parse_args()
 
     dll_path = REPO_ROOT / "prebuilt/Sts2Headless.dll"
@@ -82,6 +85,9 @@ def main() -> int:
         arch_beta=args.arch_beta,
         arch_skip_score=args.arch_skip_score,
         archetypes_path=args.archetypes,
+        sem_lr_mult=args.sem_lr_mult,
+        arch_seed_prob=args.arch_seed_prob,
+        arch_imit_coef=args.arch_imit_coef,
     )
     print(f"[V10 FINISHED] {res}", flush=True)
     return 0

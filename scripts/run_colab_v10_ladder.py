@@ -34,6 +34,9 @@ ENV_ARGS = {
     "STS2_ARCH_EPS": ("--arch-eps", "0.35"),
     "STS2_ARCH_BETA": ("--arch-beta", "6.0"),
     "STS2_ARCH_SKIP_SCORE": ("--arch-skip-score", "0.45"),
+    "STS2_SEM_LR_MULT": ("--sem-lr-mult", "15.0"),
+    "STS2_ARCH_SEED_PROB": ("--arch-seed-prob", "0.0"),
+    "STS2_ARCH_IMIT_COEF": ("--arch-imit-coef", "0.0"),
 }
 OPT_ENV_ARGS = {
     "STS2_SEMANTICS": "--semantics",
