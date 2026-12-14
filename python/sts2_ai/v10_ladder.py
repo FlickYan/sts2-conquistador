@@ -229,7 +229,7 @@ def run_v10_ladder(
                         batch["act_mask"],
                         explore_arch=ea_t,
                         arch_aff=arch_state["aff"],
-                        act_eids=batch["act_eids"],
+                        act_eids=batch["act_ent_ids"],
                         arch_eps=cur_arch_eps,
                         arch_beta=arch_beta,
                         arch_skip_score=arch_skip_score,
