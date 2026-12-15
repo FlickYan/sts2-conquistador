@@ -200,6 +200,73 @@ def compute_a10_step_shaping(
     return 0.0
 
 
+def compute_v10_draft_shaping(
+    state: dict[str, Any],
+    dec_now: str,
+    cmd: str,
+    act_args: dict[str, Any] | None,
+    meta: GameMetadata,
+) -> float:
+    """Brain v10.3 Low-Tier Attack Bloat & Redundant Duplicate Discipline (training-only).
+
+    Allows 1-3 Act-1 frontload attacks freely for early survival, then discourages spamming
+    redundant pure-damage filler attacks (Slice / Precise Cut / Backstab / etc. with no draw/block),
+    3rd+ copies of non-Rare attacks, 2nd+ Infinite Blades, and late-game shop card bloat.
+    """
+    if cmd not in ("select_card_reward", "buy_card") or not act_args:
+        return 0.0
+    ctx = state.get("context") or {}
+    cur_act = int(ctx.get("act", state.get("act", 1)))
+    p = state.get("player") or {}
+    deck = p.get("deck") or state.get("deck") or []
+    deck_len = len(deck) if isinstance(deck, list) else 0
+
+    cidx = int(act_args.get("card_index", -1))
+    if cmd == "select_card_reward":
+        pool_cards = state.get("cards") or []
+    else:
+        pool_cards = state.get("cards") or (state.get("shop") or {}).get("cards") or []
+    chosen = next((c for i, c in enumerate(pool_cards) if int(c.get("index", i)) == cidx), None)
+    if not isinstance(chosen, dict):
+        return 0.0
+    cid = str(chosen.get("id") or "")
+    cf = meta.get_card(cid)
+    if cf is None:
+        return 0.0
+
+    cid_up = cid.upper()
+    copies = 0
+    n_nonbasic_atk = 0
+    for c in deck:
+        if not isinstance(c, dict):
+            continue
+        dcid = str(c.get("id") or "")
+        if dcid.upper() == cid_up:
+            copies += 1
+        dcf = meta.get_card(dcid)
+        if dcf is not None and dcf.card_type == "Attack" and dcf.rarity != "Basic":
+            n_nonbasic_atk += 1
+
+    pen = 0.0
+    # 1. Suppress excess low-tier pure-damage Attacks (non-Rare, no draw, no block) once Act 1 frontload is met
+    if cf.card_type == "Attack" and cf.rarity != "Rare" and cf.draw == 0 and cf.block == 0:
+        if cur_act >= 2 or n_nonbasic_atk >= 4:
+            pen -= 0.10 if (n_nonbasic_atk >= 6 or deck_len >= 24) else 0.06
+        if copies >= 2:
+            pen -= 0.06
+
+    # 2. Suppress redundant non-stacking card-gen Powers (e.g. 2nd Infinite Blades) and 3rd+ non-Rare Powers
+    if cf.card_type == "Power" and cf.rarity != "Rare":
+        if copies >= 1 and ("INFINITE_BLADES" in cid_up or copies >= 2):
+            pen -= 0.08
+
+    # 3. Late-game shop card bloat discipline (free up gold for relics, removals & Boss potions)
+    if cmd == "buy_card" and cur_act >= 2 and deck_len >= 24 and cf.card_type != "Power" and cf.rarity != "Rare" and cf.draw == 0:
+        pen -= 0.04
+
+    return pen
+
+
 class _WorkerSlot:
     __slots__ = (
         "env", "active", "seed", "ascension", "pair_gid", "restarted_fdr", "state",
@@ -856,10 +923,13 @@ def _worker_main(
                                 r_step = -0.015
                         # Brain v8.04 X-Ray-driven Hallway Potion-Burn + Shop/Bloat Discipline shaping
                         # Disabled in v9_macro_ladder so zero legacy rarity biases interfere with Twin-Seed + ΔV_macro!
-                        # v10_ladder keeps ONLY the hallway potion discipline (no rarity/shop draft heuristics).
+                        # v10_ladder keeps hallway potion discipline + v10.3 low-tier attack & duplicate bloat discipline.
                         if mode == "v10_ladder":
                             r_step += compute_a10_step_shaping(
                                 sl.state, str(dec_now or ""), cmd, act_args, 0, meta
+                            )
+                            r_step += compute_v10_draft_shaping(
+                                sl.state, str(dec_now or ""), cmd, act_args, meta
                             )
                         elif mode != "v9_macro_ladder":
                             r_step += compute_a10_step_shaping(

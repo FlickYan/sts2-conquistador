@@ -38,14 +38,16 @@ from .mp_pool import MultiProcSts2Pool
 from .ppo_trainer import EliteSilBuffer, compute_behaviour_probs, detect_device, packed_np_to_torch_obs, summarize_runs
 from .v7_trainer import v7_gpu_ppo_update
 
-# (name, {ascension: weight}, target ascension, promotion gate WR% on target, card_reward eps)
+# (name, {ascension: weight}, target ascension, promotion gate WR% on target, soft_gate=(wr, act3, act2), card_reward eps)
+# v10.3 Progressive Rhythm: S0 mixes 30% A2-A3 probes (same 2x rare odds, tougher Elites/Bosses that punish
+# low-tier Slice bloat early!) with realistic progressive gates so the ladder advances smoothly A0 -> A10.
 LADDER_STAGES: tuple[dict[str, Any], ...] = (
-    {"name": "S0", "mix": {0: 1.0}, "target": 0, "gate": 35.0, "card_eps": 0.10},
-    {"name": "S1", "mix": {1: 1.0, 2: 1.0, 3: 1.0}, "target": 3, "gate": 30.0, "card_eps": 0.10},
-    {"name": "S2", "mix": {4: 1.0, 5: 1.0, 6: 1.0}, "target": 6, "gate": 25.0, "card_eps": 0.08},
-    {"name": "S3", "mix": {7: 1.0, 8: 1.0}, "target": 8, "gate": 15.0, "card_eps": 0.07},
-    {"name": "S4", "mix": {9: 1.0}, "target": 9, "gate": 10.0, "card_eps": 0.06},
-    {"name": "S5", "mix": {10: 1.0}, "target": 10, "gate": None, "card_eps": 0.05},
+    {"name": "S0", "mix": {0: 0.70, 2: 0.15, 3: 0.15}, "target": 0, "gate": 15.0, "soft_gate": (5.0, 12.0, 65.0), "card_eps": 0.10},
+    {"name": "S1", "mix": {1: 1.0, 2: 1.0, 3: 1.0}, "target": 3, "gate": 15.0, "soft_gate": (5.0, 12.0, 60.0), "card_eps": 0.10},
+    {"name": "S2", "mix": {4: 1.0, 5: 1.0, 6: 1.0}, "target": 6, "gate": 12.0, "soft_gate": (4.0, 10.0, 55.0), "card_eps": 0.08},
+    {"name": "S3", "mix": {7: 1.0, 8: 1.0}, "target": 8, "gate": 10.0, "soft_gate": (3.0, 8.0, 45.0), "card_eps": 0.07},
+    {"name": "S4", "mix": {9: 1.0}, "target": 9, "gate": 8.0, "soft_gate": (2.5, 6.0, 35.0), "card_eps": 0.06},
+    {"name": "S5", "mix": {10: 1.0}, "target": 10, "gate": None, "soft_gate": None, "card_eps": 0.05},
 )
 
 SILENT_DRAFT_KEY_CARDS: tuple[str, ...] = (
@@ -99,11 +101,35 @@ def _sample_distinct_weighted(rng: random.Random, items: list[int], weights: lis
     return out
 
 
+def build_low_frontload_mask(sem: CardSemantics | None, card_vocab: dict[str, int]) -> np.ndarray:
+    """Identify low-boss pure-frontload filler cards from LLM semantics (character-agnostic)."""
+    n_vocab = max(card_vocab.values(), default=0) + 1
+    mask = np.zeros(n_vocab, dtype=bool)
+    if sem is None:
+        return mask
+    for cid, vid in card_vocab.items():
+        if not (0 <= vid < n_vocab):
+            continue
+        rec = sem.cards.get(cid)
+        if not rec:
+            continue
+        roles = rec.get("roles") or {}
+        fl = float(roles.get("frontload_damage", 0.0))
+        sc = float(roles.get("scaling", 0.0))
+        blk = float(roles.get("block", 0.0))
+        drw = float(roles.get("draw_cycle", 0.0))
+        boss = float(roles.get("boss_value", 0.0))
+        if fl >= 0.35 and boss <= 0.30 and sc < 0.20 and blk < 0.20 and drw < 0.20:
+            mask[vid] = True
+    return mask
+
+
 def build_arch_winner_imitation_weights(
     packed_tr: dict[str, Any],
     summaries: list[dict[str, Any]],
     min_floor: int = 26,
     min_margin: int = 3,
+    low_frontload_mask: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
     """Compute per-step macro imitation weights for same-seed archetype-guided winners (v10.1 SKIP-free).
 
@@ -162,6 +188,12 @@ def build_arch_winner_imitation_weights(
     )
     is_buy_card_early = (chosen_atype == ACTION_TYPE_TO_IDX["buy_card"]) & (g_num[:, 10] < (25.0 / 45.0))
     is_active_pick = np.isin(chosen_atype, active_pick_types) | is_buy_card_early
+    # Suppress imitating low-boss pure-frontload filler picks once Act 1 frontload is solved (act>=2 or deck>=18)
+    if low_frontload_mask is not None and "act_ent_ids" in packed_tr:
+        chosen_eid = np.clip(packed_tr["act_ent_ids"][ar, a_arr], 0, len(low_frontload_mask) - 1)
+        is_card_pick = np.isin(chosen_atype, (ACTION_TYPE_TO_IDX["select_card_reward"], ACTION_TYPE_TO_IDX["buy_card"]))
+        is_late_frontload = is_card_pick & low_frontload_mask[chosen_eid] & ((g_num[:, 4] >= 0.55) | (g_num[:, 10] >= (18.0 / 45.0)))
+        is_active_pick = is_active_pick & (~is_late_frontload)
     # Also preserve disciplined Act 2/3 skipping when deck is already >=22 cards (never Act 1!)
     is_lean_a23_skip = (
         (chosen_atype == ACTION_TYPE_TO_IDX["skip_card_reward"])
@@ -221,6 +253,7 @@ def compute_v10_behaviour_probs(
     arch_eps: float = 0.35,
     arch_beta: float = 6.0,
     arch_skip_score: float = 0.45,
+    low_frontload_mask: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """v10 behaviour policy: standard `compute_behaviour_probs`, plus v9.07 archetype-consistent
     exploration on `card_reward` steps when an episode carries a non-zero `explore_arch` goal."""
@@ -247,7 +280,12 @@ def compute_v10_behaviour_probs(
     # only add genuinely high-synergy archetype/engine cards.
     deck_sz = g_num[:, 10].unsqueeze(1) * 45.0
     skip_bar = (float(arch_skip_score) + 0.035 * torch.relu(deck_sz - 18.0)).clamp(max=0.88)
-    score = torch.where(is_pick, aff, torch.where(is_skip, skip_bar.expand_as(aff), torch.zeros_like(aff)))
+    eff_aff = aff
+    if low_frontload_mask is not None:
+        is_low_fl = low_frontload_mask[act_eids.clamp(0, int(low_frontload_mask.shape[0]) - 1)]
+        past_early = ((g_num[:, 4] >= 0.55) | (g_num[:, 10] >= (18.0 / 45.0))).unsqueeze(1)
+        eff_aff = torch.where(is_low_fl & past_early, (aff - 0.35).clamp(min=0.0), aff)
+    score = torch.where(is_pick, eff_aff, torch.where(is_skip, skip_bar.expand_as(eff_aff), torch.zeros_like(eff_aff)))
     prior = torch.softmax((float(arch_beta) * score).masked_fill(~act_mask, -1e9), dim=-1) * mask_f
     prior = prior / prior.sum(dim=-1, keepdim=True).clamp(min=1e-8)
 
@@ -339,7 +377,7 @@ def run_v10_ladder(
             "card_select": 0.02,
         }
 
-    arch_state: dict[str, Any] = {"names": [], "aff": None}
+    arch_state: dict[str, Any] = {"names": [], "aff": None, "low_fl_np": None, "low_fl_t": None}
 
     def _make_gpu_fn(net: Any, deterministic: bool, cur_arch_eps: float = arch_eps):
         def _fn(packed_obs: dict[str, Any]) -> tuple[list[int], list[float], list[float]]:
@@ -364,6 +402,7 @@ def run_v10_ladder(
                         arch_eps=cur_arch_eps,
                         arch_beta=arch_beta,
                         arch_skip_score=arch_skip_score,
+                        low_frontload_mask=arch_state["low_fl_t"],
                     )
                     aids_t = Categorical(probs=beh_p).sample()
                     logps_t = beh_logp.gather(1, aids_t.unsqueeze(-1)).squeeze(-1)
@@ -468,6 +507,12 @@ def run_v10_ladder(
         if hf_repo:
             sync_push_run_state(hf_repo, run_tag, stage_tag, out_dir, fdr_dir=fdr_dir, include_fdr=False, token=hf_token)
 
+    low_fl_np = build_low_frontload_mask(sem_loaded, vocab.cards)
+    if low_fl_np.any():
+        arch_state["low_fl_np"] = low_fl_np
+        arch_state["low_fl_t"] = torch.as_tensor(low_fl_np, dtype=torch.bool, device=device)
+        print(f"[V10 ANTI-BLOAT] semantic low-boss frontload cards flagged: {int(low_fl_np.sum())}", flush=True)
+
     if arch_explore_frac > 0.0:
         if sem_loaded is not None and sem_loaded.archetype_names(character):
             a_names, a_mat = sem_loaded.arch_matrix(vocab.cards, character)
@@ -569,7 +614,9 @@ def run_v10_ladder(
             sums = roll["summaries"]
             n_imit_eps = 0
             if arch_imit_coef > 0.0 and n_arch_twins > 0:
-                im_w, n_imit_eps = build_arch_winner_imitation_weights(roll["packed_transitions"], sums)
+                im_w, n_imit_eps = build_arch_winner_imitation_weights(
+                    roll["packed_transitions"], sums, low_frontload_mask=arch_state["low_fl_np"]
+                )
                 roll["packed_transitions"]["arch_imit_w"] = im_w
             tr_stats = {}
             for a_v in sorted({s["ascension"] for s in sums}):
@@ -631,16 +678,26 @@ def run_v10_ladder(
                     st["best_a10_score"] = a10_score(a10_s)
                     save_v7_checkpoint(best_a10_ckpt, ema_model, vocab, extra={"iter": it, "stage": stage["name"], "a10": a10_s})
 
-                # Promotion gate: target WR >= gate on 2 consecutive evals (or >= gate+6 once), after min_stage_iters
+                # Promotion gate (v10.3): target WR >= gate on 2 consecutive evals (or >= gate+6 once),
+                # OR soft_gate=(wr, act3, act2) met on 2 consecutive evals (after >= max(6, min_stage_iters) iters).
                 gate = stage["gate"]
+                soft_gate = stage.get("soft_gate")
                 promoted = False
                 if gate is not None:
                     wr = float(tgt_s.get("win_rate_pct", 0.0))
-                    st["gate_hits"] = int(st.get("gate_hits", 0)) + 1 if wr >= gate else 0
+                    a3 = float(tgt_s.get("act3_pct", 0.0))
+                    a2 = float(tgt_s.get("act2_pct", 0.0))
+                    hard_hit = wr >= gate
+                    soft_hit = bool(soft_gate and wr >= soft_gate[0] and a3 >= soft_gate[1] and a2 >= soft_gate[2])
+                    st["gate_hits"] = int(st.get("gate_hits", 0)) + 1 if (hard_hit or soft_hit) else 0
                     in_stage = it - int(st["stage_start_iter"]) + 1
-                    if in_stage >= min_stage_iters and (st["gate_hits"] >= 2 or wr >= gate + 6.0):
+                    min_req = max(6, min_stage_iters) if (soft_hit and not hard_hit) else min_stage_iters
+                    if in_stage >= min_req and (st["gate_hits"] >= 2 or wr >= gate + 6.0):
                         promoted = True
-                        st["stage_history"].append({"stage": stage["name"], "from_iter": st["stage_start_iter"], "to_iter": it, "target_wr": wr})
+                        st["stage_history"].append({
+                            "stage": stage["name"], "from_iter": st["stage_start_iter"], "to_iter": it,
+                            "target_wr": wr, "act3_pct": a3, "act2_pct": a2, "via": "hard" if hard_hit else "soft",
+                        })
                         st["stage_idx"] = s_idx + 1
                         st["stage_start_iter"] = it + 1
                         st["gate_hits"] = 0
