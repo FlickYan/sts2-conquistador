@@ -157,12 +157,12 @@ def build_arch_winner_imitation_weights(
     chosen_atype = packed_tr["act_types"][ar, a_arr]
     active_pick_types = (
         ACTION_TYPE_TO_IDX["select_card_reward"],
-        ACTION_TYPE_TO_IDX["buy_card"],
         ACTION_TYPE_TO_IDX["buy_relic"],
         ACTION_TYPE_TO_IDX["remove_card"],
     )
-    is_active_pick = np.isin(chosen_atype, active_pick_types)
-    # Also gently preserve disciplined Act 2/3 skipping ONLY when deck is already >=22 cards (never Act 1!)
+    is_buy_card_early = (chosen_atype == ACTION_TYPE_TO_IDX["buy_card"]) & (g_num[:, 10] < (25.0 / 45.0))
+    is_active_pick = np.isin(chosen_atype, active_pick_types) | is_buy_card_early
+    # Also preserve disciplined Act 2/3 skipping when deck is already >=22 cards (never Act 1!)
     is_lean_a23_skip = (
         (chosen_atype == ACTION_TYPE_TO_IDX["skip_card_reward"])
         & (g_num[:, 4] >= 0.55)
@@ -174,7 +174,7 @@ def build_arch_winner_imitation_weights(
             out[m_pick] = float(w)
         m_skip = (ep_ids == eid) & is_lean_a23_skip
         if m_skip.any():
-            out[m_skip] = float(w) * 0.35
+            out[m_skip] = float(w)
     return out, len(win_ep_w)
 
 
@@ -242,7 +242,12 @@ def compute_v10_behaviour_probs(
     aff = arch_aff[act_eids.clamp(0, n_vocab - 1), col]
     is_pick = act_types == ACTION_TYPE_TO_IDX["select_card_reward"]
     is_skip = act_types == ACTION_TYPE_TO_IDX["skip_card_reward"]
-    score = torch.where(is_pick, aff, torch.where(is_skip, torch.full_like(aff, float(arch_skip_score)), torch.zeros_like(aff)))
+    # Deck-size-aware skip threshold: draft freely in early Act 1 (deck <= 18),
+    # then smoothly raise skip bar so Act 2/3 decks stay lean (~22-28 cards) and
+    # only add genuinely high-synergy archetype/engine cards.
+    deck_sz = g_num[:, 10].unsqueeze(1) * 45.0
+    skip_bar = (float(arch_skip_score) + 0.035 * torch.relu(deck_sz - 18.0)).clamp(max=0.88)
+    score = torch.where(is_pick, aff, torch.where(is_skip, skip_bar.expand_as(aff), torch.zeros_like(aff)))
     prior = torch.softmax((float(arch_beta) * score).masked_fill(~act_mask, -1e9), dim=-1) * mask_f
     prior = prior / prior.sum(dim=-1, keepdim=True).clamp(min=1e-8)
 
